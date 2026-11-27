@@ -29,3 +29,39 @@ pub const assets = @import("assets.zig");
 pub const library = @import("library.zig");
 pub const lifecycle = @import("lifecycle.zig");
 pub const environment_control = @import("environment_control.zig");
+
+// A module root discovers only tests it references: without this block the
+// test step analysed none of the files above (2026-11-12 audit item #16).
+test {
+    _ = abi;
+    _ = command;
+    _ = commands;
+    _ = documents;
+    _ = atomic_write;
+    _ = status;
+    _ = paths;
+    _ = preview;
+    _ = workspace;
+    _ = resource_api;
+    _ = job_driver;
+    _ = launch;
+    _ = product;
+    _ = environment;
+    _ = environment_session;
+    _ = install_layout;
+    _ = runtime_pack;
+    _ = payload;
+    _ = runtime_lock;
+    _ = uri;
+    _ = mounts;
+    _ = clock;
+    _ = replay;
+    _ = devices;
+    _ = input;
+    _ = frame;
+    _ = playback;
+    _ = assets;
+    _ = library;
+    _ = lifecycle;
+    _ = environment_control;
+}

@@ -99,7 +99,7 @@ test "library view owns labels and validates its logical hierarchy" {
         .node_kind = .resource,
         .kind = .owned,
         .provenance = .created,
-        .content_hash = [_]u8{7}**32,
+        .content_hash = @splat(7),
     };
     view.count = 3;
     view.revision = 3;

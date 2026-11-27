@@ -318,7 +318,9 @@ test "embedded contexts distinguish portable, installed and development shapes" 
     var installed_ctx = try load(std.testing.allocator, std.testing.io, installed);
     defer installed_ctx.deinit();
     try std.testing.expectEqual(launch.Mode.installed, installed_ctx.form);
-    try std.testing.expectEqualStrings(root, installed_ctx.product_root);
+    const canonical_root = try canonicalPath(std.testing.allocator, std.testing.io, root);
+    defer std.testing.allocator.free(canonical_root);
+    try std.testing.expectEqualStrings(canonical_root, installed_ctx.product_root);
 
     const development = try std.fs.path.join(std.testing.allocator, &.{ root, "bin" });
     defer std.testing.allocator.free(development);

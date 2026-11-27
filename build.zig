@@ -577,14 +577,9 @@ pub fn build(b: *std.Build) void {
     nanoui_library_test_step.dependOn(&unified_launcher.step);
 
     const test_step = b.step("test", "Run headless runtime and UI model tests");
+    // vne/root.zig references every vne file from its test block, so this one
+    // module runs all vne tests (before 2026-11-27 it discovered none).
     test_support.addModule(b, test_step, vne);
-    // A module root alone discovers no tests: Zig only analyses reachable
-    // declarations, so vne/root.zig re-exports contributed nothing. Canonical
-    // .cut and atomic-write invariants are asserted here explicitly.
-    test_support.addSource(b, test_step, "vne/documents.zig", target, optimize, &.{});
-    test_support.addSource(b, test_step, "vne/lifecycle.zig", target, optimize, &.{});
-    test_support.addSource(b, test_step, "vne/environment_control.zig", target, optimize, &.{});
-    test_support.addSource(b, test_step, "vne/job_driver.zig", target, optimize, &.{});
     const runtime_suites = test_support.RuntimeSuites{
         .b = b,
         .step = test_step,

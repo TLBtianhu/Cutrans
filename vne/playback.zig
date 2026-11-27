@@ -64,6 +64,9 @@ test "playback projection copies state without runtime pointers" {
         .active = 1,
         .cursor = 5,
         .frames = 4,
+        .offer_count = 0,
+        .underflow_count = 0,
+        .present_count = 0,
         .last_t = -1,
     }));
 }

@@ -132,8 +132,10 @@ test "runtime pack verifies its native entry and rejects drift" {
     var incompatible = manifest;
     incompatible.abi = "incompatible-os";
     try std.testing.expectError(error.IncompatibleRuntimeAbi, verify(incompatible, std.testing.allocator, std.testing.io, tmp.dir));
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = abi.runtimeLibraryName(), .data = "changed" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = abi.runtimeLibraryName(), .data = "changed!" });
     try std.testing.expectError(error.RuntimeFileSizeMismatch, verify(manifest, std.testing.allocator, std.testing.io, tmp.dir));
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = abi.runtimeLibraryName(), .data = "changed" });
+    try std.testing.expectError(error.RuntimeFileHashMismatch, verify(manifest, std.testing.allocator, std.testing.io, tmp.dir));
     var missing_entry = manifest;
     missing_entry.entry = "missing.dll";
     try std.testing.expectError(error.InvalidRuntimeEntry, verify(missing_entry, std.testing.allocator, std.testing.io, tmp.dir));
@@ -177,8 +179,10 @@ test "shell packs admit distinct entry points without weakening file verificatio
     var missing = manifest;
     missing.entry = "missing.exe";
     try std.testing.expectError(error.MissingRuntimeEntry, verifyShell(missing, std.testing.allocator, std.testing.io, tmp.dir));
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "library.exe", .data = "modified" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "library.exe", .data = "modified!" });
     try std.testing.expectError(error.RuntimeFileSizeMismatch, verifyShell(manifest, std.testing.allocator, std.testing.io, tmp.dir));
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "library.exe", .data = "modified" });
+    try std.testing.expectError(error.RuntimeFileHashMismatch, verifyShell(manifest, std.testing.allocator, std.testing.io, tmp.dir));
 }
 
 test "builtin payload verifies resources without a legacy executable" {
