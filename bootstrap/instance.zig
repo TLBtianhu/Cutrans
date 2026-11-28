@@ -236,18 +236,33 @@ pub fn saveForStop(api: *const activation.Api, handle: ?*anyopaque) !void {
 }
 
 /// One complete jobs page, sized by a first query and copied by a second.
+/// The job driver thread may advance a job between the two calls (a state
+/// name or error text grows the page), so a copy refused as too small is
+/// sized again from the length it reports, a bounded number of times. A
+/// partial page is never returned.
 pub fn readJobs(allocator: std.mem.Allocator, api: *const activation.Api, handle: ?*anyopaque, after_id: u64) ![]u8 {
     var required: usize = 0;
     const query_status = api.jobs_read(handle, after_id, null, 0, &required);
     if (query_status != abi.Status.buffer_too_small) return error.JobsReadFailed;
-    if (required == 0 or required > max_jobs_json) return error.JobsReadFailed;
-    const bytes = try allocator.alloc(u8, required);
-    errdefer allocator.free(bytes);
-    var actual: usize = 0;
-    if (api.jobs_read(handle, after_id, bytes.ptr, bytes.len, &actual) != abi.Status.ok) return error.JobsReadFailed;
-    if (actual == 0 or actual > bytes.len) return error.JobsReadFailed;
-    return allocator.realloc(bytes, actual);
+    var copies: usize = 0;
+    while (copies < max_jobs_copies) : (copies += 1) {
+        if (required == 0 or required > max_jobs_json) return error.JobsReadFailed;
+        const bytes = try allocator.alloc(u8, required);
+        var actual: usize = 0;
+        const status = api.jobs_read(handle, after_id, bytes.ptr, bytes.len, &actual);
+        if (status == abi.Status.ok and actual > 0 and actual <= bytes.len) {
+            errdefer allocator.free(bytes);
+            return allocator.realloc(bytes, actual);
+        }
+        allocator.free(bytes);
+        if (status != abi.Status.buffer_too_small or actual <= required) return error.JobsReadFailed;
+        required = actual;
+    }
+    return error.JobsReadFailed;
 }
+
+/// Copies tried after the size query before a growing page is a failure.
+const max_jobs_copies = 4;
 
 test "lifecycle counts boots, marks abnormal ends and holds the data root" {
     var tmp = std.testing.tmpDir(.{});
@@ -288,4 +303,58 @@ test "a retired Host record continues the boot sequence" {
     defer record.deinit();
     try std.testing.expectEqual(@as(u64, 10), record.current.boot_id);
     try std.testing.expect(!record.current.last_shutdown_abnormal);
+}
+
+const JobsReadMock = struct {
+    fail_read: bool = false,
+    /// The page grows once between the size query and the copy, as when the
+    /// job driver advances a job meanwhile.
+    grow_once: bool = false,
+    copies: usize = 0,
+    after: u64 = 0,
+
+    fn read(ptr: ?*anyopaque, after: u64, buffer: ?[*]u8, capacity: usize, out_len: ?*usize) callconv(.c) i32 {
+        const self: *JobsReadMock = @ptrCast(@alignCast(ptr.?));
+        self.after = after;
+        const text = "{\"items\":[],\"next_after\":null}";
+        if (buffer == null) {
+            out_len.?.* = text.len + 8;
+            return abi.Status.buffer_too_small;
+        }
+        self.copies += 1;
+        if (self.grow_once) {
+            self.grow_once = false;
+            out_len.?.* = capacity + 5;
+            return abi.Status.buffer_too_small;
+        }
+        if (self.fail_read or capacity < text.len) {
+            out_len.?.* = capacity + 1;
+            return abi.Status.buffer_too_small;
+        }
+        @memcpy(buffer.?[0..text.len], text);
+        out_len.?.* = text.len;
+        return abi.Status.ok;
+    }
+};
+
+test "a job query publishes only one complete successful read" {
+    var mock: JobsReadMock = .{};
+    var api: activation.Api = undefined;
+    api.jobs_read = JobsReadMock.read;
+    const page = try readJobs(std.testing.allocator, &api, &mock, 41);
+    defer std.testing.allocator.free(page);
+    try std.testing.expectEqualStrings("{\"items\":[],\"next_after\":null}", page);
+    try std.testing.expectEqual(@as(u64, 41), mock.after);
+    mock.fail_read = true;
+    try std.testing.expectError(error.JobsReadFailed, readJobs(std.testing.allocator, &api, &mock, 42));
+}
+
+test "a jobs page that grows between size query and copy is read again" {
+    var mock: JobsReadMock = .{ .grow_once = true };
+    var api: activation.Api = undefined;
+    api.jobs_read = JobsReadMock.read;
+    const page = try readJobs(std.testing.allocator, &api, &mock, 7);
+    defer std.testing.allocator.free(page);
+    try std.testing.expectEqualStrings("{\"items\":[],\"next_after\":null}", page);
+    try std.testing.expectEqual(@as(usize, 2), mock.copies);
 }

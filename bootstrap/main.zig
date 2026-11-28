@@ -577,40 +577,6 @@ pub fn main(init: std.process.Init, apps: Apps) !void {
     };
 }
 
-const JobsReadMock = struct {
-    fail_read: bool = false,
-    after: u64 = 0,
-
-    fn read(ptr: ?*anyopaque, after: u64, buffer: ?[*]u8, capacity: usize, out_len: ?*usize) callconv(.c) i32 {
-        const self: *JobsReadMock = @ptrCast(@alignCast(ptr.?));
-        self.after = after;
-        const text = "{\"items\":[],\"next_after\":null}";
-        if (buffer == null) {
-            out_len.?.* = text.len + 8;
-            return abi.Status.buffer_too_small;
-        }
-        if (self.fail_read or capacity < text.len) {
-            out_len.?.* = capacity + 1;
-            return abi.Status.buffer_too_small;
-        }
-        @memcpy(buffer.?[0..text.len], text);
-        out_len.?.* = text.len;
-        return abi.Status.ok;
-    }
-};
-
-test "a job query publishes only one complete successful read" {
-    var mock: JobsReadMock = .{};
-    var api: activation.Api = undefined;
-    api.jobs_read = JobsReadMock.read;
-    const page = try instance.readJobs(std.testing.allocator, &api, &mock, 41);
-    defer std.testing.allocator.free(page);
-    try std.testing.expectEqualStrings("{\"items\":[],\"next_after\":null}", page);
-    try std.testing.expectEqual(@as(u64, 41), mock.after);
-    mock.fail_read = true;
-    try std.testing.expectError(error.JobsReadFailed, instance.readJobs(std.testing.allocator, &api, &mock, 42));
-}
-
 const StopMock = struct {
     flush_status: i32 = abi.Status.failed,
     save_status: i32 = abi.Status.failed,
