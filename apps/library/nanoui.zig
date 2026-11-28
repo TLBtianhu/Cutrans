@@ -23,7 +23,7 @@ fn hasVisibleContent(pixels: []const u8) bool {
 
 pub fn verifyD3D(tester: *nanoui.ui.Tester, allocator: std.mem.Allocator) !void {
     if (@import("builtin").os.tag != .windows) return;
-    var renderer = try nanoui.ui.d3d11.Renderer.init();
+    var renderer = try nanoui.ui.d3d11.Renderer.init(null);
     defer renderer.deinit();
     renderer.sync(tester.text.atlas.mask(), tester.text.atlas.generation, tester.text.images.pictures(), tester.text.images.generation);
     renderer.textures = tester.ctx.textures.items;

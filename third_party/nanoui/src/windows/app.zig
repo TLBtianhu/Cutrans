@@ -31,6 +31,8 @@ pub const Options = struct {
     // The macOS app's other hooks, accepted here and not called yet.
     on_reopen: ?*const fn (ctx: ?*anyopaque) void = null,
     dock_menu: ?[]const menu_mod.MenuItem = null,
+    /// False vetoes `quit` before it changes state or stops the event loop.
+    should_terminate: ?*const fn (ctx: ?*anyopaque) bool = null,
     on_terminate: ?*const fn (ctx: ?*anyopaque) void = null,
     on_continue_activity: ?*const fn (ctx: ?*anyopaque, url: []const u8) void = null,
     on_active: ?*const fn (ctx: ?*anyopaque, active: bool) void = null,
@@ -218,7 +220,7 @@ pub const App = struct {
         try self.windows.append(self.gpa, win);
         // A window made while the loop runs starts its page's WebView2 here:
         // `run` only started the windows that existed before it.
-        if (self.running) if (win.page) |p| p.start();
+        if (self.running) win.startPages();
         return win;
     }
 
@@ -311,7 +313,7 @@ pub const App = struct {
         self.deliverLaunchUrls();
         var msg: w.MSG = undefined;
         // A page's WebView2 is asked for now, with a loop to hear its answer.
-        for (self.windows.items) |win| if (win.page) |p| p.start();
+        for (self.windows.items) |win| win.startPages();
         // A modal dialog (a message box, a file dialog) pumps its own loop
         // while it is up: a quit asked for inside one is consumed there, and
         // this loop hears of it when the dialog is gone — the usual Windows
@@ -330,7 +332,7 @@ pub const App = struct {
     pub fn runSeconds(self: *App, seconds: f64) !void {
         self.running = true;
         self.deliverLaunchUrls();
-        for (self.windows.items) |win| if (win.page) |p| p.start();
+        for (self.windows.items) |win| win.startPages();
         const clock = @import("../ui/clock.zig");
         const start = clock.now();
         var msg: w.MSG = undefined;
@@ -363,6 +365,7 @@ pub const App = struct {
 
     pub fn quit(self: *App) void {
         if (self.stopping) return;
+        if (self.options.should_terminate) |f| if (!f(self.options.ctx)) return;
         self.stopping = true;
         if (self.running) w.PostQuitMessage(0);
     }

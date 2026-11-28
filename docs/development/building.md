@@ -29,7 +29,7 @@ cd Cutrans
 
 默认 Windows x64 构建固定为 `x86_64_v2`，避免开发机指令集意外进入分发物；开发者可用 `-Dcpu=native` 做本机构建，但不能用它替代分发基线验收。尚未在只支持更早指令集的 CPU 上实机验证。
 
-NanoUI `0.14.0`（官方 `7b32272`）的固定源码副本位于 `third_party/nanoui/`，来源提交、许可证和补丁策略见其中的 `VENDOR.md`。它是 Cutrans 独立维护的物理副本，不与 OTTO 共用工作区，也不依赖本机 `C:\src` 路径。主桌面已统一为 NanoUI，包含首页、编辑器、资源库、CLI 和任务视图；独立资源库诊断 Shell 保留，旧 zgui/zglfw/wgpu 与 CUI 已移除。桌面窗口使用官方 `chrome.zig` 的原生 frame + 自绘标题栏（`decorations=true`、`title_bar=.hidden`），保留原生 resize/Snap/系统菜单/DWM 阴影；接入时关闭 WebView2。通用改进经完整测试后少量、分批反哺上游，不为每次小编辑频繁提交 PR。
+NanoUI `0.14.12`（官方 `36a9f21`）的固定源码副本位于 `third_party/nanoui/`，来源提交、许可证和补丁策略见其中的 `VENDOR.md`。它是 Cutrans 独立维护的物理副本，不与 OTTO 共用工作区，也不依赖本机 `C:\src` 路径。主桌面已统一为 NanoUI，包含首页、编辑器、资源库、CLI 和任务视图；独立资源库诊断 Shell 保留，旧 zgui/zglfw/wgpu 与 CUI 已移除。桌面窗口使用官方 `chrome.zig` 的原生 frame + 自绘标题栏（`decorations=true`、`title_bar=.hidden`），保留原生 resize/Snap/系统菜单/DWM 阴影；接入时关闭 WebView2。通用改进经完整测试后少量、分批反哺上游，不为每次小编辑频繁提交 PR。
 
 依赖源码基线由 `dependencies.lock.json` 固定。`python tools/dependency_audit.py` 验证有效源码树；来源提交缺失的旧 vendor 明确标为旧快照，不伪造上游身份。更新必须审查官方→Cutrans 的差异，再显式更新锁。
 

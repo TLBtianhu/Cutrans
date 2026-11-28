@@ -17,10 +17,16 @@ pub const Options = struct {
     ctx: ?*anyopaque = null,
     /// Links the system asks the app to open (the default browser's).
     on_open_urls: ?*const fn (ctx: ?*anyopaque, urls: []const []const u8) void = null,
-    /// The Dock icon was clicked with no window showing.
+    /// The Dock icon was clicked with no non-minimized window on screen; if a
+    /// window is minimized in the Dock, nanoui restores it instead of opening
+    /// a second window and calls `on_reopen` only when no window remains.
     on_reopen: ?*const fn (ctx: ?*anyopaque) void = null,
     /// The Dock icon's menu, above the system's items.
     dock_menu: ?[]const menu_mod.MenuItem = null,
+    /// Asked before any quit takes effect (including the native Quit command).
+    /// False leaves the app running; after asynchronous confirmation, call
+    /// `quit` again and return true only once it is safe to terminate.
+    should_terminate: ?*const fn (ctx: ?*anyopaque) bool = null,
     /// The app is about to quit (⌘Q, its last window, `quit`): save what must be saved.
     on_terminate: ?*const fn (ctx: ?*anyopaque) void = null,
     /// Handoff from another device: the page's address.
@@ -312,6 +318,7 @@ pub const App = struct {
     /// Stops the event loop; `run` returns once the current event is handled.
     pub fn quit(self: *App) void {
         if (self.stopping) return;
+        if (self.options.should_terminate) |f| if (!f(self.options.ctx)) return;
         self.stopping = true;
         if (self.options.on_terminate) |f| f(self.options.ctx);
         if (!self.running) return;
@@ -396,22 +403,7 @@ pub const App = struct {
     /// main-queue blocks all wait while one of them runs a modal. Where to
     /// open the dialogs and context menus a view asked for.
     pub fn soon(ctx: ?*anyopaque, func: *const fn (?*anyopaque) callconv(.c) void) void {
-        const Job = struct { ctx: ?*anyopaque, func: *const fn (?*anyopaque) callconv(.c) void };
-        const job = std.heap.c_allocator.create(Job) catch return;
-        job.* = .{ .ctx = ctx, .func = func };
-        var tctx: cf_soon.Context = .{ .info = job };
-        const t = cf_soon.CFRunLoopTimerCreate(null, cf_soon.CFAbsoluteTimeGetCurrent(), 0, 0, 0, struct {
-            fn fire(timer: *anyopaque, info: ?*anyopaque) callconv(.c) void {
-                const j: *Job = @ptrCast(@alignCast(info));
-                const f = j.func;
-                const c = j.ctx;
-                std.heap.c_allocator.destroy(j);
-                cf_soon.CFRunLoopTimerInvalidate(timer);
-                cf_soon.CFRelease(timer);
-                f(c);
-            }
-        }.fire, &tctx);
-        cf_soon.CFRunLoopAddTimer(cf_soon.CFRunLoopGetMain(), t, cf_soon.kCFRunLoopCommonModes);
+        @import("cf_soon.zig").soon(ctx, func);
     }
 
     /// Replaces the menu bar with one built from `template`.
@@ -472,13 +464,43 @@ fn shouldTerminate(self_obj: objc.Object, _: objc.SEL, _: objc.Object) callconv(
     return 0; // NSTerminateCancel
 }
 
+pub const ReopenAction = enum { keep_visible, restore_minimized, call_reopen, appkit_default };
+
+/// Chooses Dock-reopen handling from the app's own windows rather than
+/// AppKit's `hasVisibleWindows:` flag, which is YES even when only a
+/// miniaturized window exists.
+pub fn decideReopen(has_on_screen: bool, has_minimized: bool, has_on_reopen: bool) ReopenAction {
+    if (has_on_screen) return .keep_visible;
+    if (has_minimized) return .restore_minimized;
+    if (has_on_reopen) return .call_reopen;
+    return .appkit_default;
+}
+
 fn shouldReopen(self_obj: objc.Object, _: objc.SEL, _: objc.Object, visible: objc.BOOL) callconv(.c) objc.BOOL {
-    const app = objc.getZig(App, self_obj) orelse return !visible;
-    if (!visible) if (app.options.on_reopen) |f| {
-        f(app.options.ctx);
-        return objc.NO;
+    _ = visible;
+    const app = objc.getZig(App, self_obj) orelse return objc.YES;
+    var has_on_screen = false;
+    var first_minimized: ?*Window = null;
+    for (app.windows.items) |w| {
+        if (w.closed) continue;
+        const mini = objc.msg(objc.BOOL, w.nswindow, "isMiniaturized", .{});
+        const vis = objc.msg(objc.BOOL, w.nswindow, "isVisible", .{});
+        if (vis and !mini) has_on_screen = true;
+        if (mini and first_minimized == null) first_minimized = w;
+    }
+    return switch (decideReopen(has_on_screen, first_minimized != null, app.options.on_reopen != null)) {
+        .keep_visible => objc.YES,
+        .restore_minimized => blk: {
+            objc.msg(void, first_minimized.?.nswindow, "deminiaturize:", .{@as(?objc.Object, null)});
+            first_minimized.?.focus();
+            break :blk objc.NO;
+        },
+        .call_reopen => blk: {
+            app.options.on_reopen.?(app.options.ctx);
+            break :blk objc.NO;
+        },
+        .appkit_default => objc.YES,
     };
-    return !visible;
 }
 
 fn openURLs(self_obj: objc.Object, _: objc.SEL, _: objc.Object, urls: objc.Object) callconv(.c) void {
@@ -541,14 +563,3 @@ fn resignedActive(self_obj: objc.Object, _: objc.SEL, _: objc.Object) callconv(.
     if (app.options.on_active) |f| f(app.options.ctx, false);
     app.wentAway();
 }
-
-const cf_soon = struct {
-    const Context = extern struct { version: isize = 0, info: ?*anyopaque, retain: ?*const anyopaque = null, release: ?*const anyopaque = null, copyDescription: ?*const anyopaque = null };
-    extern "c" fn CFRunLoopTimerCreate(a: ?*anyopaque, fire: f64, interval: f64, flags: usize, order: isize, callout: *const fn (*anyopaque, ?*anyopaque) callconv(.c) void, ctx: *Context) *anyopaque;
-    extern "c" fn CFRunLoopAddTimer(rl: *anyopaque, t: *anyopaque, mode: *anyopaque) void;
-    extern "c" fn CFRunLoopTimerInvalidate(t: *anyopaque) void;
-    extern "c" fn CFRelease(p: *anyopaque) void;
-    extern "c" fn CFRunLoopGetMain() *anyopaque;
-    extern "c" fn CFAbsoluteTimeGetCurrent() f64;
-    extern "c" const kCFRunLoopCommonModes: *anyopaque;
-};

@@ -5,6 +5,7 @@ const w = @import("win32.zig");
 const App = @import("app.zig").App;
 const Surface = @import("surface.zig").Surface;
 const window_types = @import("../window_types.zig");
+const page_request = @import("../page_request.zig");
 const Page = @import("../page_webview2.zig").Page;
 const drop_files = @import("drop_files.zig");
 const iconFrame = @import("icon.zig").iconFrame;
@@ -19,19 +20,28 @@ pub const WM_NANOUI_CONTROLLER: u32 = w.WM_APP + 0x4001;
 /// An encoded event from any thread (`sendOwned`), the message on board.
 pub const WM_NANOUI_JOB: u32 = w.WM_APP + 0x4002;
 
-/// Asks the window to run its page's queued messages once the loop turns.
-pub fn postFlush(hwnd: w.HWND) void {
-    _ = w.PostMessageW(hwnd, WM_NANOUI_FLUSH, 0, 0);
+/// Asks the window to run `page`'s queued messages once the loop turns.
+/// A non-reused id rides in wParam, not a pointer: late messages cannot
+/// reach a replacement page that happens to reuse the old allocation.
+pub fn postFlush(page: *Page) void {
+    @import("../page_webview2_target.zig").post(page, WM_NANOUI_FLUSH, w.PostMessageW);
 }
 
-/// Asks the window to make its page's controller on the loop's next turn.
-pub fn postController(hwnd: w.HWND) void {
-    _ = w.PostMessageW(hwnd, WM_NANOUI_CONTROLLER, 0, 0);
+/// Asks the window to make `page`'s controller on the loop's next turn.
+pub fn postController(page: *Page) void {
+    @import("../page_webview2_target.zig").post(page, WM_NANOUI_CONTROLLER, w.PostMessageW);
 }
 const ui = @import("../ui/ui.zig");
 
 pub const Asset = window_types.Asset;
 pub const PageOptions = window_types.PageOptions;
+pub const PageHeader = window_types.PageHeader;
+pub const PageRequest = window_types.PageRequest;
+pub const PageDropDecision = window_types.PageDropDecision;
+pub const PageDropPhase = window_types.PageDropPhase;
+pub const PageDropOffer = window_types.PageDropOffer;
+pub const PageDropEvent = window_types.PageDropEvent;
+pub const PageFileDrop = window_types.PageFileDrop;
 pub const Content = window_types.Content;
 pub const TitleBar = window_types.TitleBar;
 pub const Callback = window_types.Callback(Window);
@@ -86,6 +96,8 @@ pub const Window = struct {
     /// The pointer is over the app's maximize button (`chrome.zig`), with
     /// the non-client leave asked for.
     max_hover: bool = false,
+    /// Pages docked in the native UI (`dockPage`), freed with the window.
+    docked: std.ArrayList(*Page) = .empty,
 
     /// Resizing changes geometry only, never the foreground window.
     pub const set_size_flags: u32 = w.SWP_NOMOVE | w.SWP_NOZORDER | w.SWP_NOACTIVATE;
@@ -127,6 +139,9 @@ pub const Window = struct {
         var ex: u32 = 0;
         if (options.skip_taskbar) ex |= w.WS_EX_TOOLWINDOW;
         if (options.opacity < 1 or self.transparent) ex |= w.WS_EX_LAYERED;
+        // Topmost at birth: asking for it later (`SetWindowPos`) is demoted
+        // for a background process, a style it was created with never is.
+        if (options.always_on_top) ex |= w.WS_EX_TOPMOST;
         const hwnd = w.CreateWindowExW(ex, class_name, w.wide(&title, options.title), style, w.CW_USEDEFAULT, w.CW_USEDEFAULT, 100, 100, null, null, inst, null) orelse return error.CreateWindow;
         self.hwnd = hwnd;
         // The title bar matches the theme before the window is first shown; a
@@ -276,11 +291,11 @@ pub const Window = struct {
         }
         // A page's queued messages go out on the turn this message lands on.
         if (msg == WM_NANOUI_FLUSH) {
-            if (self.page) |p| p.flush();
+            if (self.pageFor(wp)) |p| p.flush();
             return 0;
         }
         if (msg == WM_NANOUI_CONTROLLER) {
-            if (self.page) |p| p.makeController();
+            if (self.pageFor(wp)) |p| p.makeController();
             return 0;
         }
         if (msg == WM_NANOUI_JOB) {
@@ -301,6 +316,21 @@ pub const Window = struct {
         }
         if ((msg == w.WM_SETFOCUS or msg == w.WM_KILLFOCUS) and self.on_key != null) self.onKey();
         return w.DefWindowProcW(hwnd, msg, wp, lp);
+    }
+
+    /// The page a posted message names (`postFlush`): the window's own or
+    /// a docked one, if it is still there.
+    pub fn pageFor(self: *Window, wp: w.WPARAM) ?*Page {
+        if (self.closed or wp == 0) return null;
+        if (self.page) |p| if (p.target.id == wp and !p.queue.dead) return p;
+        for (self.docked.items) |p| if (p.target.id == wp and !p.queue.dead) return p;
+        return null;
+    }
+
+    /// Asks WebView2 for every page of the window, once the loop runs.
+    pub fn startPages(self: *Window) void {
+        if (self.page) |p| p.start();
+        for (self.docked.items) |p| p.start();
     }
 
     fn onResize(self: *Window) void {
@@ -344,6 +374,10 @@ pub const Window = struct {
         if (self.autosave) |n| self.app.gpa.free(n);
         self.autosave = null;
         if (self.on_close) |cb| cb.func(cb.ctx, self);
+        // Docked pages first: their views are children of this window.
+        // `destroy` takes each out of the list (`undock`).
+        while (self.docked.pop()) |p| p.destroy();
+        self.docked.deinit(self.app.gpa);
         // The page first: WebView2's view is a child window, gone with its
         // controller before the window that holds it.
         if (self.page) |p| p.destroy();
@@ -416,6 +450,17 @@ pub const Window = struct {
         const h = self.hwnd orelse return;
         const topmost: isize = if (on) -1 else -2;
         _ = w.SetWindowPos(h, @ptrFromInt(@as(usize, @bitCast(topmost))), 0, 0, 0, 0, 0x0001 | 0x0002);
+        // The call only *asks*: Windows demotes a background process — it
+        // succeeds, the window goes as high as it may, and the style stays as
+        // it was. The style itself is set directly: a style change is not a
+        // z-order change, so it is never demoted.
+        const ex = w.GetWindowLongPtrW(h, w.GWL_EXSTYLE);
+        const has = ex & w.WS_EX_TOPMOST != 0;
+        if (has == on) return;
+        const next = if (on) ex | w.WS_EX_TOPMOST else ex & ~@as(isize, w.WS_EX_TOPMOST);
+        _ = w.SetWindowLongPtrW(h, w.GWL_EXSTYLE, next);
+        // A frame changed, nothing moved or reordered: the style above takes.
+        _ = w.SetWindowPos(h, null, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
     }
 
     pub fn isFullScreen(self: *Window) bool {
@@ -476,12 +521,48 @@ pub const Window = struct {
         if (self.page) |p| p.load(url);
     }
 
+    /// Starts an explicit GET navigation with optional per-request headers.
+    pub fn loadPageRequest(self: *Window, req: PageRequest) page_request.Error!void {
+        if (self.closed) return error.NoPage;
+        const p = self.page orelse return error.NoPage;
+        return p.loadRequest(req);
+    }
+
     /// Shows entry `i` of `PageOptions.pages` (the bar's buttons).
     pub fn showPage(self: *Window, i: usize) void {
         const p = self.page orelse return;
         if (i >= p.queue.options.pages.len) return;
         p.load(p.queue.options.pages[i].url);
     }
+
+    /// A web page docked in this native-UI window: a WebView2 child of its
+    /// HWND, its own bridge, the app's services, freed with the window.
+    /// Place it with `Page.setFrame` (from the surface's `after_frame`),
+    /// show and hide it with `Page.show`/`hide`.
+    pub fn dockPage(self: *Window, options: PageOptions) !*Page {
+        const h = self.hwnd orelse return error.NoWindow;
+        var o = options;
+        if (o.parent == null) o.parent = @ptrCast(h);
+        // The page's view is a child window: the frame's own painting
+        // must leave it alone.
+        const style = w.GetWindowLongPtrW(h, w.GWL_STYLE);
+        if (style & ws_clipchildren == 0) _ = w.SetWindowLongPtrW(h, w.GWL_STYLE, style | ws_clipchildren);
+        const p = try Page.create(self, o);
+        errdefer p.destroy();
+        try self.docked.append(self.app.gpa, p);
+        if (self.app.running) p.start();
+        return p;
+    }
+
+    /// A docked page going away (`Page.destroy`): out of the list.
+    pub fn undock(self: *Window, p: *Page) void {
+        for (self.docked.items, 0..) |item, i| if (item == p) {
+            _ = self.docked.swapRemove(i);
+            return;
+        };
+    }
+
+    const ws_clipchildren: isize = 0x02000000;
 
     const SendJob = struct { msg: []u8 };
 

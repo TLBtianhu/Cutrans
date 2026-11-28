@@ -4,8 +4,9 @@ const std = @import("std");
 pub const ios = @import("tools/ios/bundle.zig");
 /// Android APKs, likewise: `@import("nanoui").android.apk(b, lib, .{ .name = "Notes", .id = "com.example.notes" })`.
 pub const android = @import("tools/android/apk.zig");
+pub const web = @import("tools/web/build.zig");
 
-const examples = [_][]const u8{ "hello", "counter", "gallery", "ruler", "duo", "board", "basics", "map", "turn", "access", "todo", "sgbus", "browser", "drop", "scenes" };
+const examples = [_][]const u8{ "hello", "counter", "gallery", "ruler", "duo", "board", "basics", "map", "turn", "access", "todo", "sgbus", "browser", "drop", "scenes", "page-auth", "page-drop" };
 const frameworks = [_][]const u8{ "AppKit", "WebKit", "Metal", "QuartzCore", "CoreText", "CoreGraphics", "CoreFoundation", "Foundation", "ImageIO", "UniformTypeIdentifiers", "CoreVideo" };
 const ios_frameworks = [_][]const u8{ "UIKit", "CoreLocation", "MapKit", "Metal", "QuartzCore", "CoreText", "CoreGraphics", "CoreFoundation", "Foundation", "ImageIO", "UniformTypeIdentifiers", "CoreVideo" };
 
@@ -13,20 +14,30 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const portable = b.option(bool, "portable", "Use portable text and CPU rendering instead of native rasterization (for tests)") orelse false;
+    // `-Dllvm=false -Dnew-linker=false`: built as zorg builds apps (the
+    // self-hosted backend, the old MachO linker). The runtime library takes
+    // them as well as the tests: under `-fincremental` an artifact left to
+    // the default gets the new MachO linker, which cannot load objects yet.
+    const use_llvm = b.option(bool, "llvm", "Build the tests and the runtime library with the LLVM backend (false = self-hosted)");
+    const new_linker = b.option(bool, "new-linker", "Link the tests and the runtime library with Zig's new linker");
     const options = b.addOptions();
     options.addOption(bool, "portable", portable);
     options.addOption(bool, "in_rt", false);
     // The one place the version is kept: build.zig.zon (tools/version.sh).
     options.addOption([]const u8, "version", @import("build.zig.zon").version);
 
+    const os = target.result.os.tag;
     const nanoui = b.addModule("nanoui", .{
         .root_source_file = b.path("src/nanoui.zig"),
         .target = target,
         .optimize = optimize,
+        .single_threaded = if (os == .wasi) true else null,
         .link_libc = true,
     });
     nanoui.addOptions("build_options", options);
-    const os = target.result.os.tag;
+    addWebCheck(b);
+    addWebParity(b);
+    addWebDemo(b);
     if (os == .macos) {
         const rt_options = b.addOptions();
         rt_options.addOption(bool, "portable", portable);
@@ -45,7 +56,8 @@ pub fn build(b: *std.Build) void {
                 rt_mod.addLibraryPath(.{ .cwd_relative = b.pathJoin(&.{ sdk, "usr/lib" }) });
             }
         }
-        const rt_lib = b.addLibrary(.{ .linkage = .static, .name = "nanoui-rt", .root_module = rt_mod });
+        const rt_lib = b.addLibrary(.{ .linkage = .static, .name = "nanoui-rt", .root_module = rt_mod, .use_llvm = use_llvm });
+        rt_lib.use_new_linker = new_linker;
         nanoui.linkLibrary(rt_lib);
     }
     if (os == .macos) {
@@ -114,7 +126,7 @@ pub fn build(b: *std.Build) void {
     }
     // Elsewhere GTK is loaded when the app starts (dlopen): nothing to link.
     // HTTP there is http-zig's (nanoui.http), fetched only for those targets.
-    if (os != .macos and os != .ios) {
+    if (os != .macos and os != .ios and os != .wasi) {
         if (b.lazyDependency("http_zig", .{ .target = target, .optimize = optimize })) |d| nanoui.addImport("http_zig", d.module("http_zig"));
     }
 
@@ -137,7 +149,7 @@ pub fn build(b: *std.Build) void {
         // Pages (the hello and browser examples) need a webview: WKWebView on
         // macOS and iOS, WebView2 on Windows, WebKitGTK on Linux.
         const has_pages = os == .macos or os == .ios or os == .windows or (os == .linux and !target.result.abi.isAndroid());
-        if (!has_pages and (std.mem.eql(u8, name, "hello") or std.mem.eql(u8, name, "browser"))) continue;
+        if (!has_pages and (std.mem.eql(u8, name, "hello") or std.mem.eql(u8, name, "browser") or std.mem.eql(u8, name, "page-auth") or std.mem.eql(u8, name, "page-drop"))) continue;
         if (os == .ios) {
             addIosExample(b, name, target, optimize, nanoui);
             continue;
@@ -158,6 +170,8 @@ pub fn build(b: *std.Build) void {
         b.installArtifact(exe);
         if (std.mem.eql(u8, name, "ruler"))
             b.step("ruler", "Build the native ruler example").dependOn(&b.addInstallArtifact(exe, .{}).step);
+        if (std.mem.eql(u8, name, "counter"))
+            b.step("counter", "Build the native counter example").dependOn(&b.addInstallArtifact(exe, .{}).step);
         const run = b.addRunArtifact(exe);
         run.addPassthruArgs();
         b.step(b.fmt("run-{s}", .{name}), b.fmt("Run the {s} example", .{name})).dependOn(&run.step);
@@ -193,10 +207,6 @@ pub fn build(b: *std.Build) void {
     });
     b.step("ruler-replay", "Build the offscreen ruler replay").dependOn(&b.addInstallArtifact(ruler_replay, .{}).step);
 
-    // `-Dllvm=false -Dnew-linker=false`: the tests built as zorg builds apps
-    // (the self-hosted backend, the old MachO linker).
-    const use_llvm = b.option(bool, "llvm", "Build the tests with the LLVM backend (false = self-hosted)");
-    const new_linker = b.option(bool, "new-linker", "Link the tests with Zig's new linker");
     const filters = b.option([]const []const u8, "test-filter", "Run only the tests whose names contain this") orelse &.{};
     const tests = b.addTest(.{ .root_module = nanoui, .use_llvm = use_llvm, .filters = filters });
     tests.use_new_linker = new_linker;
@@ -209,6 +219,13 @@ pub fn build(b: *std.Build) void {
     // The accessibility demo, as VoiceOver reads it.
     if (!target.result.abi.isAndroid()) test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("examples/access/main.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "nanoui", .module = nanoui }},
+    }) })).step);
+    // The gallery's pages, command palette, dock studio, and phone layout.
+    if (!target.result.abi.isAndroid()) test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("examples/gallery/tests.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{.{ .name = "nanoui", .module = nanoui }},
@@ -406,4 +423,107 @@ fn hasLoader(b: *std.Build, dir: []const u8) bool {
     defer d.close(b.graph.io);
     _ = d.statFile(b.graph.io, "WebView2Loader.dll", .{}) catch return false;
     return true;
+}
+
+fn addWebCheck(b: *std.Build) void {
+    const step = b.step("web-check", "Compile the single-threaded wasm32-wasi UI probe (Debug and ReleaseSmall)");
+    const target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
+    const options = b.addOptions();
+    options.addOption(bool, "portable", true);
+    options.addOption(bool, "in_rt", false);
+    options.addOption([]const u8, "version", @import("build.zig.zon").version);
+    var previous: ?*std.Build.Step = null;
+    for ([_]std.builtin.OptimizeMode{ .Debug, .ReleaseSmall }) |mode| {
+        const core = b.createModule(.{
+            .root_source_file = b.path("src/nanoui.zig"),
+            .target = target,
+            .optimize = mode,
+            .single_threaded = true,
+            .link_libc = true,
+        });
+        core.addOptions("build_options", options);
+        const probe = b.addExecutable(.{
+            .name = b.fmt("nanoui-web-check-{s}", .{@tagName(mode)}),
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tools/web/check.zig"),
+                .target = target,
+                .optimize = mode,
+                .single_threaded = true,
+                .imports = &.{.{ .name = "nanoui", .module = core }},
+            }),
+        });
+        probe.entry = .disabled;
+        probe.rdynamic = true;
+        probe.wasi_exec_model = .reactor;
+        if (previous) |prev| probe.step.dependOn(prev);
+        previous = &probe.step;
+        step.dependOn(&b.addInstallArtifact(probe, .{ .dest_dir = .{ .override = .{ .custom = "web" } } }).step);
+        const demo_root = b.createModule(.{
+            .root_source_file = b.path("examples/counter/main.zig"),
+            .target = target,
+            .optimize = mode,
+            .single_threaded = true,
+            .imports = &.{.{ .name = "nanoui", .module = core }},
+        });
+        const demo = b.addExecutable(.{ .name = b.fmt("counter-check-{s}", .{@tagName(mode)}), .root_module = demo_root });
+        demo.rdynamic = true;
+        demo.step.dependOn(&probe.step);
+        previous = &demo.step;
+        step.dependOn(&demo.step);
+        const parity_root = b.createModule(.{ .root_source_file = b.path("src/web_parity.zig"), .target = target, .optimize = mode, .single_threaded = true, .link_libc = true });
+        parity_root.addOptions("build_options", options);
+        const parity = b.addExecutable(.{ .name = b.fmt("parity-check-{s}", .{@tagName(mode)}), .root_module = parity_root });
+        parity.entry = .disabled;
+        parity.rdynamic = true;
+        parity.wasi_exec_model = .reactor;
+        parity.step.dependOn(&demo.step);
+        previous = &parity.step;
+        step.dependOn(&parity.step);
+    }
+}
+
+fn addWebParity(b: *std.Build) void {
+    const step = b.step("web-parity", "Build the browser WebGPU/CPU parity reactor and JavaScript host");
+    const target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
+    const root = b.createModule(.{
+        .root_source_file = b.path("src/web_parity.zig"),
+        .target = target,
+        .optimize = .ReleaseSmall,
+        .single_threaded = true,
+        .link_libc = true,
+    });
+    const options = b.addOptions();
+    options.addOption(bool, "portable", true);
+    options.addOption(bool, "in_rt", false);
+    options.addOption([]const u8, "version", @import("build.zig.zon").version);
+    root.addOptions("build_options", options);
+    step.dependOn(&b.addInstallFile(b.path("tools/web/fixtures.js"), "web/fixtures.js").step);
+    step.dependOn(&b.addInstallFile(b.path("tools/web/codecs.js"), "web/codecs.js").step);
+    const exe = b.addExecutable(.{ .name = "nanoui-web-parity", .root_module = root });
+    exe.entry = .disabled;
+    exe.rdynamic = true;
+    exe.wasi_exec_model = .reactor;
+    step.dependOn(&b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = .{ .custom = "web" } } }).step);
+    for ([_][]const u8{ "gpu.js", "gpu_timing.js", "external.js", "wasi.js", "nanoui.js", "host.js" }) |file| {
+        step.dependOn(&b.addInstallFile(b.path(b.fmt("src/web/{s}", .{file})), b.fmt("web/{s}", .{file})).step);
+    }
+}
+
+fn addWebDemo(b: *std.Build) void {
+    const step = b.step("web-demo", "Build the counter canvas demo");
+    const target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
+    const core = b.createModule(.{ .root_source_file = b.path("src/nanoui.zig"), .target = target, .optimize = .ReleaseSmall, .single_threaded = true, .link_libc = true });
+    const options = b.addOptions();
+    options.addOption(bool, "portable", true);
+    options.addOption(bool, "in_rt", false);
+    options.addOption([]const u8, "version", @import("build.zig.zon").version);
+    core.addOptions("build_options", options);
+    for ([_][]const u8{ "counter", "gallery" }) |name| {
+        const root = b.createModule(.{ .root_source_file = b.path(b.fmt("examples/{s}/main.zig", .{name})), .target = target, .optimize = .ReleaseSmall, .single_threaded = true, .imports = &.{.{ .name = "nanoui", .module = core }} });
+        const exe = b.addExecutable(.{ .name = name, .root_module = root });
+        step.dependOn(web.install(b, exe, b.path(".")));
+    }
+    for ([_][]const u8{ "gpu.js", "gpu_timing.js", "external.js", "wasi.js", "nanoui.js", "host.js", "index.html", "worker.js" }) |file| {
+        step.dependOn(&b.addInstallFile(b.path(b.fmt("src/web/{s}", .{file})), b.fmt("web/{s}", .{file})).step);
+    }
 }
