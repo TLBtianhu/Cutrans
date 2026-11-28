@@ -179,3 +179,15 @@ C2c2最终179/179构建步骤、新实际DLL／Host14组及同产物18项headles
   5. **两项小修**（可插到更早位置）：`allow_migration` 从 RPC `id` 移入 payload（客户端与 Host 两侧）；`.command_result` 依 `vne/commands.zig` 拒绝 managed／runtime_only。其它小修候选：`asset.export` 目标白名单、`work_model` 收到 `stale_version` 后重读快照。
   - `build test` 构建运行器失败仍需单独排期；“退出 0”不能单独作为全绿证据。
   - 新增待排期：`verify-resource-registration` 的受管根边界回归（见上）；Zig 标准库 loader 间歇异常本日连续出现（本会话 12 次构建中 4 次触发，每次文件不同，HEAD 上同样出现），已明显影响验证效率。
+
+## 2026-11-27 进度快照
+
+- 详见[夜间推进](2026-11-27-overnight.md)。本节只追加，不改 2026-11-12 快照的原文；那里“`verify-resource-registration` 受管根边界当前不能视为成立”和“接续顺序第 2 步 vne 测试根”两条，以本节为准。
+- 接续顺序第 2 步 **vne 测试根已完成**（`5bb14929`）：vne 发现的测试 0→75，全部通过。下一步是第 3 步 v4 格式 ADR（无代码，需要和用户讨论）。
+- **受管根拒绝登记恢复成立**（`39fc68d0`）：`verify-resource-registration` checks=11 通过。
+- **作业页读取竞态已修**（`01ab48bd`）：单进程化后作业驱动线程可能在 `readJobs` 的两次调用之间改变页面，`verify-safe-exit` 因此偶发失败。
+- **NanoUI v0.14.12 在分支 `nanoui-v0.14.12`（`0f33194c`）**，基于 `39fc68d0`，只改 vendor、lock、资源库对账一行和 building.md，与 master 后续提交不冲突。无头验证全部通过；合并前要做的是用户真实打开桌面和资源库看外观、首帧、标题栏拖拽／Snap 和 IME。是否合并由用户决定。
+- 新记录的边界：活动窗口把 D3D11 着色器缓存和字体索引写在 `%LOCALAPPDATA%\Cutrans`（数据根以外）。可以选择给 NanoUI 加“由宿主指定缓存根”的选项，并作为上游 PR 候选。
+- Zig 间歇异常除了 “unable to load … Unexpected”，又出现了 “generating mingw DLL import .lib … Unexpected”。本夜 `build`/`test` 共 6 次中 3 次触发，重试都能通过。
+- Git：本地 master 比 `origin/master` 多 `5bb14929`、`39fc68d0`、`01ab48bd` 和本次记忆提交，都没有推送；分支 `nanoui-v0.14.12` 只在本地。
+
