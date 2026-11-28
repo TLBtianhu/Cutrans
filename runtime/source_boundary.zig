@@ -70,7 +70,10 @@ fn productRoot(allocator: std.mem.Allocator, io: std.Io, module_dir: []const u8)
     }
     var scan = module_dir;
     while (true) {
-        if (environment.load(allocator, io, scan)) |loaded| {
+        // Declared contexts only: the embedded fallback would make the first
+        // directory tried look like a product root and leave the real one
+        // (with its executable) unprotected, as happened from 2026-11-10.
+        if (environment.loadDeclared(allocator, io, scan)) |loaded| {
             var context = loaded;
             defer context.deinit();
             return try allocator.dupe(u8, context.product_root);

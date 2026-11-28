@@ -251,6 +251,18 @@ fn embeddedContextText(exe_dir: []const u8) ?[]const u8 {
 }
 
 pub fn load(allocator: std.mem.Allocator, io: std.Io, exe_dir: []const u8) !Context {
+    return loadWith(allocator, io, exe_dir, true);
+}
+
+/// Only a context file present on disk, never the executable's embedded copy.
+/// Callers that search upward for a product root must use this: since the
+/// embedded fallback answers for almost any directory, `load` would stop the
+/// search at the first directory it tries.
+pub fn loadDeclared(allocator: std.mem.Allocator, io: std.Io, exe_dir: []const u8) !Context {
+    return loadWith(allocator, io, exe_dir, false);
+}
+
+fn loadWith(allocator: std.mem.Allocator, io: std.Io, exe_dir: []const u8, allow_embedded: bool) !Context {
     const canonical_exe = try canonicalPath(allocator, io, exe_dir);
     errdefer allocator.free(canonical_exe);
     var location = try allocator.dupe(u8, canonical_exe);
@@ -270,7 +282,7 @@ pub fn load(allocator: std.mem.Allocator, io: std.Io, exe_dir: []const u8) !Cont
             parsed = try readRecord(allocator, io, location);
         }
     }
-    if (parsed == null) {
+    if (parsed == null and allow_embedded) {
         if (embeddedContextText(canonical_exe)) |text| {
             parsed = parseRecord(allocator, text) catch return error.InvalidEmbeddedRunContext;
             allocator.free(location);
@@ -304,6 +316,16 @@ pub fn load(allocator: std.mem.Allocator, io: std.Io, exe_dir: []const u8) !Cont
         try ensureSeparate(allocator, io, build_root, dev_data.?);
     } else if (value.development_data_root.len != 0) return error.UnexpectedDevelopmentDataRoot;
     return .{ .allocator = allocator, .form = value.form, .channel = value.channel, .executable_dir = canonical_exe, .product_root = canonical_root, .development_data_root = dev_data };
+}
+
+test "a declared-only load never answers with the embedded context" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
+    defer std.testing.allocator.free(root);
+    var embedded = try load(std.testing.allocator, std.testing.io, root);
+    embedded.deinit();
+    try std.testing.expectError(error.MissingRunContext, loadDeclared(std.testing.allocator, std.testing.io, root));
 }
 
 test "embedded contexts distinguish portable, installed and development shapes" {

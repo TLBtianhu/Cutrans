@@ -346,7 +346,10 @@ def native_boundaries(dll, runtime_dir, root, evidence):
         for path in (managed, alternate / "assets/examples/pngtest.png", runtime_dir / "cutrans_vm_runtime.dll",
                      runtime_dir.parent / "cutrans.exe"):
             require(path.is_file(), f"managed boundary fixture is absent: {path}")
-            runtime.probe(path, REGISTER, 0, status=DENIED)
+            try:
+                runtime.probe(path, REGISTER, 0, status=DENIED)
+            except RuntimeError as error:
+                raise RuntimeError(f"managed path was not refused: {path}: {error}") from error
         link = junction(case / "alias-to-managed", target)
         runtime.probe(link / managed.name, REGISTER, 0, status=DENIED)
         symlink = check_root(case / "symlink-alias.txt")
