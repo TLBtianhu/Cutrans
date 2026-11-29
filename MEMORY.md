@@ -69,6 +69,8 @@
 
 ## 最新实施记录
 
+- [2026-11-28 NanoUI v0.14.12 合并进 master](docs/memory/2026-11-27-overnight.md)（夜间推进记录第七节）：按用户指示合并分支 `nanoui-v0.14.12`（合并提交 `c77a623c`，无冲突）。合并后依赖审计、`build test`、`test-nanoui` 731/30/0 和 15 项无头验证全部通过。真实 GUI、IME、拖拽／Snap 仍未验收，`%LOCALAPPDATA%\Cutrans` 缓存边界仍未处理。
+
 - [2026-11-27 夜间推进：vne 测试根、登记边界回归、NanoUI v0.14.12 对齐](docs/memory/2026-11-27-overnight.md)：vne 模块根启用测试（0→75，暴露并修正 2 处编译腐化和 4 处陈旧断言，均在测试侧）；受管根拒绝登记恢复成立（根因是内嵌 context 让向上找产品根的扫描停在第一个目录，改用 `loadDeclared`）；上游 v0.14.12 没有吸收我们 4 个补丁中的任何一个，已在分支 `nanoui-v0.14.12` 重新套用（`on_present` 适配首帧 GDI→GPU，`Renderer.init(null)`），`test-nanoui` 731/30/0，单进程无头验证全部通过，未合并、未推送；验证中发现并修复 `readJobs` 在查询长度与拷贝之间被作业驱动线程改变页面的竞态。新记录的边界：着色器／字体缓存写在 `%LOCALAPPDATA%\Cutrans`。
 
 - [2026-11-12 时间三分：时间线不是底层概念（v4 ADR 一节）](docs/memory/2026-11-12-time-three-senses.md)：序数时间 `t` 是核心（流的自变量）；秒和 fps 属于制式与参数，归消费者；时间线是编辑器投影，片段在时间线上的位置就是聚合输入的相对时间参数。Blender 采用同一分法。纯粹性的止损规则是问“这条规则对任意类型成立吗”，不问“它在物理上存不存在”。v4 需要处理 `Document.fps` 与宪法不一致的问题。同日在[界面模型页](docs/memory/2026-11-12-app-plugin-ui-model.md)末尾补记：在新模型下，NanoUI 降为宿主内部的实现工具，并重排了缺口与上游 PR 的优先级。

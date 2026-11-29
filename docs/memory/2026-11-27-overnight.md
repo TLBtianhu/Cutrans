@@ -59,3 +59,16 @@
 - 没有设计 token 重构：现有数值本身不成刻度，归并需要看图对比，还牵涉到是否引入离屏预览，需要用户先决定。
 - 真实 GUI 外观、IME、拖拽／resize／Snap、安装均未验收（规则禁止截图和真实输入）。
 - 没有推送；`nanoui-v0.14.12` 分支没有合并进 master。
+
+## 七、追记：合并进 master（2026-11-28）
+
+本节只追加；第四节和第六节里“未合并、未推送”的说法以本节为准。
+
+- 用户指示“合并 nanoui-v0.14.12 分支到 master”。用户是否已经自己打开窗口做过真实 GUI 检查，本记录不知道，因此**不**把它记为已验收。
+- 合并提交 `c77a623c`（`--no-ff`，父提交 `94c63eed` 与 `0f33194c`），没有冲突。分支自身只改了 `third_party/nanoui/`、`dependencies.lock.json`、`apps/library/nanoui.zig` 和 `docs/development/building.md`。
+- 合并后的复核（本机无头，隐藏窗口）：
+  - `dependency_audit.py` 普通模式：`CUTRANS_DEPENDENCIES_OK sources=2`，nanoui 604 个文件 `87cb74ee…`，与分支记录一致。
+  - `build test`：退出 0（`developer-ced78cc2313e/`）。构建运行器照旧标出一个 test.exe，单独运行 2/2 通过。
+  - `test-nanoui`：退出 0（`developer-28b375612d75/`），日志 731 pass / 30 skip / 761 total。
+  - `test-nanoui-desktop`、`test-nanoui-library`、`verify-nanoui-chrome`、`verify-architecture`（layers=6、shell_runtime_leak=0）、`verify-static-runtime`、`verify-payload`、`verify-preview`、`verify-single-exe`、`verify-input`（events=50）、`verify-playback`（offers=4、underflow=0）、`verify-local-sources`、`verify-resource-registration`（checks=11）、`verify-safe-exit`、`verify-jobs`、`verify-jobs-async`（checks=8、inconclusive=0）：全部退出 0，除 `test-nanoui` 外没有被标的二进制。
+- 仍未验收：v0.14.12 下的真实窗口外观、首帧 GDI→GPU 衔接、chrome 拖拽／Snap、IME。着色器缓存和字体索引写在 `%LOCALAPPDATA%\Cutrans` 的边界随合并进入 master，仍未处理。

@@ -191,3 +191,11 @@ C2c2最终179/179构建步骤、新实际DLL／Host14组及同产物18项headles
 - Zig 间歇异常除了 “unable to load … Unexpected”，又出现了 “generating mingw DLL import .lib … Unexpected”。本夜 `build`/`test` 共 6 次中 3 次触发，重试都能通过。
 - Git：本地 master 比 `origin/master` 多 `5bb14929`、`39fc68d0`、`01ab48bd` 和本次记忆提交，都没有推送；分支 `nanoui-v0.14.12` 只在本地。
 
+
+## 2026-11-28 进度快照
+
+- 本节只追加。上面 NanoUI 对齐 v0.14.0（`7b32272`）的描述和 2026-11-27 快照里“v0.14.12 只在分支上”的说法，以本节为准。
+- **master 的 vendored NanoUI 现在是官方 v0.14.12（`36a9f21`）+ 4 个本地补丁**（`ui.d3d11`、`window_maximize`、`on_present`、`kv`，共 6 个文件），合并提交 `c77a623c`。合并后的依赖审计、`build test`、`test-nanoui`（731/30/0）和 15 项无头验证全部通过，详见[夜间推进第七节](2026-11-27-overnight.md)。
+- 真实 GUI 外观、首帧 GDI→GPU 衔接、拖拽／Snap、IME 仍未验收。`%LOCALAPPDATA%\Cutrans` 的着色器／字体缓存边界仍未处理。
+- README 新增“缓存：早期设计与当前实现”和“2026-11-07 构建缓存清理”两节（`4eb1c217`、`94c63eed`）。
+- 下一步仍是接续顺序第 3 步：v4 格式 ADR（无代码，需要和用户讨论）。
