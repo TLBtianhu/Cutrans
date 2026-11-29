@@ -211,6 +211,24 @@ pub const Div = struct {
     pub fn scrollbar(d: Div, v: types.Scrollbar) Div {
         return d.set("scrollbar", v);
     }
+    /// Composited alpha fade in points at hidden top/bottom edges of a scrolling
+    /// box (`scrollY`).
+    pub fn scrollEdgeFade(d: Div, v: f32) Div {
+        return d.set("scroll_edge_fade", v);
+    }
+    /// Show the scroll indicator only while scrolling and briefly after.
+    pub fn scrollBarFades(d: Div) Div {
+        return d.set("scroll_bar_fades", true);
+    }
+    /// Hide the vertical scrollbar after `seconds` of idle time after scrolling
+    /// or thumb dragging (does not stay open on stationary pointer hover).
+    pub fn scrollBarIdle(d: Div, seconds: f32) Div {
+        return d.set("scroll_bar_idle", seconds);
+    }
+    /// Hide the scrollbar on a scrolling box.
+    pub fn hideScrollBar(d: Div) Div {
+        return d.set("scroll_bar", false);
+    }
     pub fn absolute(d: Div) Div {
         return d.set("absolute", true);
     }
@@ -261,6 +279,14 @@ pub const Div = struct {
     /// A control: its texts do not select (see `Style.control`).
     pub fn control(d: Div) Div {
         return d.set("control", true);
+    }
+
+    /// Blocks clicks, hover, scrollbar grabs and scroll/wheel events from
+    /// passing through to boxes behind this one (for overlays, panels and
+    /// backdrops), without turning the box itself into a clickable control or
+    /// showing a hand cursor.
+    pub fn occlude(d: Div) Div {
+        return d.set("occlude", true);
     }
 
     /// The background eases toward `color` while the pointer is over it.

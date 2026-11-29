@@ -3,9 +3,10 @@
   "name": "nanoui",
   "official": {
     "repository": "https://github.com/justrach/nanoui",
-    "release": "v0.14.0",
-    "commit": "7b3227295d37982306eee7b87b3e1fbbb76b3970",
-    "archive_sha256": "8b8a2abba224dfda294e0c3b91144866137e48ecf60b5f11a5815cd0091c4765"
+    "release": "v0.14.12",
+    "tag_object": "562b0da77f921ae7571f643c43d67c9e46d62c15",
+    "commit": "36a9f2114d96f4de7b45a8e7b8ae4c1c433de84a",
+    "archive_sha256": "60e9319b57a0a5cf10a52e26fee119ba9e1cd54e31763df985c72f292d19eed5"
   },
   "base": "official",
   "deviations_from_official": [],
@@ -28,7 +29,12 @@
     116,
     117
   ],
-  "absorbed_pull_requests_note": "Recorded IDs are provenance notes, not a contributor count; the official v0.14 base also contains other merged work and release changes.",
+  "absorbed_pull_requests_note": "Recorded IDs are provenance notes from the v0.14.0 alignment, not a contributor count; later official releases contain other merged work.",
   "comparison": "source bytes with CRLF normalized to LF; provenance files excluded",
-  "checked_on": "2026-11-10"
+  "checked_on": "2026-11-27",
+  "previous_official": {
+    "release": "v0.14.0",
+    "commit": "7b3227295d37982306eee7b87b3e1fbbb76b3970",
+    "aligned_on": "2026-11-10"
+  }
 }

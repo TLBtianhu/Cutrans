@@ -1,12 +1,12 @@
 # Vendored NanoUI
 
 - Official upstream: <https://github.com/justrach/nanoui>
-- Base: official `v0.14.0`
-- Fixed source commit: `7b3227295d37982306eee7b87b3e1fbbb76b3970`
+- Base: official `v0.14.12` (annotated tag object `562b0da77f921ae7571f643c43d67c9e46d62c15`)
+- Fixed source commit: `36a9f2114d96f4de7b45a8e7b8ae4c1c433de84a`
 - Minimum Zig: `0.17.0`
-- Alignment date: `2026-11-10`
-- Source archive: <https://codeload.github.com/justrach/nanoui/tar.gz/7b3227295d37982306eee7b87b3e1fbbb76b3970>
-- Source archive SHA-256: `8b8a2abba224dfda294e0c3b91144866137e48ecf60b5f11a5815cd0091c4765`
+- Alignment date: `2026-11-27` (previous base `v0.14.0` / `7b32272`, 2026-11-10)
+- Source archive: <https://codeload.github.com/justrach/nanoui/tar.gz/36a9f2114d96f4de7b45a8e7b8ae4c1c433de84a>
+- Source archive SHA-256: `60e9319b57a0a5cf10a52e26fee119ba9e1cd54e31763df985c72f292d19eed5`
 
 This is Cutrans's independent physical source copy, not a submodule,
 symlink, or checkout shared with OTTO. Builds never use `C:\src\nanoui`
@@ -40,7 +40,8 @@ the v0.14 release also contains other merged work and release changes.
 
 ## Remaining local patches
 
-Six source files differ from official `v0.14.0`:
+Six source files differ from official `v0.14.12`; none of the four
+patches is absorbed upstream as of that release:
 
 1. **Public offscreen renderer.** `src/ui/ui.zig` exports
    `ui.d3d11` on Windows so Cutrans can verify its actual renderer against
@@ -52,7 +53,9 @@ Six source files differ from official `v0.14.0`:
 3. **Successful GPU-present callback.** `src/window_types.zig`,
    `src/windows/window.zig`, and `src/windows/surface_gpu.zig` add
    `Options.on_present`, called after a successful GPU swap-chain present
-   (not for GDI). Cutrans uses it for VM frame receipts.
+   (not for GDI). Cutrans uses it for VM frame receipts. Since `v0.14.x`
+   the first frame is the canvas's (GDI) and the GPU is made right behind
+   it with that same frame; that trailing swap-chain present notifies too.
 4. **Opt-in persistent values.** `src/windows/app.zig` adds `Options.kv`
    (default `true`). Cutrans passes `false`, keeping KV in memory and
    preventing implicit reads from another NanoUI app's data directory.
@@ -63,6 +66,21 @@ CPU stride patch is also retired; the upstream image/texture paths handle
 the final row without trailing padding. The fork-only `trace`,
 `frame_timing` and `fontindex_win` files were not carried forward unless a
 current source reference or test proves they are still needed.
+
+## v0.14.12 alignment (2026-11-27)
+
+The four patches were re-derived as a diff of the 2026-11-10 vendored tree
+against the official `v0.14.0` archive (only the six files above differed)
+and reapplied to `v0.14.12`. Only the `paint()` hunk needed hand adaptation
+(the three present sites above). Cutrans-side change: the offscreen parity
+check calls `d3d11.Renderer.init(null)`, which now takes a shader-cache
+directory; the parity check keeps none.
+
+Known boundary carried into this base: a live window stores the D3D11
+shader bytecode cache (`ui/d3d11_shader_cache.zig`) in
+`%LOCALAPPDATA%\<app name>`, next to the font index `TextSystem` already
+kept there in `v0.14.0`. Both are caches outside Cutrans's data root; this
+alignment did not change that.
 
 ## Update and verification policy
 

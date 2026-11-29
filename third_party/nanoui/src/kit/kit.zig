@@ -1,8 +1,8 @@
 //! nanoui's component kit, after GPUI Kit (longbridge/gpui-component):
 //! buttons in its variants and sizes, tags, badges, avatars, alerts,
-//! skeletons, spinners and progress; tooltips, popovers, menus, dialogs,
-//! sheets and toasts drawn on layers over the page; tabs, accordions,
-//! radio groups, selects, number inputs, breadcrumbs and pagination. Each
+//! skeletons, spinners, progress and timeline rows; tooltips, popovers,
+//! menus, dialogs, sheets and toasts drawn on layers over the page; tabs,
+//! accordions, radio groups, selects, number inputs, breadcrumbs and pagination. Each
 //! is a call in a frame, as nanoui's widgets are, styled from the theme
 //! and moved with `ui.motion`.
 //!
@@ -21,6 +21,12 @@ pub const iconButton = button_mod.iconButton;
 pub const ButtonOptions = button_mod.Options;
 pub const Variant = button_mod.Variant;
 
+const kbd_mod = @import("kbd.zig");
+pub const kbd = kbd_mod.kbd;
+pub const kbdWith = kbd_mod.kbdWith;
+pub const KbdOptions = kbd_mod.Options;
+pub const KbdSize = kbd_mod.Size;
+
 const display = @import("display.zig");
 pub const tag = display.tag;
 pub const badge = display.badge;
@@ -33,6 +39,10 @@ pub const progress = display.progress;
 pub const ring = display.ring;
 pub const separator = display.separator;
 pub const empty = display.empty;
+
+const timeline = @import("timeline.zig");
+pub const timelineItem = timeline.timelineItem;
+pub const TimelineItemOptions = timeline.Options;
 
 const overlay = @import("overlay.zig");
 pub const Placement = overlay.Placement;
@@ -49,6 +59,10 @@ pub const DialogResult = dialog_mod.Result;
 pub const sheet = dialog_mod.sheet;
 
 pub const Toaster = @import("toast.zig").Toaster;
+
+/// Picker behaviour without presentation: stable-id highlight, row keys,
+/// an input-method guard and key intents (`kit.picker.step`, `keys`).
+pub const picker = @import("picker.zig");
 
 const nav = @import("nav.zig");
 pub const tabs = nav.tabs;
@@ -163,4 +177,7 @@ pub fn statusIcon(s: Status) []const u8 {
 
 test {
     _ = @import("tests.zig");
+    _ = @import("tests_timeline.zig");
+    _ = @import("kbd.zig");
+    _ = @import("picker.zig");
 }

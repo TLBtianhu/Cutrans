@@ -73,7 +73,7 @@ pub const Interaction = struct {
     /// (`Context.adjustable`): a splitter, a slider.
     a11y_step: i8 = 0,
 };
-pub const Hit = struct { id: u64, index: u32, rect: types.Rect, scroll: bool, scroll_x: bool = false, wheel: bool = false };
+pub const Hit = struct { id: u64, index: u32, rect: types.Rect, scroll: bool, scroll_x: bool = false, wheel: bool = false, occlude: bool = false };
 pub const Cursor = enum { arrow, hand, text, resize_left_right, resize_up_down, open_hand, closed_hand, not_allowed, crosshair, custom };
 pub const A11yRole = @import("access.zig").Role;
 pub const A11yItem = @import("access.zig").Item;
@@ -110,6 +110,13 @@ pub const Context = struct {
     renderer: []const u8 = if (@import("text.zig").portable) "CPU" else "Metal",
     /// Wait for the display's refresh when presenting (Windows' Direct3D 11).
     vsync: bool = true,
+    /// What the display under the surface can show, as of this frame
+    /// (`DisplayInfo`; an SDR display's where the surface can't tell, and
+    /// what the Tester is given).
+    display_info: @import("gpu.zig").DisplayInfo = .{},
+    /// What the surface shows its pixels as, as of this frame
+    /// (`Surface.setColour`).
+    surface_colour: @import("gpu.zig").SurfaceColour = .sdr_srgb,
     /// `dt` is capped and reset after an idle frame, for animations;
     /// `frame_time` is the real gap, which a frame rate is read from.
     dt: f32 = 1.0 / 60.0,
@@ -180,6 +187,11 @@ pub const Context = struct {
     copy_done: bool = false,
     /// Set when the view took the offered shortcut: it goes no further.
     shortcut_taken: bool = false,
+    /// The host reports key-ups (`input.key_up`), and `input.keys_released`
+    /// when the keyboard goes elsewhere: macOS and Windows. False in the
+    /// `Tester` (a test that holds keys sets it) and on hosts that never
+    /// send them, where a key seen down can't be trusted to be held.
+    key_up_supported: bool = false,
     /// Set by the focused text field each frame, along with caret blink and selection state.
     focused_text: ?FocusedText = null,
     focused_multiline: bool = false,
@@ -231,8 +243,12 @@ pub const Context = struct {
     drop_targets: std.ArrayList(u64) = .empty,
     /// How far down from the top of a window with a hidden title bar
     /// its empty space moves the window, as a title bar does: a view with
-    /// a toolbar there makes it the toolbar's height.
+    /// a toolbar there makes it the toolbar's height. On macOS, the traffic
+    /// lights center vertically in it unless `traffic_lights` says otherwise.
     title_bar_height: f32 = 28,
+    /// Optional explicit macOS traffic-light center `(x, y)` for this frame,
+    /// overriding automatic centering in `title_bar_height`. Cleared each frame.
+    traffic_lights: ?types.Point = null,
     /// The window's edges the system draws over, in points: on iOS the
     /// status bar, the home indicator, the screen's corners and the
     /// keyboard. Zero on the desktop, and in an iOS window that isn't
@@ -281,6 +297,7 @@ pub const Context = struct {
     }
 
     pub fn deinit(c: *Context) void {
+        c.input.pending_key_ups.deinit(c.gpa);
         c.arena.deinit();
         c.textures.deinit(c.gpa);
         c.gradients.deinit(c.gpa);
@@ -352,6 +369,7 @@ pub const Context = struct {
     pub fn begin(c: *Context) void {
         c.noteModality();
         c.tooltip = .{};
+        c.input.beginKeys();
         if (c.frame == 0 and c.nodes.capacity == 0) hooks.warmMaps(c);
         // Tab moves the focus on, unless a text field has it (it takes Tab).
         if (c.input.key == .tab and (c.focus == 0 or !c.focus_is_text) and c.last_focusable_ids.items.len > 0) {
@@ -371,6 +389,7 @@ pub const Context = struct {
         c.cursor_hand = false;
         c.cursor_text = false;
         c.cursor = null;
+        c.traffic_lights = null;
         c.focused_text = null;
         c.focused_multiline = false;
         c.focused_password = false;
@@ -419,7 +438,7 @@ pub const Context = struct {
         if (@hasField(@TypeOf(c.text.images), "wants_frame") and c.text.images.wants_frame) c.animationFrame();
     }
 
-    fn childId(c: *Context, key: ?[]const u8) u64 {
+    pub fn childId(c: *Context, key: ?[]const u8) u64 {
         const parent = &c.nodes.items[c.stack.items[c.stack.items.len - 1]];
         var h = std.hash.Wyhash.init(parent.id);
         const k = key orelse c.next_key;
@@ -498,16 +517,7 @@ pub const Context = struct {
         return &c.nodes.items[index];
     }
 
-    /// The id the next child of the open box will get.
-    pub fn peekId(c: *Context, key: ?[]const u8) u64 {
-        const saved = c.next_key;
-        const saved_int = c.next_key_int;
-        defer {
-            c.next_key = saved;
-            c.next_key_int = saved_int;
-        }
-        return c.childId(key);
-    }
+    pub const peekId = hooks.peekId;
 
     pub const interact = hooks.interact;
     pub const requestClose = hooks.requestClose;

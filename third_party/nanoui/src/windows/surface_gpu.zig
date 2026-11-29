@@ -38,6 +38,8 @@ pub fn paintGpu(self: *Surface, h: w.HWND) bool {
         };
         // The beat is this swap chain's monitor's from now on.
         @import("surface_pace.zig").updateOutput(self);
+        self.display_info = self.presenter.?.displayInfo();
+        self.colour_dirty = self.colour != .sdr_srgb;
     }
     const p = &self.presenter.?;
     // The drag state is set before the size is given to the swap chain: a drag
@@ -49,7 +51,11 @@ pub fn paintGpu(self: *Surface, h: w.HWND) bool {
         return false;
     };
     if (self.gpu == null) {
-        self.gpu = d3d11.Renderer.initOn(@ptrCast(d3d.Presenter.deviceOf(p)), @ptrCast(d3d.Presenter.contextOf(p))) catch {
+        // The app's cache folder: the shaders' bytecode is kept there
+        // (`ui/d3d11_shader_cache.zig`), as the app's other caches are.
+        const cache_root = @import("desktop.zig").path(self.gpa, .cache, self.window.app.options.name) catch null;
+        defer if (cache_root) |dir| self.gpa.free(dir);
+        self.gpu = d3d11.Renderer.initOn(@ptrCast(d3d.Presenter.deviceOf(p)), @ptrCast(d3d.Presenter.contextOf(p)), cache_root) catch {
             self.no_gpu = true;
             nameCpu(self);
             return false;
@@ -59,6 +65,29 @@ pub fn paintGpu(self: *Surface, h: w.HWND) bool {
     const bg = self.ctx.theme.background;
     p.setBackground(bg.r, bg.g, bg.b);
     g.sync(self.text.atlas.mask(), self.text.atlas.generation, self.text.images.pictures(), self.text.images.generation);
+    // What the app asked the window to show (`setColour`), at this frame's
+    // boundary: no back buffer is held yet (`ResizeBuffers` needs none).
+    if (self.colour_dirty) {
+        self.colour_dirty = false;
+        const display = @import("surface_display.zig");
+        switch (display.syncAction(self.colour, p.extended, true, self.display_info.hdr_output)) {
+            .set_extended => {
+                const was = p.extended;
+                _ = p.setExtended(true);
+                self.display_info = p.displayInfo();
+                if (p.extended != was) self.ctx.changed = true;
+            },
+            .set_sdr => {
+                const was = p.extended;
+                _ = p.setExtended(false);
+                self.display_info = p.displayInfo();
+                if (p.extended != was) self.ctx.changed = true;
+            },
+            .none => {},
+        }
+    }
+    g.extended = p.extended;
+    g.sdr_white_scale = self.display_info.sdr_white_scale;
     // The back buffer is a COM reference: released before the swap chain may
     // be resized, or ResizeBuffers fails with DXGI_ERROR_INVALID_CALL
     // (0x887A0001) because a reference is still held.
@@ -71,9 +100,10 @@ pub fn paintGpu(self: *Surface, h: w.HWND) bool {
     const draw_w: f32 = @as(f32, @floatFromInt(p.width)) / self.scale;
     const draw_h: f32 = @as(f32, @floatFromInt(p.height)) / self.scale;
     const draw_size: types.Size = .{ .w = @min(self.size.w, draw_w), .h = @min(self.size.h, draw_h) };
-    // The frame's textures (`ui.texture`): uploaded into their slots and
-    // sampled by the texture instances, as the CPU path draws them.
+    // The frame's textures (`ui.texture`) and multi-stop gradients: uploaded into
+    // their slots and sampled during drawing, as the CPU path draws them.
     g.textures = self.ctx.textures.items;
+    g.gradients = self.ctx.gradients.items;
     const t_draw = clock.now();
     g.draw(self.instances.items, draw_size, self.scale, bg, @ptrCast(back));
     const t_present = clock.now();
@@ -145,6 +175,11 @@ pub fn present(self: *Surface, h: w.HWND) bool {
         };
     }
     const p = &self.presenter.?;
+    // The CPU's pixels are BGRA8: an scRGB chain goes back first.
+    if (p.extended) {
+        _ = p.setExtended(false);
+        self.colour_dirty = self.colour != .sdr_srgb;
+    }
     const bg = self.ctx.theme.background;
     p.setBackground(bg.r, bg.g, bg.b);
     p.upload(self.pixels.bytes, pw, ph) catch |e| {
@@ -197,13 +232,14 @@ pub fn invalidate(self: *Surface) void {
     }
 }
 
-/// One WM_PAINT: the GPU when it can and the window is opaque, else the
-/// canvas and a GDI copy. `WM_PAINT` arrives only when something invalidated,
-/// and `BeginPaint` clears the region: painting is the frame's output.
+/// Cutrans: after a swap-chain present succeeded, never for GDI output.
 fn notifyPresent(window: *Window) void {
     if (window.on_present) |callback| callback.func(callback.ctx, window);
 }
 
+/// One WM_PAINT: the GPU when it can and the window is opaque, else the
+/// canvas and a GDI copy. `WM_PAINT` arrives only when something invalidated,
+/// and `BeginPaint` clears the region: painting is the frame's output.
 pub fn paint(self: *Surface, h: w.HWND) void {
     var ps: w.PAINTSTRUCT = undefined;
     const dc = w.BeginPaint(h, &ps) orelse return;
@@ -248,7 +284,9 @@ pub fn paint(self: *Surface, h: w.HWND) void {
     // a DXGI flip-model swap chain, so a GPU frame would not fade. Below 1 the
     // canvas draws the frame and GDI copies the pixels into the layered
     // window, which does show the alpha; at 1 the GPU is picked back up.
-    if (wantsGpu(self) and paintGpu(self, h)) {
+    // The first frame is the canvas's even with a GPU: loading the driver
+    // takes ~150 ms, and the window can show its content without it.
+    if (wantsGpu(self) and self.gpu != null and paintGpu(self, h)) {
         notifyPresent(self.window);
         return;
     }
@@ -257,7 +295,7 @@ pub fn paint(self: *Surface, h: w.HWND) void {
     if (px.bytes.len == 0) return;
     // The swap chain can show the canvas's pixels too — but never on a
     // layered window, for the same reason `paintGpu` stands down above.
-    if (wantsGpu(self) and present(self, h)) {
+    if (wantsGpu(self) and self.presenter != null and present(self, h)) {
         notifyPresent(self.window);
         return;
     }
@@ -265,6 +303,9 @@ pub fn paint(self: *Surface, h: w.HWND) void {
     // GDI copies only what was invalidated.
     const info: w.BITMAPINFOHEADER = .{ .biWidth = @intCast(px.width), .biHeight = -@as(i32, @intCast(px.height)) };
     _ = w.SetDIBitsToDevice(dc, 0, 0, @intCast(px.width), @intCast(px.height), 0, 0, 0, @intCast(px.height), px.bytes.ptr, &info, 0);
+    // The frame is on the window: the GPU is made behind the next one.
+    // Cutrans: that GPU frame is a swap-chain present of this same frame.
+    if (wantsGpu(self) and self.presenter == null and paintGpu(self, h)) notifyPresent(self.window);
 }
 
 /// `NANOUI_DUMP`, on F12: draws the frame whole beside what the canvas
