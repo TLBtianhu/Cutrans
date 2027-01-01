@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the 0.46 factory CTIs in isolation and measure each target's package closure.
+"""Rebuild the 0.49 factory CTIs in isolation and measure each target's package closure.
 
     python3 -B tools/dev_task.py run matrix -- python3 -B tests/integration/packages/targets.py
     python3 -B tests/integration/packages/targets.py --check .local/task-records/matrix/proof/targets.json

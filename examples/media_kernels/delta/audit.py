@@ -7,7 +7,7 @@ def check(data):
     base=json.loads((proof/"baseline.json").read_text())
     for name,sha in {**base["sources"],**data["files"]}.items(): assert digest(source/name)==sha,name
     assert digest(proof/"baseline.json")==data["baseline"]
-    assert (digest(desktop),digest(host),digest(dist/"Cutrans-SDK-0.46.zip"))==(
+    assert (digest(desktop),digest(host),digest(dist/"Cutrans-SDK-0.49.zip"))==(
         data["desktop"],data["host"],data["sdk"])
     gui=data["gui"]
     mcp=data["mcp"]

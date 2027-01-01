@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "bench.stereo",
   "title": "双声道校准源",
   "description": "按绝对采样帧生成独立的单频测试信号。每轨只送左侧或右侧。",

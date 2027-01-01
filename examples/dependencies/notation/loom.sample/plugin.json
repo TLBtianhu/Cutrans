@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "loom.sample", "title": "织物打样", "icon": "brush",
+  "abi": 49, "name": "loom.sample", "title": "织物打样", "icon": "brush",
   "description": "用经纬线配色和八综纹板制作循环织纹。无纹板时织平纹。",
   "requires": ["loom.notation"],
   "formats": {"loom.swatch": {"present": "image", "request": {"type": "object", "fields": {

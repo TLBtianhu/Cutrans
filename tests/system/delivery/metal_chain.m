@@ -119,10 +119,11 @@ static int cancelled(CT *c) {
 
 static void *acquire(CT *c, const char *provider, const char *kind, const void *key,
                      size_t length, uint32_t mode, size_t hint, void *arg,
-                     CTCreateInstance create, CTDropInstance drop, CTShrinkInstance shrink, void **object) {
+                     CTCreateInstance create, CTDropInstance drop, CTShrinkInstance shrink, void **object, uint32_t *status) {
     assert(!shrink);
     assert(!provider && !strcmp(kind, "atelier.metal/1") && mode == CT_SHARED);
     assert(length >= sizeof(uint64_t) && length <= 4096 && hint == 0);
+    if (status) *status = decline ? CT_INSTANCE_BUDGET : CT_INSTANCE_OK;
     if (decline) { ++denied; return NULL; }
     NSData *data = [NSData dataWithBytes:key length:length];
     for (int i = 0; i < 3; ++i) {

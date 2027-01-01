@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "river.atlas", "title": "河道分图",
+  "abi": 49, "name": "river.atlas", "title": "河道分图",
   "requires": ["river.gauge"],
   "projection": "river.distance",
   "schema": {"type":"object", "fields":{

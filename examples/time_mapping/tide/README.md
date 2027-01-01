@@ -9,6 +9,6 @@
 
 ## 验收
 
-在托管任务内执行 `python3 -B examples/time_mapping/tide/verify.py 'out/releases/Cutrans 0.46 · 构建 109/SDK'`。脚本只用指定 SDK 和同级应用，在临时目录独立打包和安装两份插件，创建取水泵 → 分样泵 → 模拟电导率记录。
+在托管任务内执行 `python3 -B examples/time_mapping/tide/verify.py 'out/releases/Cutrans 0.49 · 构建 116/SDK'`。脚本只用指定 SDK 和同级应用，在临时目录独立打包和安装两份插件，创建取水泵 → 分样泵 → 模拟电导率记录。
 
 MCP 对照八组手算结果、每层实际渲染请求和往返定位。另测无解时历史未动，以及换瓶停泵区间的端点。桌面从 0 秒逐级进入，分样泵来到 2 秒，仪器来到 5.5 秒，读数 510 µS/cm。同步返回保留换瓶区间里的 2 秒，再回到 0 秒。把仪器移至 8.5 秒后，两次同步返回应到取水泵 7 秒。结果及四张桌面截图写到 `$CUTRANS_PROOF_DIR`。

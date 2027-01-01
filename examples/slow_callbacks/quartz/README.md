@@ -6,10 +6,10 @@
 
 ## 复测
 
-使用 0.46 的公开 SDK、同版 macOS 应用、Python 和 Zig 0.17.1。仓库内按项目约定注册一个新的托管任务后，从仓库根运行下列命令，把任务名换成本次登记的名称。
+使用 0.49 的公开 SDK、同版 macOS 应用、Python 和 Zig 0.17.1。仓库内按项目约定注册一个新的托管任务后，从仓库根运行下列命令，把任务名换成本次登记的名称。
 
 ```sh
-python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/slow_callbacks/quartz/probe.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/slow_callbacks/quartz/probe.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 脚本只调用 SDK 的打包工具、MCP 客户端和应用内两个可执行文件。它在任务临时目录下建独立配置，打包安装两份插件后启动静音离屏桌面。三个独立 MCP 进程都强制使用 attach，逐个确认桌面只打开了同一个实验空间。甲负责导航，乙修改逻辑，丙读取已提交的值。总耗时约 25 秒。

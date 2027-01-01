@@ -1,4 +1,4 @@
-"""Verify the signed 0.46 application with the published factory plug-ins."""
+"""Verify the signed 0.49 application with the published factory plug-ins."""
 import argparse
 from base64 import b64decode
 from hashlib import sha256
@@ -34,7 +34,7 @@ def verify(folder, work):
     sdk = folder/"SDK"
     sys.path.insert(0, str(sdk))
     from client import Client
-    studio = folder/"Cutrans 0.46.app/Contents/MacOS/cutrans"
+    studio = folder/"Cutrans 0.49.app/Contents/MacOS/cutrans"
     host = studio.with_name("cutrans-headless")
     seal = json.loads((folder/"frozen.json").read_bytes())
     assert sha256(host.read_bytes()).hexdigest() == seal["headless"]

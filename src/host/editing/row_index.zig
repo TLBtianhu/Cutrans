@@ -33,8 +33,26 @@ const Names = struct {
 };
 const Table = std.HashMapUnmanaged(u32, void, Positions, 80);
 
+// The same immutable row array can be offered by many menus. Keep one bit
+// per position and naming rule (local schema or published catalogue).
+// A new schema or a reader racing the first fill can always compute locally.
+const Cache = struct {
+    const Flags = struct {
+        state: std.atomic.Value(enum(u8) { empty, writing, ready }) = .init(.empty),
+        digest: [64]u8 = undefined,
+    };
+    const Caption = struct {
+        flags: Flags = .{},
+        hash: [32]u8 = undefined,
+    };
+    positions: Table,
+    repeated: []u8,
+    flags: [2]Flags = .{ .{}, .{} },
+    captions: [2]Caption = .{ .{}, .{} },
+};
+
 pub const Directory = struct {
-    tables: std.AutoHashMapUnmanaged(usize, Table) = .empty,
+    tables: std.AutoHashMapUnmanaged(usize, *Cache) = .empty,
 
     /// The composition retains each shared branch for at least as long as
     /// its directory. Copy only table descriptors into this outer lookup.
@@ -62,7 +80,9 @@ pub const Directory = struct {
                         if (table.getOrPutAssumeCapacityContext(@intCast(i), ctx).found_existing)
                             return error.DuplicateRowKey;
                     }
-                    try d.tables.put(a, @intFromPtr(rows.ptr), table);
+                    const entry = try a.create(Cache);
+                    entry.* = .{ .positions = table, .repeated = try a.alloc(u8, 2 * ((rows.len + 7) / 8)) };
+                    try d.tables.put(a, @intFromPtr(rows.ptr), entry);
                 }
                 // Items in a normalized array share their declared type.
                 if (rows[0] == .array or rows[0] == .object)
@@ -74,10 +94,46 @@ pub const Directory = struct {
 
     pub const Index = struct {
         rows: []const V,
-        table: *const Table,
+        cache: *Cache,
 
         pub fn find(index: Index, id: S) ?usize {
-            return index.table.getKeyAdapted(id, Names{ .rows = index.rows }) orelse return null;
+            return index.cache.positions.getKeyAdapted(id, Names{ .rows = index.rows }) orelse return null;
+        }
+
+        // The rows and declaration determine labels and duplicate suffixes.
+        // A sibling edit reuses this index, never retaining the old snapshot.
+        pub fn captionHash(index: Index, a: A, digest: S, labels: anytype) ![32]u8 {
+            const c = &index.cache.captions[@intFromBool(labels.local_title != null)];
+            if (digest.len == 64) {
+                const flag = &c.flags;
+                if (flag.state.load(.acquire) == .ready and std.mem.eql(u8, &flag.digest, digest)) return c.hash;
+                if (flag.state.cmpxchgStrong(.empty, .writing, .acquire, .acquire) == null) {
+                    errdefer flag.state.store(.empty, .release);
+                    c.hash = try labels.hash(a);
+                    flag.digest = digest[0..64].*;
+                    flag.state.store(.ready, .release);
+                    return c.hash;
+                }
+            }
+            return labels.hash(a);
+        }
+
+        pub fn repeated(index: Index, a: A, digest: S, local: bool, labels: anytype) !?[]const u8 {
+            if (digest.len != 64) return null;
+            const c = &index.cache.flags[@intFromBool(local)];
+            const bytes = index.cache.repeated;
+            const bits = if (local) bytes[0 .. bytes.len / 2] else bytes[bytes.len / 2 ..];
+            switch (c.state.load(.acquire)) {
+                .ready => return if (std.mem.eql(u8, &c.digest, digest)) bits else null,
+                .writing => return null,
+                .empty => {},
+            }
+            if (c.state.cmpxchgStrong(.empty, .writing, .acquire, .acquire) != null) return null;
+            errdefer c.state.store(.empty, .release);
+            try labels.fill(a, bits);
+            c.digest = digest[0..64].*;
+            c.state.store(.ready, .release);
+            return bits;
         }
     };
 
@@ -85,9 +141,9 @@ pub const Directory = struct {
     // Only the former needs a second lookup in local data.
     pub fn bind(d: *const Directory, rows: []const V) ?Index {
         if (rows.len == 0) return null;
-        const table = d.tables.getPtr(@intFromPtr(rows.ptr)) orelse return null;
-        if (table.count() != rows.len) return null;
-        return .{ .rows = rows, .table = table };
+        const cache = d.tables.get(@intFromPtr(rows.ptr)) orelse return null;
+        if (cache.positions.count() != rows.len) return null;
+        return .{ .rows = rows, .cache = cache };
     }
 
     // A preview can share some, all or none of the original arrays. Only

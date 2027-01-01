@@ -4,7 +4,7 @@
 
 ## 使用
 
-下面是独立作者在自己工作区安装的方式。仓库内复测请直接用后文的托管命令。将 `SDK` 指向构建 109 的公开 SDK，`CUTRANS` 指向同版应用内的 `Contents/MacOS/cutrans-headless`，`PANEL_CTI` 指向要交付的包的绝对路径。所有终端使用相同的 `CUTRANS_HOME`。已有桌面或 `serve` 时沿用该运行时，空机时另开终端执行 `"$CUTRANS" serve` 并保留标准输入。
+下面是独立作者在自己工作区安装的方式。仓库内复测请直接用后文的托管命令。将 `SDK` 指向构建 116 的公开 SDK，`CUTRANS` 指向同版应用内的 `Contents/MacOS/cutrans-headless`，`PANEL_CTI` 指向要交付的包的绝对路径。所有终端使用相同的 `CUTRANS_HOME`。已有桌面或 `serve` 时沿用该运行时，空机时另开终端执行 `"$CUTRANS" serve` 并保留标准输入。
 
 ```sh
 python3 -B "$SDK/pack.py" panel "$PANEL_CTI"
@@ -38,7 +38,7 @@ quit
 在仓库根目录用已注册的开发任务执行。回收后复测请另建任务，并相应替换命令中的任务名。
 
 ```sh
-python3 -B tools/dev_task.py run glance88 -- python3 -B examples/services/glance/verify.py 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run glance88 -- python3 -B examples/services/glance/verify.py 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 `verify.py` 只用公开的 `SDK/pack.py`、`SDK/client.py`、应用内的 `cutrans-headless` 和同一构建的 `Plugins/ct.mcp.cti`。两份包在全新临时目录中打包。测试以独立 `CUTRANS_HOME` 启动空白 `serve`，先装自己的两个包，核对唯一服务是 frontend。先通过伪终端走中文交互，另用标准输入输出驱动相同插件。随后才装出厂 MCP，借助 `Client(mode="attach")` 连接同一空间。全程未装 GUI。脚本退出时清除临时用户和包，精简报告写入 `$CUTRANS_PROOF_DIR/glance.json`。

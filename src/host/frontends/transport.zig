@@ -108,31 +108,58 @@ const Text = struct {
     }
 };
 
-fn toolResult(a: A, out: *Writer, id: V, reply: V, media: bool) !void {
-    const Block = struct { type: Str, mimeType: ?Str = null, data: ?Encoded = null, text: ?Text = null };
-    var blocks: [3]Block = undefined;
-    var n: usize = 0;
-    var body = reply;
+fn mediaPaths(media: ?V) ![]const V {
+    const paths = try jv.list(media orelse return &.{});
+    for (paths) |path| {
+        const keys = try jv.list(path);
+        if (keys.len > max_depth) return error.InvalidPath;
+        for (keys) |key| _ = try jv.text(key);
+    }
+    return paths;
+}
+
+// Only the frontend knows which objects the command delivered. Never scan for
+// "image" or "audio" inside arbitrary author data. A returned map can borrow
+// long-lived state, so clone just the path we are about to modify.
+fn mediaOwner(a: A, body: *V, path: V) !?*V {
+    var owner = body;
+    for (path.array.items) |key| {
+        const child = owner.object.getPtr(key.string) orelse return null;
+        if (child.* != .object) return null;
+        child.* = try jv.copy(a, child.*);
+        owner = child;
+    }
+    return owner;
+}
+
+fn toolResult(a: A, out: *Writer, id: V, reply: V, paths: []const V) !void {
+    const Block = struct { type: Str, mimeType: ?Str = null, data: ?Encoded = null, text: ?Text = null, _meta: ?V = null };
+    var blocks: std.ArrayList(Block) = .empty;
+    var body = if (paths.len == 0) reply else try jv.copy(a, reply);
     var rgba: ?Str = null;
-    if (media) {
-        // The host may borrow fields from long-lived state. Never remove keys
-        // in place from the returned map.
-        body = empty;
-        var fields = reply.object.iterator();
-        while (fields.next()) |field| {
-            const key = field.key_ptr.*;
-            const value = field.value_ptr.*;
-            if (value == .string and value.string.len > 0 and (same(key, "image") or same(key, "audio"))) {
-                blocks[n] = .{ .type = key, .data = .{ .bytes = value.string }, .mimeType = if (same(key, "image")) "image/png" else "audio/wav" };
-                n += 1;
-            } else if (same(key, "rgba") and value == .string and plain(value.string)) {
+    for (paths) |path| {
+        const owner = try mediaOwner(a, &body, path) orelse continue;
+        for ([_]Str{ "image", "audio" }) |key| {
+            const bytes = string(owner.*, key);
+            if (bytes.len == 0) continue;
+            try blocks.append(a, .{
+                .type = key,
+                .data = .{ .bytes = bytes },
+                .mimeType = if (same(key, "image")) "image/png" else "audio/wav",
+                ._meta = try jv.obj(a, .{ .@"cutrans.path" = path }),
+            });
+            _ = owner.object.orderedRemove(key);
+        }
+        if (path.array.items.len == 0) {
+            if (owner.object.get("rgba")) |value| if (value == .string and plain(value.string)) {
                 rgba = value.string;
-            } else try body.object.put(a, key, value);
+                _ = owner.object.orderedRemove("rgba");
+            };
         }
     }
     const metadata = try std.json.Stringify.valueAlloc(a, body, .{});
-    blocks[n] = .{ .type = "text", .text = .{ .value = if (rgba != null) try std.json.Stringify.valueAlloc(a, metadata, .{}) else metadata, .rgba = rgba } };
-    try result(out, id, .{ .content = blocks[0 .. n + 1], .isError = string(reply, "err").len != 0 });
+    try blocks.append(a, .{ .type = "text", .text = .{ .value = if (rgba != null) try std.json.Stringify.valueAlloc(a, metadata, .{}) else metadata, .rgba = rgba } });
+    try result(out, id, .{ .content = blocks.items, .isError = string(reply, "err").len != 0 });
 }
 
 test "large media serialization round trips nested metadata, plain RGBA and escaped values" {
@@ -146,7 +173,7 @@ test "large media serialization round trips nested metadata, plain RGBA and esca
             try reply.object.put(a, "rgba", .{ .string = value });
             if (label) try reply.object.put(a, "name", .{ .string = "h\"\n图" });
             var buf = std.Io.Writer.Allocating.init(a);
-            try toolResult(a, &buf.writer, .null, reply, true);
+            try toolResult(a, &buf.writer, .null, reply, try mediaPaths(try parse(a, "[[]]")));
             const message = try parse(a, buf.written());
             const blocks = message.object.get("result").?.object.get("content").?.array.items;
             try std.testing.expectEqualStrings(value, string(blocks[0], "data"));
@@ -230,16 +257,16 @@ pub const Server = struct {
         }
         const op = string(plan, "op");
         const args = map.get("args") orelse return fault(out, id, -32603, invalid_route);
-        const media = map.get("media") orelse V{ .bool = false };
+        const paths = mediaPaths(map.get("media")) catch return fault(out, id, -32603, invalid_route);
         const expected: usize = if (map.contains("media")) 3 else 2;
-        if (op.len == 0 or args != .object or media != .bool or map.count() != expected)
+        if (op.len == 0 or args != .object or map.count() != expected)
             return fault(out, id, -32603, invalid_route);
         if (!known(op)) return fault(out, id, -32602, "Unknown tool");
         const value = try self.invoke(a, op, args);
         const timed = timing(op);
         const elapsed = @import("../evaluation/projection_cache.zig").clock;
         const start = if (timed) elapsed() else 0;
-        try toolResult(a, out, id, value, media.bool);
+        try toolResult(a, out, id, value, paths);
         if (timed) std.debug.print("CT_WIRE {{\"wire_ns\":{d}}}\n", .{elapsed() -| start});
     }
 
@@ -397,7 +424,7 @@ test "bad or ambiguous plans never execute, tool failures are recoverable and me
         \\{"id":4,"plan":{"op":"unknown","args":{}}}
         \\{"id":5,"plan":{"op":"delete","args":{}}}
         \\{"id":6,"plan":{"op":"write","args":{}}}
-        \\{"id":7,"plan":{"op":"observe","args":{"image":"AQ==","audio":"Ag==","label":"测试\n音画"},"media":true}}
+        \\{"id":7,"plan":{"op":"observe","args":{"image":"AQ==","audio":"Ag==","label":"测试\n音画"},"media":[[]]}}
     , max_request);
     try std.testing.expectEqual(8, replies.len);
     const codes = [_]i64{ -32000, -32603, -32603, -32603, -32602 };

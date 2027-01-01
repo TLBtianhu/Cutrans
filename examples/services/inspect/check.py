@@ -14,7 +14,7 @@ import time
 
 SOURCE = Path(__file__).resolve().parent
 SDK = Path(sys.argv[1]).resolve()
-BIN = SDK.parent / "Cutrans 0.46.app/Contents/MacOS"
+BIN = SDK.parent / "Cutrans 0.49.app/Contents/MacOS"
 HOST = BIN / "cutrans-headless"
 APP = BIN / "cutrans"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"]) / SDK.parent.name

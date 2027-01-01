@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "paper.table",
   "title": "蓝晒工作台",
   "requires": ["paper.fold", "paper.lens"],

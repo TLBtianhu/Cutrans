@@ -1,5 +1,6 @@
 {
   "modules": {
+    "output": "../../shared/output/Writer.zig",
     "raster": "../../shared/space/raster.zig"
   }
 }

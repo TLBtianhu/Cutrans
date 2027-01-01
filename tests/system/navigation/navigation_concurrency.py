@@ -67,7 +67,7 @@ def install(sdk, client, work):
     folder.mkdir()
     fmt = "test.steps"
     row = dict(type="object", fields=dict(level=dict(type="number")))
-    manifest = dict(name=PACKAGE, title="Slow navigation", abi=46,
+    manifest = dict(name=PACKAGE, title="Slow navigation", abi=49,
                     projection=fmt, publish=dict(rows=dict(path="/entries")),
                     formats={fmt: dict(present="value", request=dict(type="object", fields=dict(t=dict(type="number"))), collections=dict(rows=dict(title="Rows")))},
                     schema=dict(type="object", fields=dict(

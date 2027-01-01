@@ -1,6 +1,6 @@
-# 在 Cutrans 0.46 复测独立入口
+# 在 Cutrans 0.49 复测独立入口
 
-目录按服务用途划分。这里的 21 个包均按 ABI 46 打包。各子目录中的构建 87 和 88 实测记录供对照。
+目录按服务用途划分。这里的 21 个包均按 ABI 49 打包。各子目录中的构建 87 和 88 实测记录供对照。
 
 ## 先选一个入口
 
@@ -17,7 +17,7 @@
 从仓库根目录执行。在下表选一个脚本和参数，替换示例命令最后的路径和参数。每次使用已登记的独立任务名，使不同测试的截图和报告互不覆盖。
 
 ```sh
-D="$PWD/out/releases/Cutrans 0.46 · 构建 109"
+D="$PWD/out/releases/Cutrans 0.49 · 构建 116"
 E="$PWD/examples/services"
 python3 -B tools/dev_task.py run 任务名 -- python3 -B "$E/prism/verify.py" "$D"
 ```
@@ -25,7 +25,7 @@ python3 -B tools/dev_task.py run 任务名 -- python3 -B "$E/prism/verify.py" "$
 | 脚本相对路径 | 参数 | 主要核对内容 |
 | --- | --- | --- |
 | `prism/verify.py` | `"$D"` | 逐像素复核、撤销、重开 |
-| `schema/accept.py` | `"$D/SDK" 109` | 自适应表单、改值期间重排、卸载 |
+| `schema/accept.py` | `"$D/SDK" 110` | 自适应表单、改值期间重排、卸载 |
 | `inspect/check.py` | `"$D/SDK"` | 共享视图、画面留白、错误字段定位 |
 | `surface/verify.py` | `"$D/SDK"` | 舞台和内嵌画布的可见区域与手势 |
 | `return/verify.py` | `"$D/SDK"` | 更换表单、多选、动态布局 |

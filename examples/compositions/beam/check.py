@@ -9,7 +9,7 @@ import tempfile
 ROOT = Path(sys.argv[1]).resolve()
 SRC = Path(__file__).resolve().parent
 SDK = ROOT / "SDK"
-EXE = ROOT / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+EXE = ROOT / "Cutrans 0.49.app/Contents/MacOS/cutrans"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 sys.path.insert(0, str(SDK))
 from client import install_services, Client, ToolError

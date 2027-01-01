@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.compressor",
   "title": "压缩器",
   "description": "把过响的部分压下来，让声音更稳。可接侧链。",

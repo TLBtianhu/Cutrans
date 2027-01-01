@@ -373,7 +373,7 @@ def check(work, proof, bundle, original):
         if name in expected:
             return
         spec = json.loads(read(BASE / "Plugins" / (name + ".cti"))["manifest"])
-        assert spec["name"] == name and spec["abi"] == 46 and not spec.get("editors") and not spec.get("viewTypes")
+        assert spec["name"] == name and spec["abi"] == 49 and not spec.get("editors") and not spec.get("viewTypes")
         expected.add(name)
         for parent in spec.get("requires", []):
             include(parent)

@@ -1,4 +1,5 @@
 {
+  "ct.speech": ["plugin.json"],
   "ct.timeline": ["plugin.json"],
   "ct.media": ["plugin.json"],
   "ct.processor": ["plugin.json"],

@@ -1,0 +1,17 @@
+{
+  "abi": 49,
+  "name": "braid.stock",
+  "title": "织带入库",
+  "requires": ["braid.format"],
+  "projection": "braid.rolls",
+  "publish": {"rolls": {"path": "/stock", "fields": {"widthMm": "width"}}},
+  "schema": {"type": "object", "fields": {
+    "stock": {"type": "array", "identity": true, "title": "带卷", "label": "pattern",
+      "items": {"type": "object", "fields": {
+        "pattern": {"type": "string", "title": "花色", "default": "无"},
+        "width": {"type": "integer", "title": "带宽", "min": 1, "max": 500, "unit": "mm", "default": 15},
+        "length": {"type": "integer", "title": "入库长度", "min": 0, "max": 10000000, "unit": "mm", "default": 1000}
+      }}
+    }
+  }}
+}

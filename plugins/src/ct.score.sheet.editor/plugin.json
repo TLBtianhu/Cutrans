@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.score.sheet.editor",
   "title": "钢琴卷帘编辑器",
   "description": "在卷帘上绘制音符，拖动调整位置、音高和时值。",

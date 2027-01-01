@@ -21,7 +21,7 @@
 
 ```sh
 python3 -B tools/dev_task.py run 任务名 -- python3 -B \
-  examples/dependencies/swatch/accept.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+  examples/dependencies/swatch/accept.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 在 macOS 上用签名桌面的离屏窗口实测，窗口为 1120 × 760 点，截图为 2 倍像素。下表中的编号为环境修订。每步都核对来源逻辑、另一张同名织样、布片自身逻辑、织样投影、布片 PNG 摘要，以及附带所需插件的导出目录和 `.cut` 文本。

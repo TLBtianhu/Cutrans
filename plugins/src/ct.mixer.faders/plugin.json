@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.mixer.faders",
   "title": "混音推子",
   "description": "用推子调整各轨和编组的电平，同时看峰值。",

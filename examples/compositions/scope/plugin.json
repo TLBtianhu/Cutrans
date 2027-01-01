@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "field.scope", "title": "字节取样",
+  "abi": 49, "name": "field.scope", "title": "字节取样",
   "description": "查看素材任意位置起的连续字节，末尾不足时只返回实际长度。",
   "formats": {"field.samples": {"present": "value"}},
   "projection": "field.samples",

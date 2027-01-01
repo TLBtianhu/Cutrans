@@ -4,6 +4,7 @@ const std = @import("std");
 const j = @import("../values.zig");
 const Pool = @import("../execution/bridge_pool.zig").Pool;
 pub const storage = @import("pixel_block.zig");
+pub const pages = @import("value_pages.zig");
 pub const device = @import("device.zig");
 pub const Block = storage.Block;
 pub const Codecs = @import("codecs.zig").Codecs;
@@ -125,12 +126,18 @@ pub const Audio = struct {
 };
 
 pub const Raw = struct {
+    document: ?*pages.Document = null,
     image: ?Image = null,
     audio: ?Audio = null,
     bytes: ?S = null,
+    // Owned only for explicit two-sided previews. The request's arena
+    // holds the descriptor, both retained image planes are released here.
+    original: ?*Raw = null,
     stamp: ?*@import("../editing/reads.zig").Stamp = null,
 
     pub fn deinit(raw: *Raw) void {
+        if (raw.document) |doc| doc.release();
+        if (raw.original) |original| original.deinit();
         if (raw.image) |img| img.release();
         raw.* = .{ .stamp = raw.stamp };
     }

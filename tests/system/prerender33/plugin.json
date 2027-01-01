@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "bench.grade",
   "title": "边缘提亮",
   "requires": ["ct.media"],

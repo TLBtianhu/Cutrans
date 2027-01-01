@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.mixer.monitor",
   "title": "混音监听",
   "description": "推子、路由矩阵和空间声场共用当前视图的监听开关。开关只影响试听。",

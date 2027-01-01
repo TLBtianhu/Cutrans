@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.sound.audition",
   "title": "效果器试听",
   "description": "用一段四秒的鼓、和弦和人声试听任何效果器，不用先接到别处。",

@@ -11,9 +11,9 @@ from tempfile import TemporaryDirectory
 import time
 
 HERE = Path(__file__).resolve().parent
-RELEASE = Path(sys.argv[1] if len(sys.argv) > 1 else "out/releases/Cutrans 0.46 · 构建 109").resolve()
+RELEASE = Path(sys.argv[1] if len(sys.argv) > 1 else "out/releases/Cutrans 0.49 · 构建 116").resolve()
 SDK = RELEASE / "SDK"
-BIN = RELEASE / "Cutrans 0.46.app/Contents/MacOS"
+BIN = RELEASE / "Cutrans 0.49.app/Contents/MacOS"
 DESKTOP, HOST = BIN / "cutrans", BIN / "cutrans-headless"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 sys.path.insert(0, str(SDK))
@@ -170,7 +170,7 @@ def check(work):
     os.environ.update(CUTRANS_HOME=str(home), CUTRANS_PROVIDERS="{}", TMPDIR=str(work),
                       ZIG_LOCAL_CACHE_DIR=str(work / "local"), ZIG_GLOBAL_CACHE_DIR=str(work / "global"))
     os.environ.pop("CUTRANS_RUNTIME", None)
-    report = dict(desktop=digest(DESKTOP), host=digest(HOST), sdk=digest(RELEASE / "Cutrans-SDK-0.46.zip"),
+    report = dict(desktop=digest(DESKTOP), host=digest(HOST), sdk=digest(RELEASE / "Cutrans-SDK-0.49.zip"),
                   scenarios=[4], packs=build(work))
     i = replace(work, home, report)
     r0 = report["before"]["revision"]

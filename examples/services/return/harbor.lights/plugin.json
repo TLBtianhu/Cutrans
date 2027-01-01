@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"harbor.lights", "title":"夜港楼群",
+  "abi":49, "name":"harbor.lights", "title":"夜港楼群",
   "description":"等宽的建筑剪影，拖动屋顶可改变楼层，亮灯比例按窗口数计算。",
   "formats":{"harbor.frame":{"present": "image", "request": {"type": "object", "fields": {
     "width": {"type":"integer","default":640,"min":1},

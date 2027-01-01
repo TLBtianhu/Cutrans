@@ -1,0 +1,25 @@
+{
+  "abi": 49,
+  "name": "ink.cells",
+  "title": "印花分区打样",
+  "formats": {
+    "ink.probe": {
+      "present": "value",
+      "request": {
+        "type": "object",
+        "fields": {
+          "x": {"type": "integer", "min": 0, "max": 1535, "default": 723},
+          "y": {"type": "integer", "min": 0, "max": 1535, "default": 917}
+        }
+      }
+    }
+  },
+  "projection": "ink.probe",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "seed": {"type": "integer", "title": "印版编号", "min": 0, "max": 65535, "default": 31},
+      "radius": {"type": "integer", "title": "墨点半径", "min": 0, "max": 128, "default": 12, "unit": "px"}
+    }
+  }
+}

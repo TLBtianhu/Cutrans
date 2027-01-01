@@ -12,7 +12,7 @@ sdk = release / "SDK"
 sys.path.insert(0, str(sdk))
 from client import Client, install_services
 
-program = release / "Cutrans 0.46.app/Contents/MacOS"
+program = release / "Cutrans 0.49.app/Contents/MacOS"
 host = program / "cutrans-headless"
 source = Path(__file__).resolve().parent
 proof = Path(os.environ["CUTRANS_PROOF_DIR"])

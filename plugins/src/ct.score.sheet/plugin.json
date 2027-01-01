@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.score.sheet",
   "title": "钢琴卷帘",
   "description": "按拍记录速度和音符，换算发声起止时间，支持 MIDI 导入和导出。",
@@ -150,7 +150,9 @@
       }
     },
     "exportMidi": {
-      "title": "生成 MIDI 素材",
+      "title": "乐谱 MIDI",
+      "background": true,
+      "output": true,
       "args": {
         "type": "object",
         "fields": {

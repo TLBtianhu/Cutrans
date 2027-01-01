@@ -40,8 +40,7 @@ pub const Editor = struct {
     selection: settings.Selection = .{},
     view_settings: settings.Settings = .{},
     failure: ?anyerror = null,
-    reason: ?j.S = null,
-    message: [4096]u8 = undefined,
+    message: @import("diagnostic.zig").Notice = .{},
     preview: bool = false,
     canvas_preview: bool = false,
     queued: bool = false,
@@ -158,7 +157,7 @@ pub const Editor = struct {
     pub fn cancel(self: *Editor) void {
         self.panel.cancel();
         self.overlay.work.cancel();
-        self.saved.work.cancel();
+        self.saved.close();
         self.observed_at = null;
         self.overlay_stamp = 0;
         self.views.cancel();
@@ -167,7 +166,7 @@ pub const Editor = struct {
         self.canvas_preview = false;
         self.queued = false;
         self.failure = null;
-        self.reason = null;
+        self.message.clear();
     }
 
     /// Retain this inspector's observer, selected keys and layout while away.
@@ -200,9 +199,10 @@ pub const Editor = struct {
     }
 
     pub fn deinit(self: *Editor) void {
+        self.message.deinit();
         self.form.deinit();
         self.overlay.work.cancel();
-        self.saved.work.cancel();
+        self.saved.close();
         self.submission.cancel();
         self.submitted.deinit();
         self.views.deinit();
@@ -228,7 +228,7 @@ pub const Editor = struct {
                 error.DisconnectedMember => "请先选择来源，再选择成员",
                 else => errors.describe(err),
             };
-            self.reason = std.fmt.bufPrint(&self.message, "{s} {s}", .{ reason, detail orelse "" }) catch reason;
+            self.message.print("{s} {s}", .{ reason, detail orelse "" });
             return err;
         };
     }
@@ -284,7 +284,7 @@ pub const Editor = struct {
     // Submitted text and action arguments can outlive the frame in which the
     // control emitted its intent. Retain only their storage until the verdict.
     fn exchangeInput(self: *Editor) void {
-        inline for (.{ "arena", "arguments", "input", "just_submitted", "submitted_draft" }) |key| {
+        inline for (.{ "arena", "arguments", "input", "output_path", "just_submitted", "submitted_draft" }) |key| {
             std.mem.swap(@FieldType(inspector.Panel, key), &@field(self.panel, key), &@field(self.submitted, key));
         }
     }
@@ -298,19 +298,24 @@ pub const Editor = struct {
         }
         c.changed = true;
         _ = receipt.result catch |err| {
-            self.reason = std.fmt.bufPrint(&self.message, "{s} {s}", .{ errors.describe(err), receipt.detail orelse "" }) catch errors.describe(err);
+            self.message.print("{s} {s}", .{ errors.describe(err), receipt.detail orelse "" });
             if (!self.panel.editing()) self.exchangeInput();
             return err;
         };
+        if (j.eq(receipt.op, "job.start")) self.queued = true;
         self.failure = null;
-        self.reason = null;
+        self.message.clear();
     }
 
     fn submit(self: *Editor, c: *ui.Context, op: j.S, input: anytype) !void {
+        try self.submitArgs(c, op, try j.obj(c.alloc(), input));
+    }
+
+    fn submitArgs(self: *Editor, c: *ui.Context, op: j.S, args: j.V) !void {
         if (self.submission.task != null) return error.EditPending;
-        var args = try j.obj(c.alloc(), input);
-        try args.object.put(c.alloc(), "space", j.string(self.space));
-        try self.submission.submit(self.session, op, args, false);
+        var scoped = args;
+        try scoped.object.put(c.alloc(), "space", j.string(self.space));
+        try self.submission.submit(self.session, op, scoped, false);
         self.exchangeInput();
         try self.complete(c);
     }
@@ -364,10 +369,24 @@ pub const Editor = struct {
                     .args = action.args,
                     .request = try self.sample(a),
                 };
-                if (background) {
+                if (action.output) |path| {
+                    var job = try j.obj(c.alloc(), payload);
+                    const output = if (path.len != 0) path else blk: {
+                        const options = nui.dialog.SaveOptions{
+                            .title = "导出到新目录",
+                            .button = "导出",
+                            .message = "请填写新文件夹名称。已有目录不会被覆盖。",
+                            .name = "导出",
+                        };
+                        if (self.dialogs) |dialogs| return dialogs.exportJob(job, action.fixed, options);
+                        break :blk try nui.dialog.save(a, options) orelse return;
+                    };
+                    try job.object.put(c.alloc(), "output", j.string(output));
+                    try self.submitArgs(c, "job.start", job);
+                } else if (background) {
                     _ = try self.request(a, "job.start", payload);
+                    self.queued = true;
                 } else try self.submit(c, "action", payload);
-                self.queued = background;
             },
             .cancel => {},
             .select => |selection| {
@@ -388,7 +407,7 @@ pub const Editor = struct {
         }
         self.preview = false;
         self.failure = null;
-        self.reason = null;
+        self.message.clear();
     }
 
     fn draw(self: *Editor, c: *ui.Context) !void {
@@ -450,6 +469,7 @@ pub const Editor = struct {
             self.presentation = for ([_]j.S{ "value", "audio", "image", "av" }) |name| {
                 if (j.eq(kind, name)) break name;
             } else "opaque";
+            if (self.saved.detail != null and !j.eq(self.presentation, "value")) self.saved.close();
             if (self.saved.work.task == null and (self.saved.stale or self.observed_at != revision.integer or self.observed_time != self.t)) {
                 self.project(c, revision, null, null) catch |err| self.saved.failed(err);
                 self.observed_at = revision.integer;
@@ -460,8 +480,9 @@ pub const Editor = struct {
             retained = try Layout.begin(self.session, self.space, c.alloc());
             const scope = &retained.?;
             defer scope.coordinate();
+            if (self.saved.detail) |page| return page.draw(c, region.panelWidth);
             const digest = scope.modules.digest(try j.str(comp, "plugin")) orelse return error.MissingPackage;
-            const recovering = self.form.issue_len != 0;
+            const recovering = self.form.problem().len != 0;
             const layout = self.form.get(self.session, c.alloc(), manifest, digest, self.layout_override, .{
                 .width = region.panelWidth,
                 .height = region.panelHeight,
@@ -480,7 +501,7 @@ pub const Editor = struct {
             };
             if (recovering) {
                 self.failure = null;
-                self.reason = null;
+                self.message.clear();
             }
             var tools = Tools{ .editor = self, .declared = layout.node != null, .layout = scope, .target = try j.str(comp, "plugin") };
             var frame = canvas.Frame{
@@ -634,6 +655,7 @@ pub const Editor = struct {
         defer page.end();
         if (self.metrics) |m| _ = page.size(m.visibleWidth, m.visibleHeight);
         const controls_start = c.a11y_items.items.len;
+        self.panel.holdInput(self.failure != null and self.message.handling(c));
         self.draw(c) catch |err| {
             self.views.cancel();
             if (!self.panel.restoreInput()) self.panel.cancel();
@@ -651,21 +673,32 @@ pub const Editor = struct {
             _ = display.content.row().px(10).itemsCenter().gap(8).clip();
             const color = if (self.overlay.failure and self.preview) ink.error_text else if (self.preview) ink.selected else ink.accent;
             ui.text(c, if (self.preview) "预览" else "结果", ink.detail);
-            const value = ui.div(c).wFull().clip().tooltip(result, .{});
+            const value = ui.div(c).w(0).grow().clip().tooltip(result, .{});
             ui.text(c, result, theme.tint(ink.number, color));
             value.end();
+            if (self.saved.detail != null) {
+                if (ctl.button(c, "收起", .{ .width = 50, .target = ctl.target("result", "close") })) {
+                    self.saved.close();
+                    self.observed_at = null;
+                }
+            } else if (j.eq(self.presentation, "value") and !self.preview) {
+                if (ctl.button(c, "展开", .{ .width = 50, .enabled = !self.panel.hasDraft(), .target = ctl.target("result", "expand") })) {
+                    self.saved.expand() catch |err| self.saved.failed(err);
+                    self.observed_at = null;
+                }
+            }
             display.end();
             bar.end();
         }
         const foot = ui.div(c).row().wFull().h(status_height).itemsCenter().gap(12).clip();
         defer foot.end();
         if (self.failure) |failure| {
-            const reason = if (self.form.issue_len != 0) self.form.problem() else self.reason orelse errors.describe(failure);
-            _ = foot.tooltip(reason, .{});
             ui.icon(c, "exclamationmark.triangle", .{ .size = 13, .color = ink.error_text });
-            const text = ui.div(c).grow().clip();
-            ui.text(c, if (self.form.issue_len != 0) "属性布局无效" else reason, theme.tint(ink.detail, ink.error_text));
-            text.end();
+            const issue = self.form.problem();
+            const reason = if (self.message.text().len > 0) self.message.text() else errors.describe(failure);
+            self.message.show(c, "inspector", if (issue.len > 0) "属性布局无效" else reason, if (issue.len > 0) issue else reason);
+        } else if (self.saved.detail != null) {
+            ui.text(c, "结果只读，收起后继续编辑", ink.detail);
         } else if (self.preview and !failed) {
             ctl.led(c, ink.selected);
             ui.text(c, "预览中，松手提交，Esc 取消", theme.tint(ink.detail, ink.selected));
@@ -728,7 +761,7 @@ pub const Editor = struct {
     // For hidden window runs, inspect the actual plugin after the last frame.
     pub fn report(self: *Editor, a: j.A, io: std.Io) !void {
         if (self.failure) |err| {
-            if (self.reason) |reason| std.log.err("{s}", .{reason});
+            if (self.message.text().len != 0) std.log.err("{s}", .{self.message.text()});
             return err;
         }
         const state = try self.request(a, "state", .{});
@@ -748,6 +781,8 @@ pub const Editor = struct {
             .editor = self.picker.standalone,
             .jobs = (try j.list(try j.field(jobs, "jobs"))).len,
             .display = self.readout(),
+            .menuReads = self.panel.menu_reads,
+            .menuReused = self.panel.menu_reused,
             .controls = self.controls,
             .properties = self.metrics,
             .observation = result,

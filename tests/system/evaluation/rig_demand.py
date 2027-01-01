@@ -64,15 +64,15 @@ CTV ct_play(CT *c, CTV projection) {
 '''
 
 
-def fixture(work):
-    sdk = copy_sdk(ROOT / "sdk", work / "SDK")
+def fixture(work, sdk_source=ROOT / "sdk"):
+    sdk = copy_sdk(sdk_source, work / "SDK")
     src = work / "probe.tiles"
     src.mkdir()
     style = dict(name=dict(type="string"), visible=dict(type="boolean", default=True),
                  opacity=dict(type="number", default=1), clip=dict(type="boolean"))
     fields = dict(strict=dict(type="boolean"), layers=dict(type="array", identity=True, label="name",
                   items=dict(type="object", fields=style)))
-    manifest = dict(name=src.name, title="Independent layers", abi=46,
+    manifest = dict(name=src.name, title="Independent layers", abi=49,
                     requires=["ct.layers"], link=["ct.layers"], projection="ct.layers",
                     player={"for": "ct.layers", "as": "image"}, publish=dict(layers=dict(path="/layers")),
                     schema=dict(type="object", fields=fields))

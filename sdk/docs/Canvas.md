@@ -1,4 +1,4 @@
-# 0.46 · 用 Zig 画编辑图并拾取控制点
+# 0.49 · 用 Zig 画编辑图并拾取控制点
 
 在 `plugin.zig` 里用 `const Canvas = @import("cutrans").Canvas;`。这个[画布组件](../api/Canvas.zig)提供网格、刻度、区间块、曲线、节点和选框。普通开关、数值栏和布局继续用[声明式控件](Interface.md)。桌面如何把图放进窗口由 [canvas 服务](Frontends.md)决定。这里处理的是图内的坐标。
 
@@ -8,7 +8,7 @@
 
 ```json
 {
-  "abi": 46,
+  "abi": 49,
   "name": "desk.dial",
   "title": "折线刻度",
   "requires": ["demo.dial"],

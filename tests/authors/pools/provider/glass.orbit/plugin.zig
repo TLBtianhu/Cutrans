@@ -10,12 +10,13 @@ fn axis(point: usize, extent: usize) usize {
 
 export fn ct_render(raw: *ct.CT, values: ct.Value) ct.Value {
     const c = ct.Call{ .raw = raw };
+    const provider = c.linked("glass.sheet") orelse return null;
     const width: usize = @intFromFloat(c.number(c.request(), "width"));
     const height: usize = @intFromFloat(c.number(c.request(), "height"));
     const shade: u8 = @intFromFloat(c.number(values, "shade"));
     var loan: ?*anyopaque = null;
-    const palette = sheet_open(raw, shade, &loan) orelse return c.fail("无法取调色板");
-    defer sheet_close(raw, palette, loan);
+    const palette = sheet_open(provider.raw, shade, &loan) orelse return c.fail("无法取调色板");
+    defer sheet_close(provider.raw, palette, loan);
     const image = c.buffer(4 * width * height) orelse return null;
     var offset: usize = 0;
     for (0..height) |row| {

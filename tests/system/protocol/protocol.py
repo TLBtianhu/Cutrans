@@ -20,10 +20,27 @@ def catalog(sdk):
     subprocess.run([*command, "--check", "--zig", ROOT / "src/host/protocol.zig"], check=True)
     tools = json.loads(subprocess.check_output(command))
     entries = {item["name"]: item["inputSchema"] for item in tools}
-    assert len(entries) == len(tools) == 96
-    assert entries["runtime.resources"] == dict(type="object", properties={}, required=[], additionalProperties=False)
+    assert len(entries) == len(tools) == 102
+    assert entries["transaction"]["required"] == ["space", "revision", "steps"]
+    for operation in ("preview", "transaction"):
+        assert entries[operation]["properties"]["includeBefore"]["type"] == "boolean"
+        assert "includeBefore" not in entries[operation]["required"]
+    prepare = entries["runtime.prepare"]
+    assert set(prepare["required"]) == {"space", "id"}
+    assert prepare["properties"]["request"]["type"] == "object"
+    assert not prepare["additionalProperties"]
+    assert entries["impact"]["required"] == entries["capabilities"]["required"] == ["space", "id"]
+    assert entries["job.start"]["properties"]["output"]["type"] == "string"
+    resources = entries["runtime.resources"]
+    assert not resources["required"] and not resources["additionalProperties"]
+    assert set(resources["properties"]) == {"instances"}
+    all_rows, page = resources["properties"]["instances"]["oneOf"]
+    assert all_rows["enum"] == ["all"] and not page["required"] and not page["additionalProperties"]
+    assert set(page["properties"]) == {"provider", "instance", "after", "limit"}
+    assert page["properties"]["limit"]["default"] == 64 and page["properties"]["limit"]["maximum"] == 256
     trim = entries["runtime.trim"]
-    assert not trim["required"] and not trim["additionalProperties"] and set(trim["properties"]) == {"level"}
+    assert not trim["required"] and not trim["additionalProperties"] and set(trim["properties"]) == {"level", "instances"}
+    assert trim["properties"]["instances"] == all_rows
     assert trim["properties"]["level"]["enum"] == ["warning", "critical"]
     assert entries["playback.start"]["properties"]["waitReady"]["default"] is True
     for operation in ("view.store", "view.bind", "view.recall", "view.forget"):
@@ -43,7 +60,14 @@ def catalog(sdk):
     assert set(observe["required"]) == {"space", "id"}
     fields = observe["properties"]
     assert fields["demand"]["default"] == "exact" and set(fields["demand"]["enum"]) == {"latest", "exact"}
-    target, rule = observe["allOf"]
+    page_guard, target, rule = observe["allOf"]
+    assert page_guard["if"] == {"required": ["valueRange"]}
+    assert {tuple(x["required"]) for x in page_guard["then"]["not"]["anyOf"]} == {
+        ("delivery",), ("targetQuery",), ("editor",), ("preview",)}
+    assert entries["value.read"]["required"] == entries["value.release"]["required"] == ["space","result"]
+    assert fields["valueRange"] == entries["value.read"]["properties"]["valueRange"]
+    limit = fields["valueRange"]["properties"]["limit"]
+    assert (limit["minimum"], limit["default"], limit["maximum"]) == (4, 16384, 65536)
     assert target["if"] == {"required": ["demandTarget"]}
     assert target["then"] == {"required": ["demand"], "properties": {"demand": {"const": "latest"}}}
     assert fields["demandTarget"]["minLength"] == 1 and fields["demandTarget"]["maxLength"] == 128

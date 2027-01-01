@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "harbor.trace",
   "title": "雾港灯标曲线",
   "requires": ["harbor.beacon", "harbor.range"],

@@ -385,8 +385,9 @@ fn paintClips(dc: Canvas, c: Call, clips: V, l: Layout, y: f64, muted: bool, sna
 fn monitor(c: Call, v: V, view: V) V {
     const hidden = c.text(c.get(view, "hidden")) orelse "";
     if (hidden[0] == 0) return c.preview();
-    const render: *const fn (*ct.CT, V, ct.String) callconv(.c) V = @ptrCast(@alignCast(c.symbol("ct.edit", "ct_edit_monitor") orelse return null));
-    return render(c.raw, v, hidden);
+    const Render = *const fn (*ct.CT, V, ct.String) callconv(.c) V;
+    const render = c.bind("ct.edit", "ct_edit_monitor") orelse return null;
+    return render.invoke(Render, .{ v, hidden });
 }
 
 fn suppressed(c: Call, view: V, id: V) bool {

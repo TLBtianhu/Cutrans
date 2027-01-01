@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "atlas.stars",
   "title": "纸鸢星群",
   "formats": { "atlas.centroid": { "present": "value" } },

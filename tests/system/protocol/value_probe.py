@@ -41,7 +41,7 @@ def compare(a, b, path=""):
 
 def run(root, release):
     root.mkdir()
-    host = release/"Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = release/"Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     subprocess.run(["codesign", "--verify", host], check=True)
     module = util.spec_from_file_location("client", release / "SDK/client.py")
     client = util.module_from_spec(module)

@@ -67,7 +67,7 @@ class Compiler:
 PORTABLE = '''target datalayout = "e-m:e-p:64:64-i64:64-i128:128-n32:64-S128"
 target triple = "riscv64-unknown-none"
 !llvm.module.flags = !{!0}
-!0 = !{i32 1, !"cutrans.portable64", i32 46}
+!0 = !{i32 1, !"cutrans.portable64", i32 49}
 '''
 SCALE = '''define double @dial_scale(double %a, double %b) {
   %product = fmul double %a, %b
@@ -89,7 +89,7 @@ def test_cache(compiler, sdk):
     def package(name, code, deps=(), links=(), title=None, target="aarch64-macos"):
         folder = work / name
         folder.mkdir(exist_ok=True)
-        info = dict(abi=46, name=name, title=title or name)
+        info = dict(abi=49, name=name, title=title or name)
         if deps:
             info["requires"] = list(deps)
         if links:
@@ -120,7 +120,7 @@ def test_cache(compiler, sdk):
     def load(expected):
         subprocess.run([tool, compiler.runtime, cache, str(expected), scale, extra, relay, root],
                        cwd=work, check=True)
-        key = hashlib.sha256(b"Cutrans/ABI46/LLVM\0" + bytes.fromhex(report["compiler"]) +
+        key = hashlib.sha256(b"Cutrans/ABI49/LLVM\0" + bytes.fromhex(report["compiler"]) +
                              report["target"].encode() + b"\0")
         for item in (scale, relay, root):
             key.update(bytes.fromhex(json.loads(item.read_bytes())["sha256"]))
@@ -184,9 +184,9 @@ def test(compiler):
         common.extend(f"declare {result} @llvm.{name}{suffix}({args})" for name in names.split())
     compiler.compile("intrinsic_declarations", assemble("\n".join(common)), ["dial_scale"])
     for name, text in {
-        "flag_version": PORTABLE.replace("i32 46", "i32 47"),
+        "flag_version": PORTABLE.replace("i32 49", "i32 50"),
         "flag_behavior": PORTABLE.replace("i32 1,", "i32 2,"),
-        "flag_type": PORTABLE.replace("i32 46", "i64 46"),
+        "flag_type": PORTABLE.replace("i32 49", "i64 49"),
         "layout": PORTABLE.replace("p:64:64", "p:32:32"),
         "triple": PORTABLE.replace("riscv64-unknown-none", "aarch64-unknown-none"),
         "extra_flag": PORTABLE.replace("!{!0}", "!{!0,!1}") + '!1 = !{i32 1, !"target-abi", !"lp64"}\n',

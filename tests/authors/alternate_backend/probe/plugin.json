@@ -1,0 +1,8 @@
+{
+  "abi": 49,
+  "name": "probe.bounds",
+  "title": "提综边界测试",
+  "requires": ["loom.lifts"],
+  "link": ["loom.lifts"],
+  "services": ["probe.bounds"]
+}

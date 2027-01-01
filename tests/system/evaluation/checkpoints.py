@@ -1,4 +1,4 @@
-"""ABI 46 state checkpoints on a real headless host. Public SDK only.
+"""ABI 49 state checkpoints on a real headless host. Public SDK only.
 
 Run in a managed task. --local HOST RUNTIME uses the source SDK before freeze.
 The normal run verifies the frozen build first and uses the packaged SDK.
@@ -101,7 +101,7 @@ CTV ct_render(CT *c, CTV v) {
 def build(work, sdk):
     folder=work/'source'
     folder.mkdir()
-    spec=dict(name=NAME,title="状态恢复对照",abi=46,projection='history.value',
+    spec=dict(name=NAME,title="状态恢复对照",abi=49,projection='history.value',
               formats={'history.value':dict(present='value')},schema=dict(type='object',fields=dict(
                   source=dict(type='ref',format='history.value'),seed=dict(type='integer'),
                   title=dict(type='string'))))

@@ -1,0 +1,15 @@
+{
+  "abi":49, "name":"lab.rms", "title":"脉冲有效值",
+  "requires":["ct.mlx"], "link":["ct.mlx"],
+  "formats":{"lab.rms.value":{"present":"value","request":{"type":"object","fields":{
+    "pairs":{"type":"integer","min":1,"max":1048576,"default":65536},
+    "passes":{"type":"integer","min":1,"max":4096,"default":1},
+    "probe":{"type":"boolean","default":false}
+  }}}},
+  "projection":"lab.rms.value",
+  "schema":{"type":"object","fields":{
+    "high":{"type":"number","min":-1,"max":1,"default":0.75,"title":"高电平"},
+    "low":{"type":"number","min":-1,"max":1,"default":-0.25,"title":"低电平"}
+  }},
+  "player":{"for":"lab.rms.value","as":"image"}
+}

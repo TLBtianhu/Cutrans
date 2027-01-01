@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "quartz.scan", "title": "晶体环带切片仪", "icon": "shape",
+  "abi": 49, "name": "quartz.scan", "title": "晶体环带切片仪", "icon": "shape",
   "requires": ["quartz.core"],
   "formats": {"quartz.section": {"present": "value", "request": {"type":"object","fields":{"t":{"type":"number","default":0,"unit":"s"}}}}},
   "projection": "quartz.section", "player": {"for": "quartz.section", "as": "image"},

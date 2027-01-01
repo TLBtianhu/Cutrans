@@ -6,7 +6,7 @@
 
 ## 复现
 
-使用构建 109 附带的 SDK、应用包和已编译服务目录。需要 Python 3.9 或更高版本、macOS 和 SDK 指定的 Zig。脚本用系统自带的 `NSBitmapImageRep` 读取桌面截图。MCP 通过 `delivery.encoding="rgba"` 直接取像素，无需安装 PNG 服务。
+使用构建 116 附带的 SDK、应用包和已编译服务目录。需要 Python 3.9 或更高版本、macOS 和 SDK 指定的 Zig。脚本用系统自带的 `NSBitmapImageRep` 读取桌面截图。MCP 通过 `delivery.encoding="rgba"` 直接取像素，无需安装 PNG 服务。
 
 ```sh
 python3 -B tools/dev_task.py run canvas89 -- python3 -B examples/workspaces/canvas/verify.py

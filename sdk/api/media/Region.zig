@@ -53,7 +53,7 @@ pub const Region = extern struct {
         const bytes = c.data(image) orelse return null;
         if (bytes.len == r.byteCount()) return .{ .pixels = bytes, .stride = @as(usize, @intCast(r.width)) * 4 };
         // parse already bounded both dimensions by INT32_MAX. Their product
-        // times four fits a 64-bit usize on every ABI 46 target.
+        // times four fits a 64-bit usize on every ABI 49 target.
         const w: usize = @intFromFloat(c.number(request, "width"));
         const h: usize = @intFromFloat(c.number(request, "height"));
         if (bytes.len != w * h * 4) return null;

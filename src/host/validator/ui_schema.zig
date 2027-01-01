@@ -151,6 +151,7 @@ const Layout = struct {
                 // fixed call and must be usable without filling in the form.
                 const supplied = j.get(node, "args") orelse return;
                 if (supplied != .object) return error.ExpectedObject;
+                if (j.get(action, "capability") != null) return error.CapabilityNeedsForm;
                 _ = try schema.fill(a, args, supplied, false);
             },
             .canvas => {
@@ -206,6 +207,7 @@ pub fn check(a: A, manifest: V, location: *S) !void {
             error.UiControlTypeMismatch => "控件与字段类型不匹配",
             error.UnknownUiControl => "未知控件",
             error.UnknownAction => "请引用 actions 中已有的动作",
+            error.CapabilityNeedsForm => "此动作需要选择实现，请省略布局节点的 args 以打开表单",
             error.InvalidCanvasEditor => "画布须引用本包声明并指向当前合成的 包名/键",
             error.InvalidCanvasSlot => "slot 应写有效的角色名，不能同时指定 editor",
             error.InvalidCanvasTarget => "只有 slot 画布可写 path，且路径须指向 ref 字段",

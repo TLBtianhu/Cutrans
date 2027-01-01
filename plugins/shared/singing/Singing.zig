@@ -11,6 +11,6 @@ pub const Pitch = *const fn (*ct.CT, V, f64, f64, [*]f32, usize) callconv(.c) c_
 pub const Lyrics = *const fn (*ct.CT, ct.String) callconv(.c) V;
 pub const Import = *const fn (*ct.CT, [*]const u8, usize, [*]usize) callconv(.c) V;
 
-pub fn entry(c: ct.Call, comptime T: type, comptime name: []const u8) ?T {
-    return @ptrCast(@alignCast(c.symbol("ct.singing.voice", "ct_singing_" ++ name) orelse return null));
+pub fn entry(c: ct.Call, comptime name: []const u8) ?ct.Binding {
+    return c.bind("ct.singing.voice", "ct_singing_" ++ name);
 }

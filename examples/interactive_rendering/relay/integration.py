@@ -8,7 +8,7 @@ from baseline import proof, sha
 
 DIST=Path(os.environ['DIST']).resolve()
 SDK=DIST/'SDK'
-APP=DIST/'Cutrans 0.46.app/Contents/MacOS'
+APP=DIST/'Cutrans 0.49.app/Contents/MacOS'
 HOST, DESKTOP=APP/'cutrans-headless',APP/'cutrans'
 sys.path.insert(0,str(SDK))
 from client import install_services, Client, ToolError
@@ -267,7 +267,7 @@ def main(d):
     for f,h in BASE['sources'].items(): assert sha(f)==h
     packages=build(d)
     log=d/'mcp.log'
-    report={'host':sha(HOST),'desktop':sha(DESKTOP),'sdk':sha(DIST/'Cutrans-SDK-0.46.zip'),
+    report={'host':sha(HOST),'desktop':sha(DESKTOP),'sdk':sha(DIST/'Cutrans-SDK-0.49.zip'),
             'baseline':sha(proof/'baseline.json'),'packages':{p.name:sha(p) for p in packages}}
     start=time.perf_counter_ns()
     with isolated(home,log) as c:

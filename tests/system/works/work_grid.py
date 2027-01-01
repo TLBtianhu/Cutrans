@@ -49,7 +49,7 @@ def install(client, packages, profile, edit, bundle):
             visiting.add(name)
             file = edit if name == "ct.edit" else packages / (name + ".cti")
             spec = json.loads(read(file)["manifest"])
-            assert spec["name"] == name and spec["abi"] == 46
+            assert spec["name"] == name and spec["abi"] == 49
             for dependency in spec.get("requires", []):
                 add(dependency)
             visiting.remove(name)

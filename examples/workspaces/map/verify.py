@@ -10,9 +10,9 @@ import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
-DIST = Path(os.environ.get("ISLET_DIST", "out/releases/Cutrans 0.46 · 构建 109")).resolve()
+DIST = Path(os.environ.get("ISLET_DIST", "out/releases/Cutrans 0.49 · 构建 116")).resolve()
 SDK = DIST / "SDK"
-BIN = DIST / "Cutrans 0.46.app/Contents/MacOS"
+BIN = DIST / "Cutrans 0.49.app/Contents/MacOS"
 DESKTOP = BIN / "cutrans"
 HOST = BIN / "cutrans-headless"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"]).resolve()
@@ -241,7 +241,7 @@ def verify(tmp):
                       CUTRANS_SCRATCH_DIR=str(tmp), TMPDIR=str(tmp),
                       ZIG_GLOBAL_CACHE_DIR=str(tmp / "zig-global"), ZIG_LOCAL_CACHE_DIR=str(tmp / "zig-local"))
     report = dict(desktop=digest(DESKTOP), host=digest(HOST),
-                  sdk=digest(DIST / "Cutrans-SDK-0.46.zip"), scenarios=[2])
+                  sdk=digest(DIST / "Cutrans-SDK-0.49.zip"), scenarios=[2])
     i = prepare(tmp, home, report)
     control = visit(tmp, i, report)
     exercise(tmp, home, i, control, report)

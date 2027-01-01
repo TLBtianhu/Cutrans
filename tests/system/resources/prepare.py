@@ -56,11 +56,20 @@ def fixture(owner, work, home):
     aid = owner.call("asset.import", space=s, path=str(movie))["id"]
     ids = dict(scene=create(owner, s, "ct.space", scene_values()),
                video=create(owner, s, "ct.decode.video", dict(asset=aid)))
-    owner.call("action", space=s, id=ids["scene"], name="exportGLB", args=dict(t=0))
+    job = owner.call("job.start", space=s, id=ids["scene"], name="exportGLB", args=dict(t=0))
+    key = dict(space=s, job=job["job"])
+    deadline = monotonic() + 20
+    while job["status"] in ("queued", "running"):
+        assert monotonic() < deadline, job
+        sleep(.01)
+        job = owner.call("job.status", **key)
+    assert job["status"] == "ready" and not job["stale"], job
+    asset, = owner.call("job.commit", **key)["createdAssets"]
     owner.call("env.flush", space=s)
     folder = home / "Environments" / NAME
     saved = disk.read(folder)
-    glb = saved["assets"][str(saved["comps"][str(ids["scene"])]["values"]["glb"])]
+    assert saved["comps"][str(ids["scene"])]["values"]["glb"] == asset
+    glb = saved["assets"][str(asset)]
     assert glb["size"] > 1024 and glb["title"].endswith("glb")
     return s, ids, aid, saved["revision"], folder, dict(glb=glb["sha"], movie=digest(movie.read_bytes()))
 
@@ -116,7 +125,8 @@ def pick(c, s, scene):
 
 
 def snapshot(c, level=None):
-    r = c.call("runtime.trim", level=level) if level else c.call("runtime.resources")
+    r = (c.call("runtime.trim", level=level, instances="all") if level else
+         c.call("runtime.resources", instances="all"))
     assert not r["active"] and not r["leases"]
     assert not r["scratch"]["leaks"] and not r["scratch"]["bytes"]
     return {k: r[k] for k in ("requests", "hits", "creates", "destroys", "idle", "bytes", "rejected",

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "vistas.weekend",
   "requires": ["vistas.day"],
   "title": "周末排班",

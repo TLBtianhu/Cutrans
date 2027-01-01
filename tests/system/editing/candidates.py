@@ -26,12 +26,14 @@ def bus_package(tmp):
                  library=dict(type="resource", format="test.signal"),
                  taps=rows(input=ref, relative=slot, absolute=absolute, channels=rows()),
                  mode=dict(type="string", enum=["mix", "solo"], default="mix"),
+                 translated=dict(type="string", enum=["left", "right", "top"], default="left",
+                                 labels=dict(left="声部", right="声部", top="声部 · @left")),
                  tap=tap)
     args = obj(input=dict(ref, required=True), relative=slot, absolute=absolute,
                sample=dict(type="asset", required=True),
                library=dict(type="resource", format="test.signal", required=True),
                pick=dict(obj(tap=tap, channel=channel), default=dict(tap="foo")))
-    manifest = dict(abi=46, name=path.name, title="Bus", projection="test.signal",
+    manifest = dict(abi=49, name=path.name, title="Bus", projection="test.signal",
                     formats={"test.signal": dict(present="value", collections={"slots": dict(title="Slots")})},
                     publish=dict(slots=dict(path="/slots")), schema=fields,
                     actions={"mix": dict(title="Mix", args=args)})
@@ -57,10 +59,13 @@ def check(exe, runtime, tmp):
     def stamp():
         return disk.stamp(saved)
 
-    def query(target, path, kind, expected, **kw):
+    def query(target, path, kind, expected, scope=None, **kw):
         result = c.call("candidates", space=space, id=target, path=path, **kw)
         items = [dict(value=k, label=v) for k, v in expected]
-        assert result == dict(revision=revision, kind=kind, items=items), (path, kw, result)
+        envelope = dict(revision=revision, kind=kind, items=items)
+        if scope is not None:
+            envelope["scope"] = scope
+        assert result == envelope, (path, kw, result)
         report["calls"] += 1
         report["examples"].setdefault(kind, result)
 
@@ -103,36 +108,40 @@ def check(exe, runtime, tmp):
         clear = [("", "无")]
         refs = [(n, f"#{n} · Bus") for n in (first, second)]
         samples = [(sound, f"#{sound} · phrase.raw")]
+        first_scope, second_scope = f"#{first}/slots", f"#{second}/slots"
         chorus = clear + [("x", "Chorus")]
         verse = clear + [(key, f"Verse · @{key}") for key in ("x", "y")]
         query(receiver, "/input", "ref", [(0, "无")] + refs, revision=revision)
         query(receiver, "/sample", "asset", [(0, "无")] + samples)
         query(receiver, "/library", "resource", clear)
         query(receiver, "/library", "resource", [], action="mix")
-        query(receiver, "/slot", "member", chorus)
+        query(receiver, "/slot", "member", chorus, first_scope)
         query(first, "/slot", "member", clear)
-        query(receiver, "/taps/@foo/relative", "member", verse)
-        query(receiver, "/taps/0/relative", "member", verse)
-        query(receiver, "/taps/@foo/absolute", "member", chorus)
-        query(receiver, "/taps/@bar/relative", "member", chorus)
-        query(receiver, "/tap", "local", clear + [("foo", "taps 1"), ("bar", "taps 2")])
+        query(receiver, "/taps/@foo/relative", "member", verse, second_scope)
+        query(receiver, "/taps/0/relative", "member", verse, second_scope)
+        query(receiver, "/taps/@foo/absolute", "member", chorus, first_scope)
+        query(receiver, "/taps/@bar/relative", "member", chorus, first_scope)
+        query(receiver, "/tap", "local", clear + [("foo", "taps 1"), ("bar", "taps 2")], "/taps")
         query(receiver, "/mode", "enum", [("mix", "mix"), ("solo", "solo")])
+        query(receiver, "/translated", "enum",
+              [("left", "声部 · @left"), ("right", "声部 · @right"), ("top", "声部 · @left · @top")])
         query(receiver, "/input", "ref", refs, action="mix")
         query(receiver, "/sample", "asset", samples, action="mix")
         query(receiver, "/relative", "member", clear, action="mix")
-        query(receiver, "/pick/channel", "local", clear + [("l", "Left")], action="mix")
-        query(receiver, "/pick/channel", "local", clear + [("r", "Right")], action="mix",
+        query(receiver, "/pick/channel", "local", clear + [("l", "Left")], "/taps/@foo/channels", action="mix")
+        query(receiver, "/pick/channel", "local", clear + [("r", "Right")], "/taps/@bar/channels", action="mix",
               args=dict(pick=dict(tap="bar")))
-        query(receiver, "/relative", "member", verse, action="mix", args=dict(input=second))
-        query(receiver, "/absolute", "member", chorus, action="mix", args=dict(input=second))
+        query(receiver, "/relative", "member", verse, second_scope, action="mix", args=dict(input=second))
+        query(receiver, "/absolute", "member", chorus, first_scope, action="mix", args=dict(input=second))
 
         tracks = [(key, f"Track · @{key}") for key in ("a", "b")]
+        a_notes, b_notes = "/tracks/@a/clips/@same/notes", "/tracks/@b/clips/@same/notes"
         notes = {k: [("n", k + ".n"), ("other", k + ".other")] for k in ("a", "b")}
-        query(scene, "/pick/track", "local", clear + tracks)
-        query(scene, "/pick/note", "local", clear + notes["a"])
-        query(scene, "/pick/track", "local", tracks, action="inspect")
+        query(scene, "/pick/track", "local", clear + tracks, "/tracks")
+        query(scene, "/pick/note", "local", clear + notes["a"], a_notes)
+        query(scene, "/pick/track", "local", tracks, "/tracks", action="inspect")
         query(scene, "/pick/clip", "local", [], action="inspect")
-        query(scene, "/pick/note", "local", notes["b"], action="inspect",
+        query(scene, "/pick/note", "local", notes["b"], b_notes, action="inspect",
               args=dict(track="a", pick=dict(track="b", clip="same")))
         query(scene, "/pick/note", "local", [], action="inspect",
               args=dict(pick=dict(track="gone", clip="same")))
@@ -141,14 +150,14 @@ def check(exe, runtime, tmp):
         bob = dict(alice, observer="bob")
         for ctx, key in ((alice, "a"), (bob, "b")):
             c.call("view", space=space, id=scene, **ctx, settings=dict(pick=choice(key)))
-        query(scene, "/pick/note", "local", clear + notes["a"], **alice)
-        query(scene, "/pick/note", "local", clear + notes["b"], **bob)
+        query(scene, "/pick/note", "local", clear + notes["a"], a_notes, **alice)
+        query(scene, "/pick/note", "local", clear + notes["b"], b_notes, **bob)
         query(scene, "/pick/note", "local", clear, **dict(alice, viewId="two"))
         frame = c.call("observe", space=space, id=scene, **alice, request=dict(width=32, height=16))
         gesture = dict(alice, space=space, id=scene, observation=frame["observation"], x=15, y=4)
         c.call("pointer", **gesture, phase="down")
         query(other, "/pick/note", "local", clear, **alice)
-        query(scene, "/pick/note", "local", clear + notes["a"], **alice)
+        query(scene, "/pick/note", "local", clear + notes["a"], a_notes, **alice)
         assert c.call("pointer", **gesture, phase="cancel")["cancelled"]
         view = c.call("state", space=space, observer="alice", viewId="one")["view"]
         assert view["id"] == scene and view["settings"]["pick"] == choice("a")
@@ -176,8 +185,23 @@ def check(exe, runtime, tmp):
         ]:
             c.call("patch", space=space, id=scene, patches=[change])
             revision += 1
-            query(scene, "/pick/note", "local", expected, **bob)
-            query(scene, "/pick/note", "local", clear + notes["a"], **alice)
+            query(scene, "/pick/note", "local", expected, b_notes if expected != clear else None, **bob)
+            query(scene, "/pick/note", "local", clear + notes["a"], a_notes, **alice)
+
+        # One literal name is the optional menu's empty label, another is
+        # identical to a would-be generated label. Keep both addressable.
+        slots = [{"$id": key, "name": title} for key, title in (
+            ("x", "无"), ("y", "无 · @x"), ("a", "重复"), ("b", "重复"))]
+        slots += [{"$id": f"pad{i}", "name": str(i)} for i in range(16)]
+        padding = [(r["$id"], r["name"]) for r in slots[4:]]
+        for rows, tail in ((slots, [("a", "重复 · @a"), ("b", "重复 · @b")]),
+                           (slots[:2] + [{**slots[3], "name": "新名"}, slots[2]] + slots[4:],
+                            [("b", "新名"), ("a", "重复")])):
+            c.call("patch", space=space, id=first, patches=[dict(op="replace", path="/slots", value=rows)])
+            revision += 1
+            expected = clear + [("x", "无 · @x"), ("y", "无 · @x · @y")] + tail + padding
+            query(receiver, "/slot", "member", expected, first_scope)
+            query(receiver, "/taps/@bar/relative", "member", expected, first_scope)
     return report
 
 

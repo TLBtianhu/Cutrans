@@ -15,6 +15,8 @@ const Report = files.Report;
 const Ledger = files.Ledger;
 const Writer = @import("writer.zig").Writer;
 const snapshots = @import("snapshot.zig");
+const Modules = @import("../registry/modules.zig").Modules;
+const origins = @import("../editing/origins.zig");
 pub const Snapshot = snapshots.Snapshot;
 pub const limit = 64;
 
@@ -105,7 +107,7 @@ pub const Store = struct {
         var root = try self.current().object.clone(self.a);
         defer root.deinit(self.a);
         root.getPtr("packages").?.* = packages;
-        try self.publish(.{ .object = root }, .edit, self.head, null);
+        try self.publish(.{ .object = root }, .edit, self.head, null, null);
         self.past.clear();
         self.edited = false;
     }
@@ -188,27 +190,33 @@ pub const Store = struct {
     }
 
     pub fn commitBlobs(self: *Store, candidate: V, source: ?*const assets.Blobs) !void {
+        return self.commitVerified(candidate, source, null);
+    }
+
+    /// Supply the validating registry whenever composition logic can change.
+    /// Folder-only edits and exact historical snapshots retain the old index.
+    pub fn commitVerified(self: *Store, candidate: V, source: ?*const assets.Blobs, modules: ?*const Modules) !void {
         try snapshots.validate(candidate);
         try documents.checkChanges(candidate, 0, self.current());
-        if (get(candidate, "next").integer > get(self.current(), "next").integer) return self.publish(candidate, .edit, self.head, source);
+        if (get(candidate, "next").integer > get(self.current(), "next").integer) return self.publish(candidate, .edit, self.head, source, modules);
         inline for (snapshots.fields) |field| {
             const old = get(self.current(), field);
             const new = get(candidate, field);
             const shared = old.object.count() == new.object.count() and (old.object.count() == 0 or old.object.values().ptr == new.object.values().ptr);
-            if (!shared and !equal(old, new)) return self.publish(candidate, .edit, self.head, source);
+            if (!shared and !equal(old, new)) return self.publish(candidate, .edit, self.head, source, modules);
         }
     }
 
     pub fn undo(self: *Store) !void {
         if (self.past.len == 0) return error.NoUndo;
         const target = self.past.items[self.past.len - 1];
-        try self.publish(target.value, .undo, target, null);
+        try self.publish(target.value, .undo, target, null, null);
     }
 
     pub fn redo(self: *Store) !void {
         if (self.future.len == 0) return error.NoRedo;
         const target = self.future.items[self.future.len - 1];
-        try self.publish(target.value, .redo, target, null);
+        try self.publish(target.value, .redo, target, null, null);
     }
 
     const Mode = enum { edit, undo, redo };
@@ -224,7 +232,7 @@ pub const Store = struct {
         try self.accept(proposed.retain(), .edit);
     }
 
-    fn publish(self: *Store, candidate: V, mode: Mode, origin: *Snapshot, source: ?*const assets.Blobs) !void {
+    fn publish(self: *Store, candidate: V, mode: Mode, origin: *Snapshot, source: ?*const assets.Blobs, modules: ?*const Modules) !void {
         const rev = get(self.current(), "revision").integer;
         if (rev == snapshots.max_id) return error.RevisionExhausted;
         var root = try candidate.object.clone(self.a);
@@ -232,7 +240,18 @@ pub const Store = struct {
         root.getPtr("revision").?.* = .{ .integer = rev + 1 };
         root.getPtr("next").?.* = .{ .integer = @max(get(self.current(), "next").integer, get(candidate, "next").integer) };
 
-        try self.accept(try Snapshot.capture(self.a, .{ .object = root }, origin, source, null), mode);
+        const head = try Snapshot.capture(self.a, .{ .object = root }, origin, source, null);
+        {
+            errdefer head.release();
+            if (modules == null or try origins.reuseIndex(modules.?, origin.value, candidate)) {
+                head.inheritOrigins(origin);
+            } else {
+                var scratch = std.heap.ArenaAllocator.init(self.a);
+                defer scratch.deinit();
+                try head.setOrigins(try origins.memberIndex(scratch.allocator(), modules.?, head.value, null));
+            }
+        }
+        try self.accept(head, mode);
     }
 
     fn accept(self: *Store, head: *Snapshot, mode: Mode) !void {

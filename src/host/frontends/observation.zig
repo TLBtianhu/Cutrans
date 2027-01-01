@@ -121,6 +121,7 @@ pub fn Scheduler(comptime host: type) type {
 
             fn queue(self: *Pool, task: *Request) *Queue {
                 return if (task.retired != null or j.eq(task.op, "observe") or j.eq(task.op, "preview") or
+                    (j.eq(task.op, "transaction") and j.get(task.args, "target") != null) or
                     j.eq(task.op, "job.observe") or j.eq(task.op, "job.snapshot") or
                     j.eq(task.op, "env.list") or j.eq(task.op, "organize.source") or j.eq(task.op, "graph.references")) &self.reads else &self.commands;
             }
@@ -425,6 +426,7 @@ pub fn Scheduler(comptime host: type) type {
         };
 
         pub const Request = struct {
+            pub const Prepare = *const fn (*Request) anyerror!*const anyopaque;
             arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator),
             next: ?*Request = null,
             refs: std.atomic.Value(usize) = .init(1),
@@ -432,6 +434,11 @@ pub fn Scheduler(comptime host: type) type {
             owner: u64 = 0,
             external: bool = false,
             convert: ?host.media.storage.Convert = null,
+            // Optional subscriber preparation runs on the observation worker,
+            // after background() releases the session gate. Only the request
+            // arena owns the returned value. It may never borrow a window.
+            prepare_output: ?Prepare = null,
+            prepared: ?*const anyopaque = null,
             channel: u64 = 0,
             identity: ?j.S = null,
             started: std.atomic.Value(bool) = .init(false),
@@ -459,7 +466,7 @@ pub fn Scheduler(comptime host: type) type {
                     h.update(std.mem.asBytes(&n));
                 }
                 self.owner = h.final();
-                if (!j.eq(self.op, "observe") or j.get(self.args, "revision") == null) return;
+                if (self.prepare_output != null or !j.eq(self.op, "observe") or j.get(self.args, "revision") == null) return;
                 for ([_]j.S{ "editor", "viewId", "observer", "job", "preview" }) |key| if (j.get(self.args, key) != null) return;
                 self.identity = try std.json.Stringify.valueAlloc(self.arena.allocator(), self.args, .{});
             }
@@ -475,6 +482,12 @@ pub fn Scheduler(comptime host: type) type {
                 const prepare = self.convert orelse return;
                 if (self.cancelled.load(.acquire)) return;
                 const result = self.result catch return;
+                if (self.raw.original) |original| if (original.image) |*img| {
+                    img.prepare(prepare) catch |err| {
+                        self.result = err;
+                        return;
+                    };
+                };
                 if (self.raw.image) |*img| {
                     // Keep a compact, publication-ready snapshot with the image.
                     // A watch may be enabled long after this task has retired.
@@ -486,6 +499,14 @@ pub fn Scheduler(comptime host: type) type {
                     }
                     img.prepare(prepare) catch |err| {
                         self.result = err;
+                        return;
+                    };
+                }
+                if (self.prepare_output) |build| {
+                    if (self.cancelled.load(.acquire)) return;
+                    self.prepared = build(self) catch |err| {
+                        self.result = err;
+                        return;
                     };
                 }
             }

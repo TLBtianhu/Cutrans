@@ -104,7 +104,7 @@ def exercise(paths, work, proof):
         client.call("env.flush", space=space)
         folder = work / "test.routes"
         folder.mkdir()
-        manifest = dict(abi=46, name=folder.name, title="无标签操作", services=["gui"], uses=["canvas"])
+        manifest = dict(abi=49, name=folder.name, title="无标签操作", services=["gui"], uses=["canvas"])
         (folder / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False))
         (folder / "plugin.c").write_text(GUI.replace("DELETE_ID", str(third)).replace("FIRST_ID", str(a)))
         package = work / "routes.cti"

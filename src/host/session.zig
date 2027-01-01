@@ -20,6 +20,7 @@ pub const media = @import("delivery/media.zig");
 pub const frames_api = @import("delivery/frames.zig");
 pub const suspension = @import("execution/suspension.zig");
 pub const choices = @import("registry/choices.zig");
+pub const capabilities = @import("registry/capabilities.zig");
 const catalog = @import("registry/catalog.zig");
 const assets = @import("environment/assets.zig");
 const env = @import("environment/environments.zig");
@@ -113,6 +114,7 @@ pub const Session = struct {
     views: @import("views/views.zig").Registry = .{},
     saved_views: SavedViews = .{},
     frames: frames_api.Store = .{},
+    value_results: media.pages.Store = .{},
     navigation: @import("navigation/navigation.zig").Navigation = .{},
     repository: @import("repository/repository.zig").Manager = .{},
     playback_hub: playback_sessions.Hub = .{},
@@ -189,6 +191,7 @@ pub const Session = struct {
         if (self.playback_hub.streams.count() != 0) self.playback_hub.publish(self);
     }
     pub fn disconnect(self: *Session, client: S) void {
+        self.value_results.purge(null, client);
         self.views.disconnect(&self.gestures, client);
         self.gestures.disconnect(client);
         self.navigation.disconnect(client);
@@ -199,6 +202,7 @@ pub const Session = struct {
         self.views.deinit();
         self.service_cache.deinit();
         self.frames.deinit();
+        self.value_results.deinit();
         self.repository.deinit();
         self.navigation.deinit();
         self.playback_hub.deinit();
@@ -512,11 +516,15 @@ pub const Session = struct {
     }
 
     pub fn raw(self: *Session, a: A, args: V, detail: *?S, out: *media.Raw) !V {
-        if (self.gate != null) return self.coordinated(a, if (j.get(args, "job") != null) "job.observe" else "observe", args, detail, out, null);
+        return self.rawOperation(a, if (j.get(args, "job") != null) "job.observe" else "observe", args, detail, out);
+    }
+
+    pub fn rawOperation(self: *Session, a: A, op: S, args: V, detail: *?S, out: *media.Raw) !V {
+        if (self.gate != null) return self.coordinated(a, op, args, detail, out, null);
         const previous = self.raw_out;
         self.raw_out = out;
         defer self.raw_out = previous;
-        return self.call(a, if (j.get(args, "job") != null) "job.observe" else "observe", args, detail);
+        return self.call(a, op, args, detail);
     }
 
     pub fn dispatch(ctx: *anyopaque, a: A, op: S, args: V, _: ?transport.Connection) anyerror!V {
@@ -535,7 +543,8 @@ pub const Session = struct {
     /// publish a frame or touch a destination file before its read checks.
     fn external(self: *Session, a: A, op: S, args: V, detail: *?S, cancelled: ?*const std.atomic.Value(bool)) anyerror!V {
         const frame_op = std.mem.startsWith(u8, op, "frame.");
-        if (!frame_op and !eq(op, "observe") and !eq(op, "job.observe") and !eq(op, "preview"))
+        const trial = eq(op, "transaction") and j.get(args, "target") != null;
+        if (!frame_op and !eq(op, "observe") and !eq(op, "job.observe") and !eq(op, "preview") and !trial)
             return self.coordinated(a, op, args, detail, null, cancelled);
         if (eq(op, "observe")) _ = try demand.Request.parse(args);
         const timer = @import("evaluation/projection_cache.zig");
@@ -565,7 +574,13 @@ pub const Session = struct {
         if (frame_op) {
             result = try self.frames.call(a, self.codecs(detail), op, args);
         } else {
-            try self.deliver(a, args, &result, &pixels, epoch, detail);
+            const sample = if (trial) result.object.getPtr("sample") orelse return error.MissingField else &result;
+            if (pixels.original) |original| {
+                const comparison = sample.object.getPtr("comparison") orelse return error.MissingField;
+                const before = comparison.object.getPtr("original") orelse return error.MissingField;
+                try self.deliver(a, args, before, original, epoch, detail);
+            }
+            try self.deliver(a, args, sample, &pixels, epoch, detail);
         }
         if (timed) {
             const end = timer.clock();
@@ -585,6 +600,12 @@ pub const Session = struct {
     /// Runs only after validation, outside the shared gate. Borrowed audio
     /// and byte slices are consumed before the owning observation is released.
     pub fn deliver(self: *Session, a: A, args: V, result: *V, pixels: *const media.Raw, epoch: u64, detail: *?S) !void {
+        if (pixels.document) |doc| {
+            if (self.gate) |lock| lock.lockUncancelable(self.io);
+            defer if (self.gate) |lock| lock.unlock(self.io);
+            if (!self.spaces.contains(try j.str(args, "space"))) return error.MissingSpace;
+            return self.value_results.publish(a, args, result, doc);
+        }
         if (pixels.audio) |sound| try result.object.put(a, "audio", try self.codecs(detail).audio(a, sound));
         if (pixels.bytes) |bytes| try result.object.put(a, "bytes", try media.base64(a, bytes));
         if (pixels.image) |img| {
@@ -622,6 +643,9 @@ pub const Session = struct {
     }
 
     pub fn call(self: *Session, a: A, op: S, args: V, detail: *?S) anyerror!V {
+        // Publish only in the owning session, never a worker's temporary branch.
+        if (self.raw_out == null and eq(op, "observe") and j.get(args, "valueRange") != null)
+            return self.external(a, op, args, detail, null);
         return self.coordinated(a, op, args, detail, null, null);
     }
 
@@ -633,12 +657,13 @@ pub const Session = struct {
     /// pool snapshot into the request arena outside the shared session gate.
     fn resources(self: *Session, a: A, args: V, trim: bool) !V {
         const mode = try pressure.parse(args, trim);
+        const page = try pressure.page(args, trim);
         const device_trim = trim and mode != .warning and self.playback_hub.trimDevice();
         var result = report: {
             if (self.gate) |gate| gate.unlock(self.io);
             defer if (self.gate) |gate| gate.lockUncancelable(self.io);
             const changes = if (trim) pressure.reclaim(mode) else pressure.Result{};
-            var reply = try instances.report(a);
+            var reply = try instances.report(a, page);
             try reply.object.put(a, "pressure", try pressure.report(a));
             // These counters may outlive both the requesting view and the
             // instance that allocated a block. Read them without the gate.
@@ -662,6 +687,7 @@ pub const Session = struct {
     fn coordinated(self: *Session, a: A, op: S, input: V, detail: *?S, out: ?*media.Raw, cancelled: ?*const std.atomic.Value(bool)) anyerror!V {
         detail.* = null;
         if (runtimeOperation(op)) return self.resources(a, input, eq(op, "runtime.trim"));
+        if (eq(op, "value.read") or eq(op, "value.release")) return self.value_results.call(a, op, input);
         // A view edit can change a monitored signal without touching the CUT.
         // Publish only after the complete operation, including restore/close.
         if (std.mem.startsWith(u8, op, "view.")) {
@@ -739,6 +765,7 @@ pub const Session = struct {
             self.gestures.close(k);
             self.views.close(k);
             self.frames.close(k);
+            self.value_results.purge(k, null);
             self.warm.close(k);
             space.end();
             _ = self.spaces.remove(k);
@@ -748,7 +775,7 @@ pub const Session = struct {
         const modules = &space.modules;
         const snap = store.current();
         const revision = try field(snap, "revision");
-        if (std.mem.startsWith(u8, op, "job.")) return self.jobs.call(self, a, op, args, detail);
+        if (eq(op, "runtime.prepare") or std.mem.startsWith(u8, op, "job.")) return self.jobs.call(self, a, op, args, detail);
         if (std.mem.startsWith(u8, op, "nav.")) return self.navigation.call(self, a, op, args, detail);
         if (eq(op, "locate")) return @import("navigation/locate.zig").call(self, a, args, detail);
         if (eq(op, "candidates")) return choices.response(a, store.head, modules, &self.gestures, args, detail);
@@ -784,6 +811,10 @@ pub const Session = struct {
         }
         const rev = if (j.get(args, "revision")) |r| try j.number(r) else revision.integer;
         const basis = try store.snapshotAt(rev);
+        if (eq(op, "impact") or eq(op, "capabilities")) {
+            if (rev != revision.integer) return error.StaleRevision;
+            return @import("editing/impact.zig").query(a, modules, snap, op, args);
+        }
         if (eq(op, "graph.references")) {
             if (rev != revision.integer) return error.StaleRevision;
             return schema.occurrences(a, modules, snap, try j.id(try field(args, "id")));
@@ -820,6 +851,8 @@ pub const Session = struct {
                 if (ed.len == 0 or (!eq(appearance, "light") and !eq(appearance, "dark"))) return error.InvalidAppearance;
             }
             const player = if (j.get(args, "player")) |v| try j.text(v) else "";
+            const ranged = j.get(args, "valueRange") != null;
+            if (ranged) _ = try media.pages.Range.parse(args);
             const temp = j.get(args, "preview") orelse V{ .bool = false };
             if (temp != .bool) return error.ExpectedBoolean;
             if (ed.len > 0 and player.len > 0) return error.AmbiguousPresentation;
@@ -831,7 +864,15 @@ pub const Session = struct {
             try g.measure(args);
             g.warm = self.warm.lane(k);
             errdefer if (g.warm) |lane| lane.clear();
-            const seen = try if (player.len > 0) g.play(id, request, player) else g.observation(id, request);
+            var seen = try if (player.len > 0) g.play(id, request, player) else g.observation(id, request);
+            if (ranged) {
+                // Serialize the borrowed value once, before detaching metadata
+                // from the evaluation arena. The returned page owns no graph.
+                const value = j.get(seen, "value") orelse return error.ExpectedValue;
+                const raw_result = self.raw_out orelse return error.NoCoordinator;
+                raw_result.document = try media.pages.Document.render(value, self.render_cancel);
+                _ = seen.object.orderedRemove("value");
+            }
             if (g.warm) |lane| lane.finish(&g.pool, store.head, g.snapshot);
             return seen;
         }

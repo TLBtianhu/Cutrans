@@ -1,4 +1,4 @@
-"""Build two independent packages and check them against the signed Cutrans 0.46 release."""
+"""Build two independent packages and check them against the signed Cutrans 0.49 release."""
 import base64
 import ctypes
 import hashlib
@@ -13,9 +13,9 @@ from tempfile import TemporaryDirectory
 import time
 
 HERE = Path(__file__).resolve().parent
-RELEASE = Path(sys.argv[1] if len(sys.argv) > 1 else "out/releases/Cutrans 0.46 · 构建 109").resolve()
+RELEASE = Path(sys.argv[1] if len(sys.argv) > 1 else "out/releases/Cutrans 0.49 · 构建 116").resolve()
 SDK = RELEASE / "SDK"
-BIN = RELEASE / "Cutrans 0.46.app/Contents/MacOS"
+BIN = RELEASE / "Cutrans 0.49.app/Contents/MacOS"
 HOST, DESKTOP = BIN / "cutrans-headless", BIN / "cutrans"
 SCRATCH = Path(os.environ["CUTRANS_SCRATCH_DIR"]).resolve()
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"]).resolve()
@@ -356,7 +356,7 @@ def verify(tmp):
                       ZIG_GLOBAL_CACHE_DIR=str(tmp / "zg"))
     for key in ["CUTRANS_PROVIDERS", "CUTRANS_RUNTIME"]:
         os.environ.pop(key, None)
-    report = dict(scenarios=[5], sdk=digest(RELEASE / "Cutrans-SDK-0.46.zip"),
+    report = dict(scenarios=[5], sdk=digest(RELEASE / "Cutrans-SDK-0.49.zip"),
                   desktop=digest(DESKTOP), host=digest(HOST), packages=build(tmp))
     number = switch(tmp, home, report)
     report["windows"] = [

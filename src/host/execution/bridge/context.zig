@@ -12,6 +12,11 @@ pub const Observation = enum { field, presence, count, position, names, tag };
 /// A scheduling hint, independent of the sampling request and read trace.
 pub const Access = enum(u32) { single = 0, sequence = 1, predicted = 2 };
 
+pub const Output = struct {
+    write: *const fn (*anyopaque, S, u64, S) anyerror!void,
+    reset: *const fn (*anyopaque) void,
+};
+
 pub const Context = struct {
     access: Access = .single,
     user: *anyopaque,
@@ -33,12 +38,12 @@ pub const Context = struct {
     view: V = .{ .object = .empty },
     gesture: V = .{ .object = .empty },
     asset_digest: ?*const fn (*anyopaque, i64) anyerror!S = null,
-    file_digest: ?*const fn (*anyopaque, S, S) anyerror!?[:0]const u8 = null,
+    file_digest: ?*const fn (*anyopaque, S, S, S) anyerror!?[:0]const u8 = null,
     asset: ?*const fn (*anyopaque, i64) anyerror!S = null,
     store: ?*const fn (*anyopaque, S, S) anyerror!i64 = null,
-    symbol: ?*const fn (*anyopaque, S, S) anyerror!*const anyopaque = null,
-    instances: ?@import("leases.zig").Scope = null,
-    file: ?*const fn (*anyopaque, S, S) anyerror!?[:0]const u8 = null,
+    output: ?Output = null,
+    scope: ?@import("leases.zig").Scope = null,
+    file: ?*const fn (*anyopaque, S, S, S) anyerror!?[:0]const u8 = null,
     progress: ?*const fn (*anyopaque, f64, S) anyerror!bool = null,
     preview: ?*const fn (*anyopaque) anyerror!V = null,
     format: ?*const fn (*anyopaque, i64) anyerror!S = null,

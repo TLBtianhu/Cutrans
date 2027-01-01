@@ -12,7 +12,7 @@
 python3 -B tools/dev_task.py list
 python3 -B tools/dev_task.py space
 python3 -B tools/dev_task.py start garden-recheck
-python3 -B tools/dev_task.py run garden-recheck -- python3 -B tests/authors/shared_selection/check.py 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run garden-recheck -- python3 -B tests/authors/shared_selection/check.py 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 脚本用交付目录的 `pack.py` 做声明校验并打包，从空用户仅装 MCP 服务和作者自己的 CTI。两条 MCP 连接挂接同一个 `serve`。Alice 与 Bob 的 `viewId` 都是 `garden`，由观察者名隔离。Bob 另挂 Alice 的视图，从第二条连接操作共享选择。测试数据、安装包和用户目录在任务的临时目录内自动清理。

@@ -19,7 +19,7 @@ parser.add_argument("sdk", type=Path)
 parser.add_argument("--theme", choices=["light", "dark"], default="dark")
 args = parser.parse_args()
 SDK = args.sdk.resolve()
-BIN = SDK.parent / "Cutrans 0.46.app/Contents/MacOS"
+BIN = SDK.parent / "Cutrans 0.49.app/Contents/MacOS"
 sys.path.insert(0, str(SDK))
 from client import install_services, Client, ToolError
 

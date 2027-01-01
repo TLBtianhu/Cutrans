@@ -12,7 +12,7 @@ import time
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-RELEASE = Path(sys.argv[1] if len(sys.argv) > 1 else "out/releases/Cutrans 0.46 · 构建 109").resolve()
+RELEASE = Path(sys.argv[1] if len(sys.argv) > 1 else "out/releases/Cutrans 0.49 · 构建 116").resolve()
 SDK = RELEASE / "SDK"
 APP, = RELEASE.glob("*.app")
 HOST = APP / "Contents/MacOS/cutrans-headless"

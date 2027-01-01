@@ -142,7 +142,7 @@ def bend(call, song, original, proof):
 def check(release, work, dist, proof):
     sys.path.insert(0, str(release / "SDK"))
     from client import Client, ToolError, install_services
-    host = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     home = work / "home"
     env = dict(os.environ, HOME=str(work), TMPDIR=str(work) + "/", CFFIXED_USER_HOME=str(work),
                CUTRANS_HOME=str(home))

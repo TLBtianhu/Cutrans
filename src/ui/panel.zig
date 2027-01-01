@@ -50,7 +50,15 @@ pub const Selection = struct {
 };
 
 pub const Change = struct { revision: u64, patches: Value };
-pub const Action = struct { name: Str, args: Value, revision: u64 };
+pub const Action = struct {
+    name: Str,
+    args: Value,
+    revision: u64,
+    fixed: bool = false,
+    provider_digest: Str = "",
+    /// null generates an in-space result. An empty path opens the save sheet.
+    output: ?Str = null,
+};
 /// Bring a file from this computer into the environment, then connect it.
 /// Without a path the host asks the person to choose one.
 pub const Import = struct { field: bindings.Field, revision: u64, path: ?Str = null };
@@ -147,6 +155,12 @@ pub const Options = struct {
     pub fn source(self: *const Options) bindings.Logic {
         return .{ .schema = self.schema, .values = self.logic, .connections = self.connections, .index = self.index };
     }
+
+    fn expandAction(self: *const Options, a: Allocator, decl: Value, args: Value) !bindings.ActionSchema {
+        const conn = self.connections orelse return error.MissingEnvironment;
+        const expand = conn.actionSchema orelse return error.MissingEnvironment;
+        return expand(conn.ptr, a, decl, args);
+    }
 };
 
 fn eq(a: Str, b: Str) bool {
@@ -188,6 +202,10 @@ pub const Panel = struct {
     gesture: Gesture = .{},
     just_submitted: ?Gesture = null,
     input: ui.TextBuffer = .{},
+    input_held: bool = false,
+    option_filter: ui.TextBuffer = .{},
+    menu_reads: usize = 0,
+    menu_reused: usize = 0,
     event: Event = .none,
     problem: ?Str = null,
     layout_width: f32 = 0,
@@ -200,6 +218,7 @@ pub const Panel = struct {
     action_id: u64 = 0,
     action_revision: u64 = 0,
     arguments: std.heap.ArenaAllocator,
+    output_path: ui.TextBuffer = .{},
     draft: ?Action = null,
     importing: bool = false,
     words: [240]u8 = undefined,
@@ -215,6 +234,8 @@ pub const Panel = struct {
     pub fn deinit(self: *Panel) void {
         self.thumbnails.deinit();
         self.input.deinit();
+        self.option_filter.deinit();
+        self.output_path.deinit();
         self.collapsed.deinit(self.arena.child_allocator);
         self.arguments.deinit();
         self.arena.deinit();
@@ -227,6 +248,13 @@ pub const Panel = struct {
 
     pub fn editing(self: *const Panel) bool {
         return self.gesture.mode != .idle or self.draft != null;
+    }
+
+    /// A transient sheet may borrow focus without submitting or cancelling
+    /// an existing form. Continue checking the actual gesture target.
+    pub fn holdInput(self: *Panel, held: bool) void {
+        if (self.input_held and !held and self.gesture.mode == .text) self.input.focus();
+        self.input_held = held;
     }
 
     /// The host may reject an otherwise valid typed value. Call in the frame
@@ -383,6 +411,7 @@ pub const Panel = struct {
         self.just_submitted = null;
         self.submitted_draft = null;
         self.gesture.seen = false;
+        if (self.input_held) return;
         if (self.editing() and (!c.window_focused or c.input.key == .escape or c.shortcut(.{ .key = ui.Shortcut.escape }))) {
             if (self.gesture.mode != .idle and c.window_focused) gestures.cancelControl(self) else self.cancel();
             c.changed = true;
@@ -394,8 +423,16 @@ pub const Panel = struct {
         }
     }
 
+    fn checkGesture(self: *Panel) void {
+        if (self.gesture.mode == .idle or self.gesture.seen) return;
+        if (self.gesture.mode == .menu)
+            gestures.invalidate(self, "选择目标已失效，请重新选择")
+        else
+            self.cancel();
+    }
+
     fn settle(self: *Panel, c: *Ctx) Event {
-        if (self.gesture.mode != .idle and !self.gesture.seen) self.cancel();
+        self.checkGesture();
         if (self.event != .none) c.changed = true;
         return self.event;
     }
@@ -437,7 +474,7 @@ pub const Panel = struct {
         } else {
             try automatic_layout.draw(self, c, opts, w, h, pad, heading_height + rim_and_groove);
         }
-        if (self.gesture.mode != .idle and !self.gesture.seen) self.cancel();
+        self.checkGesture();
         self.showProblem(c, scope, pad);
         return self.settle(c);
     }
@@ -524,16 +561,18 @@ pub const Panel = struct {
         return object_list.draw(self, c, f, opts, height, width);
     }
 
-    fn command(c: *Ctx, title: Str, symbol: Str, target: ui.access.Target) ui.Interaction {
+    fn command(c: *Ctx, title: Str, symbol: Str, target: ui.access.Target, enabled: bool) ?ui.Interaction {
         const colors = theme.palette(c);
         const d = ui.div(c).wFull().h(30).control();
-        const it = c.interact(d.index, .{ .focusable = true });
-        const face = theme.surface(d, if (it.pressed) .pressed else .button, 6, it);
+        const it = if (enabled) c.interact(d.index, .{ .focusable = true }) else null;
+        const down = if (it) |press| press.pressed else false;
+        const face = theme.surface(d, if (down) .pressed else .button, 6, it);
         defer face.end();
-        ui.access.describe(c, d.index, .{ .role = .button, .label = title, .target = target });
-        _ = face.content.row().center().gap(6).px(6).clip().pt(if (it.pressed) 1 else 0);
-        ui.icon(c, symbol, .{ .size = 12, .color = colors.sub });
-        ui.text(c, title, theme.tint(colors.body, colors.text));
+        ui.access.describe(c, d.index, .{ .role = .button, .label = title, .enabled = enabled, .target = target });
+        _ = face.content.row().center().gap(6).px(6).clip().pt(if (down) 1 else 0);
+        const dim = colors.quiet.alpha(0.65);
+        ui.icon(c, symbol, .{ .size = 12, .color = if (enabled) colors.sub else dim });
+        ui.text(c, title, theme.tint(colors.body, if (enabled) colors.text else dim));
         return it;
     }
 
@@ -542,9 +581,11 @@ pub const Panel = struct {
     pub fn action(self: *Panel, c: *Ctx, opts: Options, name: Str, decl: Value, args: ?Value) !void {
         const schema = layout.get(decl, "args") orelse .null;
         const fields = layout.get(schema, "fields") orelse .null;
-        const prompt = args == null and fields == .object and fields.object.count() != 0;
+        const exportable = (layout.get(decl, "output") orelse Value{ .bool = false }).bool;
+        const dynamic = layout.get(decl, "capability") != null;
+        const prompt = exportable or (args == null and (dynamic or (fields == .object and fields.object.count() != 0)));
         const scope = targets.Scope.init(opts.local_source != null);
-        const it = command(c, layout.word(decl, "title", name), if (prompt) "slider.horizontal.3" else "play.fill", scope.command(c, "action", name));
+        const it = command(c, layout.word(decl, "title", name), if (prompt) "slider.horizontal.3" else "play.fill", scope.command(c, "action", name), true).?;
         if (it.pressed and c.input.pressed or it.clicked and !c.input.released) {
             self.action_id = it.id;
             self.action_revision = opts.revision;
@@ -554,24 +595,70 @@ pub const Panel = struct {
             if (prompt) {
                 _ = self.arguments.reset(.retain_capacity);
                 const a = self.arguments.allocator();
-                self.draft = .{ .name = try a.dupe(u8, name), .args = try bindings.defaults(a, schema), .revision = self.action_revision };
+                self.output_path.clear();
+                const initial = if (dynamic and args == null) (try opts.expandAction(c.alloc(), decl, .{ .object = .empty })).schema else schema;
+                self.draft = .{
+                    .name = try a.dupe(u8, name),
+                    .args = if (args) |fixed| try bindings.clone(a, fixed) else try bindings.defaults(a, initial),
+                    .revision = self.action_revision,
+                    .fixed = args != null,
+                };
                 c.changed = true;
             } else self.event = .{ .action = .{ .name = name, .args = args orelse .{ .object = .empty }, .revision = self.action_revision } };
         }
     }
 
+    /// Keep common input and the original revision. Options belong only to
+    /// the selected implementation, even when other providers reuse names.
+    fn providerSchema(self: *Panel, c: *Ctx, opts: Options, decl: Value) !Value {
+        const draft = &self.draft.?;
+        var current = opts.expandAction(c.alloc(), decl, draft.args) catch |err| switch (err) {
+            error.UnavailableProvider => bindings.ActionSchema{ .schema = .null },
+            else => return err,
+        };
+        if (current.schema == .null or (draft.provider_digest.len != 0 and !eq(draft.provider_digest, current.provider_digest))) {
+            gestures.invalidate(self, "提供者已变更，请重新选择");
+            draft.args.object.getPtr("provider").?.* = .{ .string = "" };
+            _ = draft.args.object.orderedRemove("options");
+            draft.provider_digest = "";
+            current = try opts.expandAction(c.alloc(), decl, draft.args);
+            c.changed = true;
+        }
+        if (draft.provider_digest.len == 0 and current.provider_digest.len != 0) {
+            const a = self.arguments.allocator();
+            draft.provider_digest = try a.dupe(u8, current.provider_digest);
+            if (!draft.args.object.contains("options")) {
+                const options = layout.get(layout.get(current.schema, "fields") orelse .null, "options") orelse return error.InvalidSchema;
+                try draft.args.object.put(a, "options", try bindings.defaults(a, options));
+            }
+        }
+        return current.schema;
+    }
+
+    // Installing or disabling a provider changes this enum without changing
+    // the composition revision. Never consume a click from its previous menu.
+    fn sameProviders(before: Field, after: Field) bool {
+        if (before.options.len != after.options.len or before.labels.len != after.labels.len) return false;
+        for (before.options, after.options) |left, right| if (!eq(left, right)) return false;
+        for (before.labels, after.labels) |left, right| if (!eq(left, right)) return false;
+        return true;
+    }
+
     fn actionForm(self: *Panel, c: *Ctx, opts: Options, draft: Action, width: f32, height: f32, pad: f32) !void {
         const colors = theme.palette(c);
         const decl = layout.get(opts.actions orelse .null, draft.name) orelse return self.cancel();
-        const schema = layout.get(decl, "args") orelse return self.cancel();
-        const fields = try bindings.panel(c.alloc(), .{ .schema = schema, .values = draft.args }, "", &.{});
+        const dynamic = !draft.fixed and layout.get(decl, "capability") != null;
+        const schema = if (dynamic) try self.providerSchema(c, opts, decl) else layout.get(decl, "args") orelse return self.cancel();
+        const fields: []const bindings.Field = if (draft.fixed) &.{} else try bindings.panel(c.alloc(), .{ .schema = schema, .values = self.draft.?.args }, "", &.{});
+        const exportable = (layout.get(decl, "output") orelse Value{ .bool = false }).bool;
+        const scope = targets.Scope.init(opts.local_source != null);
         ui.key(c, "arguments");
         const form = ui.div(c).sizeFull().p(pad).gap(9);
         defer form.end();
-        const short = height < 224;
+        const short = height < (if (exportable) @as(f32, 332) else 224);
         if (short) _ = form.scrollY();
         ui.text(c, layout.word(decl, "title", draft.name), colors.title);
-        {
+        if (fields.len > 0) {
             const fields_box = ui.div(c).wFull().gap(9);
             if (!short) _ = fields_box.hFull().scrollY();
             self.body_scroll = c.node(if (short) form.index else fields_box.index).id;
@@ -580,8 +667,16 @@ pub const Panel = struct {
                 var f = argument;
                 // An array argument is a value, not an observer selection.
                 if (f.kind == .list) f.kind = .text;
-                try self.control(c, f, opts, .auto, width - 2 * pad, true);
+                const provider = dynamic and eq(f.path, "/provider");
+                if (provider and self.gesture.mode == .menu and eq(self.gesture.field.path, f.path) and !sameProviders(self.gesture.field, f))
+                    gestures.invalidate(self, "提供者列表已变化，请重新选择");
+                try self.control(c, f, opts, if (provider) .menu else .auto, width - 2 * pad, true);
+                if (self.draft == null) return;
             }
+        } else if (exportable) {
+            var note = colors.body;
+            note.wrap = true;
+            ui.text(c, c.print("导出会把修订 {d} 的结果存入新目录，作品保持原样。选择「生成素材」后，请到任务页预览和采纳。", .{draft.revision}), note);
         }
         // Only scalar controls write into this short-lived form. No operation
         // in the form modifies logic, adds a revision or starts a preview.
@@ -595,15 +690,31 @@ pub const Panel = struct {
                 while (parts.next()) |key| target = target.object.getPtr(key) orelse return error.InvalidArgument;
                 const value = layout.get(patch, "value") orelse return error.InvalidArgument;
                 target.* = try bindings.clone(a, value);
+                if (dynamic and eq(path, "/provider")) {
+                    _ = self.draft.?.args.object.orderedRemove("options");
+                    self.draft.?.provider_digest = "";
+                }
             }
         }
         self.event = .none;
+        const ready = !dynamic or self.draft.?.provider_digest.len != 0;
+        var exporting = false;
+        if (exportable) {
+            ui.text(c, "新目录的完整路径，留空可选位置", colors.detail);
+            const start = c.a11y_items.items.len;
+            _ = ui.textField(c, &self.output_path, .{ .placeholder = "导出位置", .width = .fill });
+            for (c.a11y_items.items[start..]) |*item| {
+                if (item.role == .text_field) item.target = scope.command(c, "output", draft.name);
+            }
+            if (command(c, if (self.output_path.text().len == 0) "选择位置并导出…" else "导出到新目录", "square.and.arrow.up", scope.command(c, "export", draft.name), ready)) |it| exporting = it.clicked;
+        }
         const buttons = ui.div(c).row().wFull().gap(8);
         defer buttons.end();
-        const scope = targets.Scope.init(opts.local_source != null);
-        if (command(c, "取消", "xmark", scope.command(c, "cancel", draft.name)).clicked) self.cancel();
-        if (command(c, "执行", "play.fill", scope.command(c, "submit", draft.name)).clicked and self.draft != null and self.gesture.mode == .idle) {
+        if (command(c, "取消", "xmark", scope.command(c, "cancel", draft.name), true).?.clicked) self.cancel();
+        const submit = if (command(c, if (exportable) "生成素材" else "执行", "play.fill", scope.command(c, "submit", draft.name), ready)) |it| it.clicked else false;
+        if ((submit or exporting) and self.draft != null and self.gesture.mode == .idle) {
             self.event = .{ .action = self.draft.? };
+            if (exporting) self.event.action.output = self.output_path.text();
             self.submitted_draft = self.draft;
             self.draft = null;
             self.problem = null;

@@ -11,10 +11,10 @@
 
 ## 独立复验
 
-在 macOS 上准备 Zig 0.17.1、Python 3.9 以上版本和完整的 Cutrans 0.46 构建 109，包含 `SDK`、`Plugins` 和 `Cutrans 0.46.app`。在仓库根把 `task` 设为已登记的托管任务名，然后运行。
+在 macOS 上准备 Zig 0.17.1、Python 3.9 以上版本和完整的 Cutrans 0.49 构建 116，包含 `SDK`、`Plugins` 和 `Cutrans 0.49.app`。在仓库根把 `task` 设为已登记的托管任务名，然后运行。
 
 ```sh
-d="out/releases/Cutrans 0.46 · 构建 109"
+d="out/releases/Cutrans 0.49 · 构建 116"
 python3 -B tools/dev_task.py run "$task" -- python3 -B examples/view_entries/spectrum/verify.py "$d"
 ```
 

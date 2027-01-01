@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "iris.slit", "title": "狭缝时序摄影", "icon": "film",
+  "abi": 49, "name": "iris.slit", "title": "狭缝时序摄影", "icon": "film",
   "description": "固定一条观测带，把不同时间的同一部位并排展示，比较快速动作。越靠近起点，取样越密。",
   "requires": ["ct.media"], "projection": "ct.video",
   "schema": {"type": "object", "fields": {

@@ -57,7 +57,7 @@ def observe(client, target, **request):
 
 
 def sample(client, pid, op="runtime.resources"):
-    obj = client.call(op)
+    obj = client.call(op, instances="all")
     result = subset(obj, "creates", "hits", "leases", "requests", "rejected", "trimmed", "destroys",
                     "entries", "active", "idle", "activeBytes", "idleBytes", "managedBytes", "bytes",
                     "peakBytes", "budgetBytes", "scratch", "detached", "cache")
@@ -336,7 +336,7 @@ def desktop(desktop_app, host, home, tmp, identifier, gui):
 
 def run(release, tmp, result):
     sdk = release/"SDK"
-    exe = release/"Cutrans 0.46.app"/"Contents"/"MacOS"
+    exe = release/"Cutrans 0.49.app"/"Contents"/"MacOS"
     host, desktop_app = exe/"cutrans-headless", exe/"cutrans"
     result.update(host=sha(host.read_bytes()), desktop=sha(desktop_app.read_bytes()))
     sys.path.insert(0, str(sdk))

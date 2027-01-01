@@ -16,14 +16,14 @@
 
 ## 构建并核对一个包
 
-在仓库根运行。下面用构建 109 的冻结 SDK 编译 `ct.pan`，每轮开发换一个未使用的任务名。已有任务时沿用它，从 `run` 开始。
+在仓库根运行。下面用构建 116 的冻结 SDK 编译 `ct.pan`，每轮开发换一个未使用的任务名。已有任务时沿用它，从 `run` 开始。
 
 ```sh
 python3 -B tools/dev_task.py list
 python3 -B tools/dev_task.py space
 python3 -B tools/dev_task.py start pan-local-01
-python3 -B tools/dev_task.py run pan-local-01 -- python3 -B tools/plugins/plugin.py build ct.pan --sdk 'out/releases/Cutrans 0.46 · 构建 109/SDK'
-python3 -B tools/dev_task.py run pan-local-01 -- python3 -B tools/plugins/plugin.py check ct.pan --sdk 'out/releases/Cutrans 0.46 · 构建 109/SDK'
+python3 -B tools/dev_task.py run pan-local-01 -- python3 -B tools/plugins/plugin.py build ct.pan --sdk 'out/releases/Cutrans 0.49 · 构建 116/SDK'
+python3 -B tools/dev_task.py run pan-local-01 -- python3 -B tools/plugins/plugin.py check ct.pan --sdk 'out/releases/Cutrans 0.49 · 构建 116/SDK'
 ```
 
 [ct.pan 的编译设置](src/ct.pan/build.json)选择了 `portable64`，因此从仓库根看，结果在 `plugins/dist/ct.pan/portable64/ct.pan.cti`。普通 Apple Silicon 包用 `aarch64-macos`，纯声明包用 `any`。目标的适用条件见[平台约定](../sdk/docs/Platforms.md)。
@@ -61,11 +61,11 @@ python3 -B tools/plugins/catalog.py --shared sound/true_peak.zig
 
 直接搜 [true_peak.zig](shared/sound/true_peak.zig) 的文件名只能找到 [loudness.zig](shared/sound/loudness.zig)。`--shared` 沿着编译配置和相对导入继续查，能找到 [ct.listen](src/ct.listen/build.json)、[ct.sound](src/ct.sound/build.json) 和 14 个通过 [graph.zig](shared/sound/graph.zig) 引入算法的效果器编辑器。改算法后，除了测量峰值和限幅后的样本，还要核对[限幅器编辑器](src/ct.fx.limiter.editor)里的输入输出曲线。查询的第二行列出其他下游包。它们的构建记录包含依赖源码的摘要，即使自身的位码不变，也需要重新构建才能通过 `check`。
 
-[文字排版](shared/text)和[语音](shared/speech)各自按用途共享。字幕合成与字幕编辑器都用 [Caption.zig](shared/text/Caption.zig) 计算绘制位置。配音也会用到 [unicode.zig](shared/text/unicode.zig) 里的文字长度和空白处理。[Speech.zig](shared/speech/Speech.zig) 封装调用本机语音引擎的函数，只有字幕合成和配音直接导入。调整字幕排版无需重编配音。
+[文字排版](shared/text)和[语音](shared/speech)各自按用途共享。字幕合成与字幕编辑器都用 [Caption.zig](shared/text/Caption.zig) 计算绘制位置。配音也会用到 [unicode.zig](shared/text/unicode.zig) 里的文字长度和空白处理。[Speech.zig](shared/speech/Speech.zig) 提供发声接口，识别和对齐使用 [Recognition.zig](shared/speech/Recognition.zig)。调整字幕排版无需重编配音。
 
-要把现有插件交给另一位作者，可用 `tools/plugins/plugin.py export` 指定包名、`--sdk` 和 `--out`，输出到新的独立目录。工具会带上声明依赖、递归引用的共享源码、公开 SDK 和构建工具。例如 [ct.tts](src/ct.tts/build.json) 和 [ct.speech](src/ct.speech/build.json) 都用 [speech/base.zig](shared/speech/base.zig)，只复制一个包目录会缺这份源码。系统 SDK、编译器和外置附件另行准备。
+要把现有插件交给另一位作者，可用 `tools/plugins/plugin.py export` 指定包名、`--sdk` 和 `--out`，输出到新的独立目录。工具会带上声明依赖、递归引用的共享源码、公开 SDK 和构建工具。例如 [ct.tts](src/ct.tts/build.json) 和 [ct.speech.apple](src/ct.speech.apple/build.json) 都用 [speech/Speech.zig](shared/speech/Speech.zig)，只复制一个包目录会缺这份源码。系统 SDK、编译器和外置附件另行准备。
 
-进入导出的作者目录，用 `python3 -B tools/plugins/plugin.py build --all` 编译，再用 `python3 -B tools/plugins/plugin.py check --all` 核对。含本机桥接源码的包（如 `ct.tts`）需要在编译机准备 `llvm-link 22.1.8`。若它不在可执行程序的搜索路径中，把 `CUTRANS_LLVM_LINK` 设为该程序的绝对路径。该工具负责把 Zig 和桥接文件编译出的位码合成一份，用户安装时无需另装。
+进入导出的作者目录，用 `python3 -B tools/plugins/plugin.py build --all` 编译，再用 `python3 -B tools/plugins/plugin.py check --all` 核对。含本机桥接源码的包（如 `ct.speech.apple`）需要在编译机准备 `llvm-link 22.1.8`。若它不在可执行程序的搜索路径中，把 `CUTRANS_LLVM_LINK` 设为该程序的绝对路径。该工具负责把 Zig 和桥接文件编译出的位码合成一份，用户安装时无需另装。
 
 ## 分开安装合成和编辑器
 
@@ -75,29 +75,36 @@ python3 -B tools/plugins/catalog.py --shared sound/true_peak.zig
 
 编辑器按[当前现场](../sdk/docs/ViewFiles.md)保存私有设置和共享取景。要和工作区对齐横坐标，用 [presentation.ruler](../sdk/docs/Editor.md#谁来画标尺) 告知 GUI 由谁画尺，再用 [plot](../sdk/docs/Geometry.md) 发布该帧的实际绘图区。点击和拖动沿用按下帧的映射。
 
-在托管任务中用 [compute.py](../tests/system/evaluation/compute.py) 复验。它从空用户开始，只装 61 种合成用到的 77 个包，先取一帧原始画面，再加上 PNG 和 WAV 编码器比较全部投影。装上编辑器、卸载编辑器和补装剪辑编辑器分别用新进程执行，每次都重开同一作品。脚本核对作品文件和投影始终不变，导出的环境只带计算依赖。缺包时应恢复目标和位置，补装后应恢复完整视图。
+在托管任务中用 [compute.py](../tests/system/evaluation/compute.py) 复验。它从空用户开始，只装 63 种合成用到的 81 个包，先取一帧原始画面，再加上 PNG 和 WAV 编码器比较全部投影。装上编辑器、卸载编辑器和补装剪辑编辑器分别用新进程执行，每次都重开同一作品。脚本核对作品文件和投影始终不变，导出的环境只带计算依赖。缺包时应恢复目标和位置，补装后应恢复完整视图。
 
 ```sh
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/evaluation/compute.py --release 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/evaluation/compute.py --release 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 ## 声音组件和资源包
 
-[ct.speech](src/ct.speech) 通过 LLVM 入口调用[本机语音引擎](native/ct.speech)。开发者可以单独构建引擎，在 `assets/ct.speech` 保管准备附带的本机库。另一个目录 `assets/ct.speech.samples` 只放示范音色原始素材。这里的 assets 仅供作者打包，不会在应用打开时读取。发行仓库和安装目录都没有指回 assets 的路径。
+[ct.speech](src/ct.speech) 只声明[发声接口](../sdk/docs/Speech.md)。[ct.speech.apple](src/ct.speech.apple) 调用 Mac 系统音色，[ct.speech.gsv5](src/ct.speech.gsv5) 带有本机发声引擎。示范音色和私人模型使用 [ct.speech.assets](src/ct.speech.assets) 声明的资源格式。字幕和 GSV5 分别依赖 [ct.speech.asr](src/ct.speech.asr)，用于识别录音。识别包再调用 [ct.mlx](src/ct.mlx) 提供的 [MLX 库和共享分配器](native/ct.mlx)，借还接口见[运行实例](../sdk/docs/Instances.md#共用原生分配器)。
 
-下列命令假定在仓库根，已按 [AGENTS.md](../AGENTS.md) 登记任务并将名字赋给 `TASK`。构建 91 复验时已保留一份本机引擎。以后重新构建时先选一个**新目录**接收输出，引擎脚本拒绝覆盖。下面的装配步骤会更新作者产物，发布前请核对变更。
+[引擎构建脚本](../tools/plugins/speech.sh) 从[本机语音引擎源码](native/ct.speech)和 MLX 源码生成三组独立附件。发行流程分别从 `assets/ct.mlx`、`assets/ct.speech.asr` 和 `assets/ct.speech.gsv5` 装配。示范音色的原始素材放在 `assets/ct.speech.samples`。发行仓库和安装目录各自保存一份，应用运行时只读已安装的包。
+
+MLX 提供者首次取得原生库时使用 128 MiB 的空闲缓冲指导值。若库已有更小的限额，沿用较小值。库在分配时执行策略，刚归还的块可能使瞬时读数超过指导值。关闭一个模型只归还它自己的数组，另一个模型仍可复用空闲页。闲置时的 `warning` 会清空空闲页，最后一份原生引用退出时清理并恢复原来的限额。运行期间其他使用者已调过限额时保留新值。
+
+下列命令假定在仓库根，已按 [AGENTS.md](../AGENTS.md) 登记任务并将名字赋给 `TASK`。重新构建时先选一个**新目录**接收输出，引擎脚本拒绝覆盖。下面的装配步骤会更新作者产物，发布前请核对变更。
 
 ```sh
-python3 -B tools/dev_task.py run "$TASK" -- sh tools/plugins/speech.sh "plugins/assets/ct.speech-$TASK"
-sdk="out/releases/Cutrans 0.46 · 构建 109/SDK"
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B tools/plugins/plugin.py build ct.speech --sdk "$sdk"
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B tools/plugins/plugin.py attach ct.speech --sdk "$sdk" --files "plugins/assets/ct.speech-$TASK"
+sdk="out/releases/Cutrans 0.49 · 构建 116/SDK"
+assets="plugins/assets/native-$TASK"
+python3 -B tools/dev_task.py run "$TASK" -- sh tools/plugins/speech.sh "$assets" "$sdk"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tools/plugins/plugin.py build ct.mlx ct.speech ct.speech.assets ct.speech.asr ct.speech.apple ct.speech.gsv5 --sdk "$sdk"
+for name in ct.mlx ct.speech.asr ct.speech.gsv5; do
+  python3 -B tools/dev_task.py run "$TASK" -- python3 -B tools/plugins/plugin.py attach "$name" --sdk "$sdk" --files "$assets/$name"
+done
 python3 -B tools/dev_task.py run "$TASK" -- python3 -B tools/plugins/speech_resources.py \
   --samples plugins/assets/ct.speech.samples --dist plugins/dist \
-  --speech-api 'out/releases/Cutrans 0.46 · 构建 109/Plugins/Schemas/ct.speech'
+  --speech-api 'out/releases/Cutrans 0.49 · 构建 116/Plugins/Schemas/ct.speech.assets'
 ```
 
-`tools/plugins/plugin.py build --all` 处理 src 中的 116 个包，代码重编时保留已装配的外部附件。发布仓库另含由单独原料制作的示范音色，共 117 个包。语音权重和个人声库留在用户自己的目录里。不要把含有这些内容的用户目录用作素材源或发布输入。
+`tools/plugins/plugin.py build --all` 处理 src 中的 123 个包，代码重编时保留已装配的外部附件。发布仓库另含由单独原料制作的示范音色，共 124 个包。语音权重和个人声库留在用户自己的目录里。不要把含有这些内容的用户目录用作素材源或发布输入。
 
 ## 首次交付时的核对
 

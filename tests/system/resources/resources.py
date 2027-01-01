@@ -67,7 +67,7 @@ def exercise(exe, runtime, tmp):
     def pack(name, label=None, *, files=None, src=None, release=1, **manifest):
         form = tmp / (label or name)
         form.mkdir()
-        dump(form / "plugin.json", dict(abi=46, name=name, title=name, **manifest))
+        dump(form / "plugin.json", dict(abi=49, name=name, title=name, **manifest))
         if src:
             (form / "plugin.c").write_text(src)
         dest = tmp / (form.name + (".packed" if files else ".cti"))

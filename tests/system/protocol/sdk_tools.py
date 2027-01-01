@@ -65,7 +65,7 @@ def exercise(sdk, work, language, source):
     plugin.mkdir(parents=True)
     output.mkdir()
     fields = {k: {"type": "number"} for k in ("x", "y", "pressure")}
-    manifest = dict(abi=46, name=name, title="落笔", formats={name: {"present": "value"}}, projection=name,
+    manifest = dict(abi=49, name=name, title="落笔", formats={name: {"present": "value"}}, projection=name,
                     schema=dict(type="object", fields=fields), editors={"main": {
                         "target": name, "title": "落笔", "as": "image", "pointer": True,
                         "schema": {"type": "object", "fields": {}}}})

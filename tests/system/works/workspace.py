@@ -125,11 +125,11 @@ def resources(work, env, proof, sizes, theme, size):
         key = desktop_view(c, space)
         view = c.call("view.read", **key)
         first = capture(c, space)
-        before = c.call("runtime.resources")
+        before = c.call("runtime.resources", instances="all")
         check_idle(before, sizes)
         assert before["idle"] == 2 and not before["device"]["streams"]
         wait_targets(proc, shrunk)
-        warning = c.call("runtime.resources")
+        warning = c.call("runtime.resources", instances="all")
         check_idle(warning, sizes)
         assert warning["pressure"]["lastLevel"] == "warning"
         assert warning["idle"] == 2 and warning["creates"] == before["creates"]
@@ -140,7 +140,7 @@ def resources(work, env, proof, sizes, theme, size):
         assert c.call("view.read", **key) == view
         assert capture(c, space) == first
         wait_targets(proc, empty)
-        after = c.call("runtime.resources")
+        after = c.call("runtime.resources", instances="all")
         check_idle(after, sizes)
         assert not after["idle"] and after["destroys"] == before["creates"]
         assert after["device"]["state"] == "closed" and not after["device"]["streams"]

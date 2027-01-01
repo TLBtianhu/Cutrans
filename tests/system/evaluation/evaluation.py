@@ -24,7 +24,7 @@ def check(exe, runtime, root):
         src = root / name
         src.mkdir()
         (src / "plugin.c").write_text('#include "Cutrans.h"\n' + code)
-        (src / "plugin.json").write_text(json.dumps(dict(name=name, title=name, abi=46, **manifest)))
+        (src / "plugin.json").write_text(json.dumps(dict(name=name, title=name, abi=49, **manifest)))
         archive = root / (name + ".cti")
         subprocess.run([sys.executable, "-B", sdk / "pack.py", src, archive],
                        cwd=root, stdout=subprocess.DEVNULL, check=True)
@@ -43,7 +43,7 @@ def check(exe, runtime, root):
     source = pack("sample.input", r"""
 #include <stdlib.h>
 static void ready(void *p) { ++*(unsigned char *)p; }
-int expand(int byte) { return 2 * byte; }
+CTV expand(CT *c, int byte) { return c->num(c, 2 * byte); }
 CTV ct_render(CT *c, CTV values) {
     unsigned char byte = 5;
     uint64_t id = c->number(c->get(values, "file"));
@@ -96,12 +96,13 @@ CTV ct_interact(CT *c, CTV values, CTV view, CTV event, CTV gesture) {
 CTV ct_play(CT *c, CTV projection) {
     unsigned char *p = c->handle(c,projection,"sample.byte");
     if (!p || p != c->handle(c,projection,"sample.byte")) return c->fail(c,"resource mismatch");
-    int (*expand)(int) = c->symbol(c,"sample.input","expand");
-    if (!expand) return NULL;
+    CT *bound = NULL;
+    CTV (*expand)(CT *, int) = c->symbol(c,"sample.input","expand",&bound);
+    if (!expand || !bound) return c->fail(c,"missing input binding");
     CTV out = c->object(c), audio = c->object(c);
     void *data;
     CTV pcm = c->buffer(c,4,&data);
-    *(float *)data = expand(*p)/256.0;
+    *(float *)data = c->number(expand(bound,*p))/256.0;
     c->put(c,audio,"pcm",pcm);
     c->put(c,audio,"channels",c->num(c,1));
     c->put(c,audio,"latency",c->num(c,3));
@@ -122,7 +123,10 @@ CTV ct_render(CT *c, CTV values) {
 CTV ct_render(CT *c, CTV values) {
     uint64_t other = c->number(c->get(values,"other"));
     if (other) c->asset(c,other);
-    else if (c->number(c->get(values,"undeclared"))) c->symbol(c,"sample.input","expand");
+    else if (c->number(c->get(values,"undeclared"))) {
+        CT *bound = NULL;
+        c->symbol(c,"sample.input","expand",&bound);
+    }
     else c->read(c,c->number(c->get(values,"source")),NULL);
     return c->object(c);
 }

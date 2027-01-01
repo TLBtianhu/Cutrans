@@ -4,6 +4,7 @@ const std = @import("std");
 const j = @import("../values.zig");
 const assets = @import("assets.zig");
 const schema = @import("../editing/schema.zig");
+const origins = @import("../editing/origins.zig");
 const Graph = @import("../evaluation/evaluate.zig").Graph;
 const Modules = @import("../registry/modules.zig").Modules;
 const root_mark = @import("../repository/packages.zig").root_mark;
@@ -109,6 +110,33 @@ fn registry(session: anytype, a: A, pins: V, staged: []const *Installed, detail:
     return overlay.compose(a, pins, detail);
 }
 
+/// Outside the application there is no prior in-memory graph. An unchanged
+/// path and key must still lead to the same source. Changing the key creates
+/// a new selection and is checked by the ordinary graph validator.
+fn checkedOrigins(a: A, modules: *const Modules, head: *const @import("store.zig").Snapshot, edited: bool, subset: ?*const std.AutoHashMapUnmanaged(i64, i64), detail: *?S) !V {
+    const old = head.memberOrigins();
+    const current = try origins.memberIndex(a, modules, head.value, subset);
+    for (current.object.keys(), current.object.values()) |id, slots| {
+        const previous = j.get(old, id) orelse j.empty;
+        for (slots.object.keys(), slots.object.values()) |slot, digest| {
+            const prior = j.get(previous, slot) orelse continue;
+            if (equal(prior, digest)) continue;
+            const path = slot[0..std.mem.findScalar(u8, slot, '#').?];
+            const selected = try origins.describeAt(a, modules, head.value, try std.fmt.parseInt(i64, id, 10), path);
+            detail.* = try a.print(archive.folder ++ "/{s}.cut {s} · {s} 的来源已变。请改选成员，或恢复原引用后在同一笔编辑中确认重选。", .{ id, path, selected });
+            return error.RebindRequired;
+        }
+    }
+    if (edited) return current;
+    // With unmodified texts the derived records must match in both directions.
+    for (old.object.keys(), old.object.values()) |id, entries| {
+        if (subset) |wanted| if (!wanted.contains(try std.fmt.parseInt(i64, id, 10))) continue;
+        if (!equal(entries, j.valueOrNull(current, id))) return error.InvalidEnvironment;
+    }
+    for (current.object.keys()) |id| if (j.get(old, id) == null) return error.InvalidEnvironment;
+    return current;
+}
+
 /// This store is private and holds the directory's exclusive writer lock.
 /// No pending environment, edited CUT or newly bundled package has been
 /// published when the validator runs. No live plugin table is consulted.
@@ -123,7 +151,9 @@ pub fn verifyClosed(session: anytype, a: A, store: *Store, path: S, staged: []co
     const io = session.io;
     const dir = store.dir.?;
     const table = try dir.statFile(io, archive.table_name, .{ .follow_symlinks = false });
-    const required = try verify(session, a, &modules, snap, detail);
+    const required = try verify(session, a, &modules, snap, detail, null);
+    const index = try checkedOrigins(a, &modules, store.head, store.edited, null, detail);
+    if (store.edited) try store.head.setOrigins(index);
     // An advisory lock follows an inode. If someone moved the directory
     // outside Cutrans, do not publish this handle under the replacement name.
     const actual = try Dir.cwd().statFile(io, path, .{});
@@ -260,15 +290,27 @@ const Copier = struct {
     }
 };
 
-fn verify(session: anytype, a: A, modules: *Modules, snapshot: V, detail: *?S) !V {
+fn verify(session: anytype, a: A, modules: *Modules, snapshot: V, detail: *?S, copy: ?*const Copier) !V {
     const gate = session.gate;
     const io = session.io;
     if (gate) |lock| lock.unlock(io);
     defer if (gate) |lock| lock.lockUncancelable(io);
-    var graph = Graph{ .a = a, .modules = modules, .snapshot = snapshot, .detail = detail };
+    var invalid_id: i64 = 0;
+    var graph = Graph{ .a = a, .modules = modules, .snapshot = snapshot, .detail = detail, .invalid_document = &invalid_id };
     defer graph.deinit();
     const required = graph.verify() catch |err| {
-        detail.* = try a.dupe(u8, detail.* orelse modules.diagnostic);
+        const why = detail.* orelse modules.diagnostic;
+        detail.* = if (invalid_id == 0)
+            try a.dupe(u8, why)
+        else if (copy) |draft| blk: {
+            // The draft's numbers are local to the destination and have no
+            // corresponding CUT files. Look up the original only on failure.
+            for (draft.pending.items) |prior| {
+                if (draft.map.get(prior) == invalid_id)
+                    break :blk try a.print("原合成 #{d} 的复制草稿 #{d} {s}", .{ prior, invalid_id, why });
+            }
+            break :blk try a.print("复制草稿 #{d} {s}", .{ invalid_id, why });
+        } else try a.print(archive.folder ++ "/{d}.cut {s}", .{ invalid_id, why });
         return err;
     };
     return j.clone(a, required);
@@ -389,7 +431,10 @@ fn copyRoots(session: anytype, a: A, input: V, detail: *?S, from_key: S, from: *
         defer if (session.gate) |lock| lock.lockUncancelable(session.io);
         try assets.verifyUsed(subset);
     }
-    const required = try verify(session, a, &modules, subset, detail);
+    const required = try verify(session, a, &modules, subset, detail, &copier);
+    if (from_key.len == 0) {
+        _ = try checkedOrigins(a, &modules, original, from.edited, &copier.map, detail);
+    }
 
     try checkCancel(cancelled);
     if (session.spaces.get(key) != space) return error.MissingSpace;
@@ -443,7 +488,7 @@ fn copyRoots(session: anytype, a: A, input: V, detail: *?S, from_key: S, from: *
         const item = modules.installed(name) orelse return error.MissingPackage;
         if (space.modules.installed(name) != item) try session.use(key, item);
     }
-    try store.commitFrom(draft, original);
+    try store.commitVerified(draft, &original.blobs, &space.modules);
     result.object.getPtr("revision").?.* = store.current().object.get("revision").?;
     return result;
 }

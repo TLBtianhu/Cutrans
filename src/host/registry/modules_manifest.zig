@@ -11,6 +11,7 @@ const Map = std.json.ObjectMap;
 const eq = j.eq;
 const text = j.str;
 pub const contains = validator.contains;
+pub const validSymbol = validator.validSymbol;
 
 pub fn bodyDigest(manifest: Str, code: Str) native.Digest {
     var h = Sha256.init(.{});
@@ -62,7 +63,10 @@ pub const Package = struct {
     formats: Map,
     used: []const Str,
     editors: Map,
-    symbols: std.StringHashMapUnmanaged([:0]const u8) = .empty,
+    symbols: std.StringHashMapUnmanaged(struct {
+        name: [:0]const u8,
+        capability: bool,
+    }) = .empty,
 
     pub fn init(a: Allocator, archive: Archive, location: *Str) !Package {
         const declared = try validator.Declaration.check(a, archive.manifest, location);
@@ -116,6 +120,26 @@ pub const Package = struct {
             if (editor.object.get("pointer")) |p| if (p.bool and !self.symbols.contains("ct_interact")) return "ct_interact";
         }
         return null;
+    }
+
+    /// The caller's registry determines the version of the contract. Keep
+    /// only the inspected ABI on this package shared by several registries.
+    pub fn checkEntries(self: *const Package, owners: anytype, location: *Str) !void {
+        const implementations = self.manifest.object.get("implements") orelse return;
+        for (implementations.object.keys()) |fmt| {
+            location.* = fmt;
+            const spec = self.formats.get(fmt) orelse blk: {
+                const owner = owners.get(fmt) orelse {
+                    if (self.source.code.len == 0) return error.MissingSymbol;
+                    continue; // The format package has yet to arrive.
+                };
+                break :blk owner.pkg.formats.get(fmt).?;
+            };
+            const entry = spec.object.get("entry") orelse return error.MissingCapabilityEntry;
+            location.* = entry.string;
+            const symbol = self.symbols.get(entry.string) orelse return error.MissingSymbol;
+            if (!symbol.capability) return error.InvalidCapabilitySignature;
+        }
     }
 };
 

@@ -37,8 +37,9 @@ pub fn open(raw: *ct.CT, tone: u8, ticket: *?*anyopaque, comptime mirror: bool) 
     const style = Style{ .tone = tone, .mirror = mirror };
     const key = [_]u8{tone};
     ticket.* = null;
+    var status: ct.InstanceStatus = .unavailable;
     const data = if (ct.Pool(Atlas, Style).borrow(c, .{
-        .provider = "glass.sheet",
+        .status = &status,
         .kind = "rgba-sheet/1",
         .key = &key,
         .mode = .shared,
@@ -46,7 +47,7 @@ pub fn open(raw: *ct.CT, tone: u8, ticket: *?*anyopaque, comptime mirror: bool) 
         ticket.* = sheet.lease.token;
         break :blk sheet.item.data;
     } else blk: {
-        if (c.cancelled()) return null;
+        if (status != .budget or c.cancelled()) return null;
         const temporary = Atlas.init(c.memory(), style) catch return null;
         break :blk temporary.data;
     };

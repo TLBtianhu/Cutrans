@@ -14,7 +14,7 @@
 python3 -B tools/dev_task.py list
 python3 -B tools/dev_task.py space
 python3 -B tools/dev_task.py start rackrepeat
-python3 -B tools/dev_task.py run rackrepeat -- python3 -B examples/dependencies/restock/verify.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run rackrepeat -- python3 -B examples/dependencies/restock/verify.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 脚本在托管临时目录内打包、创建空用户并安装。它用真实桌面的离屏窗口操作控件，MCP 连接通过 `attach` 附着到同一桌面，关窗之后才用独立进程重开。自动清理测试环境，保留 `report.json` 和关键截图到该任务的证据目录。运行所用 macOS、Zig 和 Python 版本要求见发行 SDK。回收构建任务由主工程统一验收后执行。

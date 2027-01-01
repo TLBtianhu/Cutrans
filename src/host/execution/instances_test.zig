@@ -29,8 +29,10 @@ const Fixture = struct {
     fail: bool = false,
     nested: bool = false,
     pause_create: bool = false,
+    probe_budget: bool = false,
     pause_destroy: bool = false,
     pause_shrink: bool = false,
+    report_shrink: bool = false,
     shrink_started: std.Io.Event = .unset,
     proceed: std.Io.Event = .unset,
 
@@ -59,6 +61,7 @@ const Fixture = struct {
         obj.* = .{ .owner = f, .id = id, .api = api, .extra = extra };
         f.started.set(t.io);
         if (f.pause_create) f.proceed.waitUncancelable(t.io);
+        if (f.probe_budget) f.note(api.external(api.context, pool.stats().budgetBytes, 0) == null);
         // A partial initialization deliberately leaves the managed block to
         // the owner, to test cleanup on a null constructor result.
         if (f.fail) return null;
@@ -92,6 +95,7 @@ const Fixture = struct {
         if (f.pause_shrink) f.proceed.waitUncancelable(t.io);
         api.free(api.context, obj.extra);
         obj.extra = null;
+        if (f.report_shrink) api.reportPool(api, 41, 0, 0, 25);
         f.note(obj.busy.swap(false, .acq_rel));
     }
 
@@ -152,13 +156,14 @@ test "instance sharing uses owned binary identities, retains the creator and exp
 
     var arena = std.heap.ArenaAllocator.init(t.allocator);
     defer arena.deinit();
-    const info = try pool.report(arena.allocator());
+    const info = try pool.report(arena.allocator(), .{});
     try t.expectEqual(5, info.object.get("idle").?.integer);
     try t.expectEqual(5 * bytes, info.object.get("idleBytes").?.integer);
     try t.expectEqual(5 * bytes, info.object.get("managedBytes").?.integer);
     try t.expectEqual(5, pool.trim());
     for (info.object.get("entries").?.array.items) |row| {
         try t.expect(row.object.get("key") == null);
+        try t.expect(row.object.get("pool").? == .null);
         try t.expectEqual(bytes, row.object.get("bytes").?.integer);
         try t.expectEqual(bytes, row.object.get("managedBytes").?.integer);
         try t.expectEqual(0, row.object.get("unknownCount").?.integer);
@@ -168,6 +173,59 @@ test "instance sharing uses owned binary identities, retains the creator and exp
     }
     try first.check(1);
     try second.check(4);
+}
+
+test "acquire status belongs to the caller on new instances, hits and every failure path" {
+    var f = Fixture{};
+    pool.open();
+    defer pool.close();
+    var status: u32 = 99;
+    var key = spec("status");
+    key.status = &status;
+    key.mode = 2;
+    try t.expect(f.acquire(key) == null);
+    try t.expectEqual(@backingInt(pool.Status.invalid), status);
+    key.mode = 0;
+    key.hint_bytes = std.math.maxInt(usize);
+    try t.expect(f.acquire(key) == null);
+    try t.expectEqual(@backingInt(pool.Status.budget), status);
+    key.hint_bytes = 0;
+    f.fail = true;
+    try t.expect(f.acquire(key) == null);
+    try t.expectEqual(@backingInt(pool.Status.failed), status);
+    f.fail = false;
+    // The first allocation succeeds. The ticket needs one byte too much.
+    const before = pool.stats();
+    f.extra = before.budgetBytes + 1 - bytes;
+    try t.expect(f.acquire(key) == null);
+    try t.expectEqual(@backingInt(pool.Status.budget), status);
+    try t.expectEqual(before.failures + 1, pool.stats().failures);
+    try t.expectEqual(before.allocationDenied + 1, pool.stats().allocationDenied);
+    try t.expectEqual(before.rejected, pool.stats().rejected);
+    try t.expectEqual(before.bytes, pool.stats().bytes);
+    f.extra = 0;
+    const live = f.acquire(key).?;
+    try t.expectEqual(@backingInt(pool.Status.ok), status);
+    try t.expect(live.entry.spec.status == null);
+    var another: u32 = 98;
+    key.status = &another;
+    _ = try f.warm(key);
+    try t.expectEqual(@backingInt(pool.Status.ok), another);
+    const stale = struct {
+        fn valid(_: *const anyopaque) bool {
+            return false;
+        }
+    };
+    const pin = pool.Pin{ .context = &f, .retain = Fixture.retain, .release = Fixture.release, .valid = stale.valid, .source = &f };
+    try t.expect(pool.acquire(key, pin, &f, Fixture.build, Fixture.drop) == null);
+    try t.expectEqual(@backingInt(pool.Status.unavailable), another);
+    const stopped = std.atomic.Value(bool).init(true);
+    try t.expect(pool.acquireCancelable(key, pin, &f, Fixture.build, Fixture.drop, .{ .user = &f, .cancel = &stopped }) == null);
+    try t.expectEqual(@backingInt(pool.Status.cancelled), another);
+    try t.expectEqual(@backingInt(pool.Status.ok), status);
+    live.release();
+    try t.expectEqual(1, pool.trim());
+    try f.check(1);
 }
 
 test "exclusive instances never overlap and hints do not change reuse or accounting" {
@@ -225,17 +283,22 @@ test "parallel instance initialization coalesces, fails once, retries and retire
     const Waiter = struct {
         f: *Fixture,
         result: ?usize = null,
+        status: u32 = 99,
 
         fn run(w: *@This()) void {
-            w.result = w.f.warm(spec("a")) catch null;
+            var key = spec("a");
+            key.status = &w.status;
+            w.result = w.f.warm(key) catch null;
         }
     };
     pool.open();
     defer pool.close();
     var f = Fixture{ .pause_create = true };
     var side = Fixture{};
-    for ([_]bool{ true, false }) |fail| {
+    for ([_]pool.Status{ .failed, .budget, .ok }) |outcome| {
+        const fail = outcome != .ok;
         f.fail = fail;
+        f.probe_budget = outcome != .failed;
         f.proceed = .unset;
         f.started = .unset;
         const before = pool.stats();
@@ -262,22 +325,28 @@ test "parallel instance initialization coalesces, fails once, retries and retire
             var other = spec("b");
             other.provider = "other";
             other.packages = &.{other_pkg};
-            _ = try side.warm(other);
+            // A concurrent denial must not turn the other constructor's
+            // unrelated failure into permission for a private fallback.
+            const other_lease = side.acquire(other).?;
+            const api = Object.from(other_lease.object).api;
+            try t.expect(api.external(api.context, before.budgetBytes, 0) == null);
+            other_lease.release();
             pool.markRetired(pkg);
             try t.expectEqual(0, pool.collectRetired());
             try t.expectEqual(1, pool.trim());
         }
         const after = pool.stats();
         for (waiters) |w| {
-            if (fail) try t.expect(w.result == null) else try t.expectEqual(1, w.result.?);
+            try t.expectEqual(@backingInt(outcome), w.status);
+            if (fail) try t.expect(w.result == null) else try t.expectEqual(2, w.result.?);
         }
         try t.expectEqual(before.failures + @as(usize, @intFromBool(fail)), after.failures);
         try t.expectEqual(before.hits + if (fail) @as(usize, 0) else n - 1, after.hits);
         try t.expectEqual(0, after.bytes);
     }
-    try t.expectEqual(2, f.calls.load(.acquire));
+    try t.expectEqual(3, f.calls.load(.acquire));
     try f.check(1);
-    try side.check(2);
+    try side.check(3);
 }
 
 test "last session and provider retirement defer drops until all outstanding leases end" {
@@ -420,8 +489,64 @@ test "instance count bounds key storage independently of payload budget" {
     }
     try t.expectEqual(max, pool.stats().idle);
     try t.expectEqual(1, f.drops.load(.acquire));
+    // The same fixed arena fits a summary and a one-row query even at
+    // capacity. It cannot hold one memory.Stats per instance.
+    var storage: [32768]u8 = undefined;
+    var small = std.heap.FixedBufferAllocator.init(&storage);
+    const summary = try pool.report(small.allocator(), null);
+    try t.expect(summary.object.get("entries") == null and summary.object.get("entryPage") == null);
+    try t.expectEqual(@as(i64, @intCast(max * bytes)), summary.object.get("bytes").?.integer);
+    small.reset();
+    const one = try pool.report(small.allocator(), .{ .size = 1 });
+    try t.expectEqual(1, one.object.get("entries").?.array.items.len);
+    try t.expectEqual(@as(i64, @intCast(max)), one.object.get("entryPage").?.object.get("total").?.integer);
     try t.expectEqual(max, pool.trim());
     try f.check(max + 1);
+}
+
+test "instance pages keep their place across removal, reuse and insertion" {
+    var f = Fixture{};
+    pool.open();
+    defer pool.close();
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    _ = try f.warm(spec("one"));
+    var other = spec("two");
+    other.packages = &.{other_pkg};
+    other.provider = "test.b";
+    _ = try f.warm(other);
+    var third = spec("three");
+    third.packages = &.{other_pkg};
+    _ = try f.warm(third);
+    const first = try pool.report(a, .{ .size = 1 });
+    const after: usize = @intCast(first.object.get("entryPage").?.object.get("nextAfter").?.integer);
+    const all = (try pool.report(a, .{})).object.get("entries").?.array.items;
+    try t.expectEqual(@as(i64, @intCast(after)), all[0].object.get("instance").?.integer);
+    pool.markRetired(pkg);
+    try t.expectEqual(1, pool.collectRetired());
+    _ = try f.warm(third);
+    _ = try f.warm(spec("one"));
+    const second = try pool.report(a, .{ .after = after, .size = 2 });
+    const rows = second.object.get("entries").?.array.items;
+    try t.expectEqual(2, rows.len);
+    for (rows, all[1..]) |row, previous| try t.expectEqual(previous.object.get("instance").?.integer, row.object.get("instance").?.integer);
+    const page = second.object.get("entryPage").?.object;
+    try t.expectEqual(0, page.get("offset").?.integer);
+    try t.expectEqual(3, page.get("total").?.integer);
+    const continuation: usize = @intCast(page.get("nextAfter").?.integer);
+    const filtered = try pool.report(a, .{ .provider = "sample.provider", .after = continuation });
+    try t.expectEqual(2, filtered.object.get("entryPage").?.object.get("total").?.integer);
+    try t.expectEqual(1, filtered.object.get("entryPage").?.object.get("offset").?.integer);
+    try t.expect(filtered.object.get("entryPage").?.object.get("nextAfter").? == .null);
+    const tail = filtered.object.get("entries").?.array.items;
+    try t.expectEqual(1, tail.len);
+    try t.expect(tail[0].object.get("instance").?.integer > continuation);
+    try t.expectEqual(3 * bytes, filtered.object.get("idleBytes").?.integer);
+    const gone = try pool.report(a, .{ .instance = after });
+    try t.expectEqual(0, gone.object.get("entries").?.array.items.len);
+    try t.expectEqual(3, pool.trim());
+    try f.check(4);
 }
 
 test "configured instance budgets admit exact fits and zero disables construction" {
@@ -504,6 +629,18 @@ const Client = struct {
     resume_check: std.Io.Event = .unset,
     done: std.Io.Event = .unset,
     acquired: bool = false,
+    status: u32 = 99,
+    acknowledge: bool = false,
+    observed: ?anyerror = null,
+
+    fn build(ctx: ?*anyopaque, api: *memory.Memory) callconv(.c) ?*anyopaque {
+        const c: *Client = @ptrCast(@alignCast(ctx.?));
+        const result = Fixture.build(c.f, api);
+        // Mirror the bridge's sticky cancellation result. A flag changing
+        // during a real failure need not have been observed by the builder.
+        if (c.acknowledge and c.flag.load(.acquire)) c.observed = error.Cancelled;
+        return result;
+    }
 
     fn stop(ptr: *anyopaque) bool {
         const c: *Client = @ptrCast(@alignCast(ptr));
@@ -519,10 +656,13 @@ const Client = struct {
     fn run(c: *Client) void {
         defer c.done.set(t.io);
         const pin = pool.Pin{ .context = c.f, .retain = Fixture.retain, .release = Fixture.release };
-        const lease = pool.acquireCancelable(spec("a"), pin, c.f, Fixture.build, Fixture.drop, .{
+        var key = spec("a");
+        key.status = &c.status;
+        const lease = pool.acquireCancelable(key, pin, c, build, Fixture.drop, .{
             .user = c,
             .cancel = if (c.use_stop) null else &c.flag,
             .stopped = if (c.use_stop) stop else null,
+            .observed = &c.observed,
         }) orelse return;
         c.acquired = true;
         lease.release();
@@ -541,6 +681,75 @@ const Client = struct {
         return error.ParticipantsNotReady;
     }
 };
+
+test "cancelled constructor hands off only its abandoned attempt to live waiters" {
+    pool.open();
+    defer pool.close();
+    const Scenario = struct {
+        followers: usize,
+        primary: pool.Status = .cancelled,
+        expected: pool.Status = .ok,
+        retire: bool = false,
+        finish: bool = false,
+        budget: bool = false,
+    };
+    for ([_]Scenario{
+        .{ .followers = 0, .expected = .cancelled },
+        .{ .followers = 1 },
+        .{ .followers = 6 },
+        .{ .followers = 3, .expected = .cancelled },
+        .{ .followers = 3, .retire = true, .expected = .unavailable },
+        .{ .followers = 2, .primary = .failed, .expected = .failed },
+        .{ .followers = 4, .budget = true, .primary = .budget, .expected = .budget },
+        .{ .followers = 5, .finish = true },
+        .{ .followers = 4, .finish = true, .retire = true },
+    }) |case| {
+        const before = pool.stats();
+        var initial = Fixture{ .pause_create = true, .fail = !case.finish, .probe_budget = case.budget };
+        var next = Fixture{};
+        var first = Client{ .f = &initial, .acknowledge = case.primary == .cancelled };
+        var clients: [6]Client = @splat(.{ .f = &next, .use_stop = true });
+        {
+            const worker = try std.Thread.spawn(.{}, Client.run, .{&first});
+            var waiting: [6]std.Thread = undefined;
+            var count: usize = 0;
+            defer {
+                initial.proceed.set(t.io);
+                worker.join();
+                for (waiting[0..count]) |thread| thread.join();
+            }
+            try Client.await(&initial.started);
+            for (clients[0..case.followers]) |*c| {
+                waiting[count] = try std.Thread.spawn(.{}, Client.run, .{c});
+                count += 1;
+            }
+            try Client.awaitCount(count);
+            if (case.retire) pool.markRetired(pkg);
+            if (case.expected == .cancelled) {
+                for (clients[0..count]) |*c| c.flag.store(true, .release);
+            }
+            first.flag.store(true, .release);
+        }
+        try t.expectEqual(@backingInt(case.primary), first.status);
+        try t.expect(!first.acquired);
+        for (clients[0..case.followers]) |c| {
+            try t.expectEqual(@backingInt(case.expected), c.status);
+            try t.expectEqual(case.expected == .ok, c.acquired);
+        }
+        const after = pool.stats();
+        const handoff = case.expected == .ok and !case.finish;
+        try t.expectEqual(before.requests + case.followers + 1, after.requests);
+        try t.expectEqual(before.failures + @as(usize, @intFromBool(case.primary != .cancelled)), after.failures);
+        try t.expectEqual(0, after.waiting);
+        try t.expectEqual(0, after.leases);
+        try t.expectEqual(1, initial.calls.load(.acquire));
+        try t.expectEqual(@intFromBool(handoff), next.calls.load(.acquire));
+        try t.expectEqual(@intFromBool(case.expected == .ok and !case.retire), pool.trim());
+        try initial.check(@intFromBool(case.finish));
+        try next.check(@intFromBool(handoff));
+        try t.expectEqual(before.bytes, pool.stats().bytes);
+    }
+}
 
 test "cancelled waiters can leave during initialization and the creator still delivers to others" {
     pool.open();
@@ -742,7 +951,7 @@ test "growing a borrowed instance reclaims idle storage and releases the actual 
     defer temp.free(temp.context, temporary);
     var arena = std.heap.ArenaAllocator.init(t.allocator);
     defer arena.deinit();
-    const info = try pool.report(arena.allocator());
+    const info = try pool.report(arena.allocator(), .{});
     const row = info.object.get("entries").?.array.items[0];
     for ([_]std.json.Value{ info, row }) |item| {
         try t.expectEqual(bytes + 64 + 21 + 13, item.object.get("bytes").?.integer);
@@ -787,7 +996,7 @@ test "retained storage moves from the instance to detached until its last reader
     try t.expectEqualSlices(u8, &@as([123]u8, @splat(0x4a)), data[0..123]);
     var arena = std.heap.ArenaAllocator.init(t.allocator);
     defer arena.deinit();
-    const info = try pool.report(arena.allocator());
+    const info = try pool.report(arena.allocator(), .{});
     try t.expectEqual(0, info.object.get("bytes").?.integer);
     try t.expectEqual(123, info.object.get("detached").?.object.get("managedBytes").?.integer);
     second.release(second.context);
@@ -855,6 +1064,85 @@ fn compactable(key: []const u8) pool.Spec {
     return s;
 }
 
+fn poolSample(a: std.mem.Allocator) !std.json.Value {
+    const snapshot = try pool.report(a, .{});
+    const rows = snapshot.object.get("entries").?.array.items;
+    try t.expectEqual(1, rows.len);
+    return rows[0].object.get("pool").?;
+}
+
+test "provider snapshots are optional observations and never change budget or scratch" {
+    var f = Fixture{};
+    pool.open();
+    defer pool.close();
+    const held = f.acquire(compactable("pool")).?;
+    const m = Object.from(held.object).api;
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var temp: memory.Owner = .{};
+    defer temp.deinit();
+    const call = temp.api();
+    call.reportPool(call, 10, 10, 10, 1);
+    try t.expect((try poolSample(a)) == .null);
+    try t.expectEqual(0, temp.stats().bytes);
+    m.reportPool(m, 0, 0, 0, 0);
+    const zero = (try poolSample(a)).object;
+    try t.expectEqual(0, zero.get("activeBytes").?.integer);
+    try t.expectEqual(1, zero.get("reports").?.integer);
+    m.reportPool(m, 101, 33, 5, 0);
+    m.reportPool(m, 10, 4, 5, 1);
+    m.reportPool(m, std.math.maxInt(u64), 16, 1, 1);
+    const sample = (try poolSample(a)).object;
+    try t.expectEqual(101, sample.get("activeBytes").?.integer);
+    try t.expectEqual(33, sample.get("idleBytes").?.integer);
+    try t.expectEqual(5, sample.get("reclaimableBytes").?.integer);
+    try t.expectEqual(0, sample.get("idleDelayMs").?.integer);
+    try t.expectEqual(2, sample.get("reports").?.integer);
+    held.release();
+    try t.expectEqual(bytes, pool.stats().idleBytes);
+    try t.expectEqual(1, pool.trim());
+    try f.check(1);
+}
+
+test "a provider's timer waits for the last lease, shrinks once and can be disabled" {
+    var f = Fixture{ .report_shrink = true };
+    pool.open();
+    defer pool.close();
+    const initial = pool.stats();
+    const key = compactable("native");
+    const a = f.acquire(key).?;
+    const b = f.acquire(key).?;
+    const m = Object.from(a.object).api;
+    m.reportPool(m, 41, 60, 60, 25);
+    a.release();
+    try std.Io.sleep(t.io, .fromMilliseconds(55), .awake);
+    try t.expectEqual(initial.shrinks, pool.stats().shrinks);
+    const start = std.Io.Timestamp.now(t.io, .awake);
+    b.release();
+    for (0..2000) |_| {
+        if (pool.stats().shrinks != initial.shrinks) break;
+        try std.Io.sleep(t.io, .fromMilliseconds(1), .awake);
+    } else return error.IdleTimeout;
+    const elapsed = std.Io.Timestamp.now(t.io, .awake).toNanoseconds() - start.toNanoseconds();
+    try t.expect(elapsed >= 25 * std.time.ns_per_ms);
+    try t.expectEqual(initial.shrinkBytes, pool.stats().shrinkBytes);
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const sample = (try poolSample(arena.allocator())).object;
+    try t.expectEqual(2, sample.get("reports").?.integer);
+    try t.expectEqual(0, sample.get("idleBytes").?.integer);
+    const reused = f.acquire(key).?;
+    try t.expectEqual(a.object, reused.object);
+    m.reportPool(m, 12, 60, 60, 0);
+    reused.release();
+    try std.Io.sleep(t.io, .fromMilliseconds(55), .awake);
+    try t.expectEqual(initial.shrinks + 1, pool.stats().shrinks);
+    try t.expectEqual(1, pool.shrink());
+    try t.expectEqual(1, pool.trim());
+    try f.check(1);
+}
+
 const Shrinker = struct {
     result: pool.ShrinkReport = .{},
 
@@ -900,7 +1188,7 @@ test "shrink consumes idle storage once and survives denied expansion, recalc an
     try t.expectEqual(before.shrinkBytes + 212, after.shrinkBytes);
     var arena = std.heap.ArenaAllocator.init(t.allocator);
     defer arena.deinit();
-    const info = try pool.report(arena.allocator());
+    const info = try pool.report(arena.allocator(), .{});
     const row = info.object.get("entries").?.array.items[0].object;
     try t.expect(row.get("canShrink").?.bool);
     try t.expectEqual(3, row.get("shrinks").?.integer);
@@ -1105,4 +1393,214 @@ test "sustained critical pressure keeps all constructor followers and any in-pro
     try t.expectEqual(17, pass.result.bytes);
     try t.expectEqual(0, pool.stats().bytes);
     try reducing.check(1);
+}
+
+const BackgroundTrim = struct {
+    fn run(result: *usize) void {
+        result.* = pool.trim();
+    }
+
+    fn awaitDrop() !void {
+        for (0..2000) |_| {
+            if (pool.stats().destroying != 0) return;
+            try std.Io.sleep(t.io, .fromMilliseconds(1), .awake);
+        }
+        return error.ExpectedDestructor;
+    }
+};
+
+test "handoff cohort shares one immediate failure while another reader checks cancellation" {
+    try handoffProbe(true);
+}
+
+test "handoff cohort reserves late readers across concurrent trim" {
+    try handoffProbe(false);
+}
+
+fn handoffProbe(fail: bool) !void {
+    pool.open();
+    defer pool.close();
+    const before = pool.stats();
+    var initial = Fixture{ .pause_create = true, .fail = true };
+    var next = Fixture{ .fail = fail };
+    var first = Client{ .f = &initial, .acknowledge = true };
+    var delayed = Client{ .f = &next, .use_stop = true, .pause_check = true };
+    var successor = Client{ .f = &next };
+    var trimmed: usize = 0;
+    {
+        const creator = try std.Thread.spawn(.{}, Client.run, .{&first});
+        defer creator.join();
+        defer initial.proceed.set(t.io);
+        try Client.await(&initial.started);
+        const late = try std.Thread.spawn(.{}, Client.run, .{&delayed});
+        defer late.join();
+        defer delayed.resume_check.set(t.io);
+        defer initial.proceed.set(t.io);
+        try Client.await(&delayed.checking);
+        const leader = try std.Thread.spawn(.{}, Client.run, .{&successor});
+        defer leader.join();
+        defer initial.proceed.set(t.io);
+        try Client.awaitCount(2);
+        first.flag.store(true, .release);
+        initial.proceed.set(t.io);
+        try Client.await(&successor.done);
+        try Client.await(&first.done);
+        trimmed = pool.trim();
+        delayed.resume_check.set(t.io);
+    }
+    const after = pool.stats();
+    const completed = pool.trim();
+    try t.expectEqual(@backingInt(pool.Status.cancelled), first.status);
+    try t.expectEqual(if (fail) @backingInt(pool.Status.failed) else @backingInt(pool.Status.ok), successor.status);
+    try t.expectEqual(successor.status, delayed.status);
+    try t.expectEqual(1, next.calls.load(.acquire));
+    try t.expectEqual(0, trimmed);
+    try t.expectEqual(@intFromBool(!fail), completed);
+    try t.expectEqual(before.failures + @as(usize, @intFromBool(fail)), after.failures);
+    try t.expectEqual(before.cancelled + 1, after.cancelled);
+    try t.expectEqual(0, after.leases);
+    try t.expectEqual(0, after.waiting);
+    try initial.check(0);
+    try next.check(@intFromBool(!fail));
+    try t.expectEqual(before.bytes, pool.stats().bytes);
+}
+
+test "trim keeps unrelated not-yet-destroyed shared instance available" {
+    pool.open();
+    defer pool.close();
+    var early = Fixture{};
+    var last = Fixture{ .pause_destroy = true };
+    _ = try early.warm(spec("early"));
+    _ = try last.warm(spec("last"));
+    var trimmed: usize = 0;
+    var borrowed = false;
+    var status: u32 = undefined;
+    var other_status: u32 = undefined;
+    var during: pool.Stats = undefined;
+    {
+        const worker = try std.Thread.spawn(.{}, BackgroundTrim.run, .{&trimmed});
+        defer worker.join();
+        defer last.proceed.set(t.io);
+        try BackgroundTrim.awaitDrop();
+        during = pool.stats();
+        var last_key = spec("last");
+        last_key.status = &status;
+        if (last.acquire(last_key)) |lease| {
+            lease.release();
+            return error.CannotReuseClosingHandle;
+        }
+        var early_key = spec("early");
+        early_key.status = &other_status;
+        if (early.acquire(early_key)) |lease| {
+            borrowed = true;
+            lease.release();
+        }
+    }
+    const next = pool.trim();
+    try t.expectEqual(@backingInt(pool.Status.unavailable), status);
+    try t.expectEqual(@backingInt(pool.Status.ok), other_status);
+    try t.expect(borrowed);
+    try t.expectEqual(1, during.destroying);
+    try t.expectEqual(1, trimmed);
+    try t.expectEqual(1, next);
+    try t.expectEqual(1, early.calls.load(.acquire));
+    try early.check(1);
+    try last.check(1);
+}
+
+test "handoff keeps one queue for new arrivals and excludes a retired provider" {
+    pool.open();
+    defer pool.close();
+    for ([_]bool{ false, true }) |retire| {
+        const before = pool.stats();
+        // An oversize probe in the cancelled build must not poison its
+        // successor. Pause the old follower outside the pool lock.
+        var initial = Fixture{ .pause_create = true, .fail = true, .probe_budget = true };
+        var first = Client{ .f = &initial, .acknowledge = true };
+        var old = Fixture{};
+        var delayed = Client{ .f = &old, .use_stop = true, .pause_check = true };
+        var fresh = Fixture{ .fail = !retire };
+        var newcomer = Client{ .f = &fresh };
+        {
+            const creator = try std.Thread.spawn(.{}, Client.run, .{&first});
+            defer creator.join();
+            defer initial.proceed.set(t.io);
+            try Client.await(&initial.started);
+            const late = try std.Thread.spawn(.{}, Client.run, .{&delayed});
+            defer late.join();
+            defer delayed.resume_check.set(t.io);
+            defer initial.proceed.set(t.io);
+            try Client.await(&delayed.checking);
+            first.flag.store(true, .release);
+            initial.proceed.set(t.io);
+            try Client.await(&first.done);
+            try initial.check(0);
+            const gap = pool.stats();
+            try t.expectEqual(1, gap.waiting);
+            try t.expectEqual(1, gap.creating);
+            try t.expectEqual(before.bytes, gap.bytes);
+            try t.expectEqual(before.allocationDenied + 1, gap.allocationDenied);
+            if (retire) {
+                pool.markRetired(pkg);
+                try t.expectEqual(0, pool.collectRetired());
+            } else {
+                var rejected = spec("a");
+                rejected.hint_bytes = gap.budgetBytes + 1;
+                var status: u32 = undefined;
+                rejected.status = &status;
+                try t.expect(fresh.acquire(rejected) == null);
+                try t.expectEqual(@backingInt(pool.Status.budget), status);
+                try t.expectEqual(1, pool.stats().waiting);
+            }
+            Client.run(&newcomer);
+        }
+        try t.expectEqual(@backingInt(pool.Status.cancelled), first.status);
+        try t.expectEqual(if (retire) @backingInt(pool.Status.ok) else @backingInt(pool.Status.failed), newcomer.status);
+        try t.expectEqual(if (retire) @backingInt(pool.Status.unavailable) else @backingInt(pool.Status.failed), delayed.status);
+        try t.expectEqual(1, fresh.calls.load(.acquire));
+        try t.expectEqual(0, old.calls.load(.acquire));
+        try t.expectEqual(@intFromBool(retire), pool.trim());
+        try t.expectEqual(before.allocationDenied + 1, pool.stats().allocationDenied);
+        try t.expectEqual(before.bytes, pool.stats().bytes);
+        try t.expectEqual(0, pool.stats().waiting);
+        try t.expectEqual(0, pool.stats().creating);
+        try old.check(0);
+        try fresh.check(@intFromBool(retire));
+    }
+}
+
+test "a staged trim allows borrowing, retirement and another pass without dangling candidates" {
+    pool.open();
+    defer pool.close();
+    var hot = Fixture{};
+    var cool = Fixture{};
+    var old = Fixture{};
+    var slow = Fixture{ .pause_destroy = true, .nested = true };
+    const hot_id = try hot.warm(compactable("hot"));
+    _ = try cool.warm(compactable("cool"));
+    var retired = compactable("old");
+    retired.packages = &.{other_pkg};
+    _ = try old.warm(retired);
+    _ = try slow.warm(spec("slow"));
+    var trimmed: usize = 0;
+    {
+        const worker = try std.Thread.spawn(.{}, BackgroundTrim.run, .{&trimmed});
+        defer worker.join();
+        defer slow.proceed.set(t.io);
+        try BackgroundTrim.awaitDrop();
+        try t.expectEqual(0, pool.shrink());
+        pool.markRetired(other_pkg);
+        try t.expectEqual(1, pool.collectRetired());
+        const lease = hot.acquire(compactable("hot")).?;
+        defer lease.release();
+        try t.expectEqual(hot_id, Object.from(lease.object).id);
+        try t.expectEqual(1, pool.trim());
+        try t.expectEqual(0, pool.trim());
+        try old.check(1);
+        try cool.check(1);
+    }
+    try t.expectEqual(1, trimmed);
+    try t.expectEqual(1, pool.trim());
+    try hot.check(1);
+    try slow.check(1);
 }

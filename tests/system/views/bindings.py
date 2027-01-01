@@ -54,7 +54,7 @@ def build(sdk, work, env):
     def package(name, source, **options):
         folder = work / name
         folder.mkdir()
-        spec = dict(abi=46, name=name, title=name, **options)
+        spec = dict(abi=49, name=name, title=name, **options)
         (folder / "plugin.json").write_text(json.dumps(spec))
         if source:
             (folder / "plugin.zig").write_text(source)

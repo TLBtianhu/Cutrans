@@ -13,9 +13,9 @@ const Disk = assets.Disk;
 
 const get = j.valueOrNull;
 const documents = @import("../documents.zig");
-pub const format_name = "cutrans/46";
+pub const format_name = "cutrans/49";
 const empty =
-    \\{"format":"cutrans/46","revision":0,"next":1,"comps":{},"assets":{},"folders":{},"packages":{}}
+    \\{"format":"cutrans/49","revision":0,"next":1,"comps":{},"assets":{},"folders":{},"packages":{}}
 ;
 pub const fields = .{ "comps", "assets", "folders", "packages" };
 pub const max_id = 9_007_199_254_740_991;
@@ -170,7 +170,27 @@ pub const Snapshot = struct {
     refs: std.atomic.Value(usize) = .init(1),
     comps: std.StringArrayHashMapUnmanaged(*Composition) = .empty,
     blobs: assets.Blobs = .{},
+    // Derived before publication. Disk writers never consult a live registry.
+    // The index is not part of the work's logical values.
+    member_origins: ?*Branch = null,
     value: V,
+
+    pub fn memberOrigins(s: *const Snapshot) V {
+        return if (s.member_origins) |index| index.value else j.empty;
+    }
+
+    /// The index owns only its own bytes, never a pointer to a previous
+    /// revision. A long run of edits can thus share it past history eviction.
+    pub fn inheritOrigins(s: *Snapshot, source: *const Snapshot) void {
+        std.debug.assert(s.member_origins == null);
+        if (source.member_origins) |index| s.member_origins = index.retain();
+    }
+
+    pub fn setOrigins(s: *Snapshot, index: V) !void {
+        const next = if (index.object.count() != 0) try Branch.create(s.arena.child_allocator, index) else null;
+        if (s.member_origins) |old| old.release();
+        s.member_origins = next;
+    }
 
     pub fn blank(a: A) !*Snapshot {
         const v = try std.json.parseFromSlice(V, a, empty, .{});
@@ -289,6 +309,7 @@ pub const Snapshot = struct {
         if (s.refs.fetchSub(1, .acq_rel) != 1) return;
         const a = s.arena.child_allocator;
         for (s.comps.values()) |c| c.release();
+        if (s.member_origins) |index| index.release();
         s.blobs.release();
         s.arena.deinit();
         a.destroy(s);

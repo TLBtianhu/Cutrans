@@ -1,4 +1,4 @@
-// Cutrans 0.46 · Immediate editor geometry in logical points. C11, no window dependency.
+// Cutrans 0.49 · Immediate editor geometry in logical points. C11, no window dependency.
 #pragma once
 #include "Cutrans.h"
 #include <math.h>

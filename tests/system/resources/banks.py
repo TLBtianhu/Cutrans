@@ -59,7 +59,7 @@ def check(release, base, proof, packages, device):
     from client import ToolError, install_services
     root = base / "data"
     name = "双声库测试"
-    exe = release / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+    exe = release / "Cutrans 0.49.app/Contents/MacOS/cutrans"
     report = dict(gui=sha(exe), host=sha(exe.with_name("cutrans-headless")), voices={}, menu=[])
     report["installedWithoutServices"] = bare_install(release, base, packages)
     def connection():
@@ -277,8 +277,8 @@ def check_default(release, proof, packages, home):
     frozen = json.loads((release / "frozen.json").read_bytes())
     expected = set(json.loads((release / "Plugins/index.json").read_bytes()))
     expected.update(("ct.speech.samples", "ct.speech.models", *(b.name for b in SOURCES)))
-    profile = "Cutrans-46"
-    exe = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    profile = "Cutrans-49"
+    exe = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     assert sha(exe) == frozen["headless"]
     client = Client(exe, mode="isolated")
     client.env.update(HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(home) + "/")
@@ -329,7 +329,7 @@ if __name__ == "__main__":
             if not args.installed:
                 p.error("--default 需要 --installed 指定本次交付的数据目录")
             home = Path(tmp) / "sandbox"
-            profile = home / "Library/Application Support/Cutrans-46"
+            profile = home / "Library/Application Support/Cutrans-49"
             profile.mkdir(parents=True)
             for name in ("Packages", "root.json"):
                 subprocess.run(["/bin/cp", "-cR", args.installed.resolve() / name, profile / name], check=True)

@@ -18,7 +18,8 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from playback import monitoring as m
-from playback.audio_meter import now_ns
+from playback.audio_meter import desktop_audio, now_ns
+from playback.device_reuse import samples
 from performance.desktop_actions import background
 from service_fixture import install_packages
 from freeze import save, sha
@@ -55,7 +56,7 @@ def decoder(connection, path, frames):
             assert reply["channels"] == 1 and reply["stats"]["samples"][0]["id"] == cursors[index]
             wav = base64.b64decode(reply["audio"], validate=True)
             assert wav[wav.index(b"data", 12) + 8:] == reference
-            r = c.call("runtime.resources")
+            r = c.call("runtime.resources", instances="all")
             assert not r["device"]["generation"] and r["entries"][0]["kind"] == "media-index/1"
             return dict(roundtripNs=ns, **{k: r[k] for k in ("requests", "creates", "hits", "idle")})
 
@@ -66,6 +67,52 @@ def decoder(connection, path, frames):
         assert rebuilt["creates"] == reused["creates"] + 1
         return dict(noAssetNs=empty_ns, cold=cold, reused=reused, rebuilt=rebuilt,
                     sha256=hashlib.sha256(reference).hexdigest())
+
+
+def retarget(desktop, connect, env, work, cut, ids):
+    """Follow the window's ticket via MCP, then edit before Play."""
+    before, changed, resized = (work / name for name in ("first", "changed", "resized"))
+    target = ids["downstream"]
+    steps = ["live:0.4", f"targets:{before}", "live:1.5", f"id:composition/{target}",
+             "live:0.4", f"targets:{changed}", "live:1", "resize:1080x720", f"targets:{resized}",
+             "live:1.5", "id:transport/play", "live:0.3", "id:transport/pause"]
+    cmd = [desktop, "--studio", "--silent", "--environment", m.ENV, "--id", str(cut),
+           "--nanoui-dark", f"--nanoui-snapshot={work / 'retarget.png'}", "--nanoui-script=" + ";".join(steps)]
+    with subprocess.Popen(cmd, cwd=work, env=env, stdout=subprocess.PIPE) as proc:
+        try:
+            m.targets(proc, before)
+            with connect("attach") as c:
+                space = c.call("open", environment=m.ENV)["space"]
+
+                def record(item):
+                    rec, = c.call("job.list", space=space)["jobs"]
+                    assert rec["id"] == item and rec["kind"] == "prepare" and rec["phase"] == "sample", rec
+                    assert rec["status"] == "prepared", rec
+                    return rec
+
+                old = record(cut)
+                m.targets(proc, changed)
+                new = record(target)
+                assert old["job"] != new["job"]
+                m.targets(proc, resized)
+                assert record(target) == new
+                assert not c.call("playback.list")["sessions"]
+                # This changes a nested input. Replaying the prepared block
+                # would leak the old right channel into the first callback.
+                patch = c.call("patch", space=space, id=ids["mix"], revision=new["baseRevision"],
+                               patches=[dict(op="replace", path="/tracks/@b/mute", value=True)])
+                assert patch["revision"] == new["baseRevision"] + 1
+            reply = json.loads(proc.communicate(timeout=20)[0])
+            assert proc.returncode == 0 and not reply["message"], reply
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+    final = reply["preparation"]
+    assert final["job"] == new["job"] and final["revision"] == patch["revision"]
+    assert reply["id"] == target and not reply["playbackSession"]
+    stream = desktop_audio(reply["audio"])
+    return dict(before=old, changed=new, afterEdit=final, stream=stream, checksum=samples(stream, 0, "a"))
 
 
 def run(base, work, idle):
@@ -86,12 +133,13 @@ def run(base, work, idle):
                CUTRANS_HOME=str(home), CUTRANS_RUNTIME=str(runtime), CUTRANS_PROVIDERS="{}")
     install_services(host, home, plugins, env=env, services=["mcp", "gui", "encode.wav"])
 
-    def connection():
-        c = Client(host, mode="isolated")
+    def connection(mode="isolated"):
+        c = Client(host, mode=mode)
         c.env.update(env)
         return c
 
     def gap():
+        print("Idle interval", time.time(), "UTC", time.strftime("%H:%M:%S", time.gmtime()), flush=True)
         before = now_ns()
         time.sleep(idle)
         return dict(gapNs=now_ns() - before, background=background())
@@ -106,7 +154,9 @@ def run(base, work, idle):
     stamp = m.disk.stamp(home / "Environments" / m.ENV)
     empty = subprocess.check_output([desktop, "--studio", "--silent", f"--nanoui-snapshot={work / 'empty.png'}",
                                      "--nanoui-script=live:0.3"], cwd=work, env=env, timeout=30)
-    report["empty"] = json.loads(empty)["device"]
+    blank = json.loads(empty)
+    assert blank["preparation"] is None
+    report["empty"] = blank["device"]
     assert report["empty"]["generation"] == report["empty"]["creates"] == report["empty"]["callbacks"] == 0
 
     # First-block request is identical to render_audio.zig. This includes
@@ -148,14 +198,20 @@ def run(base, work, idle):
     launch = now_ns()
     result = json.loads(subprocess.check_output(cmd, cwd=work, env=env, timeout=30))
     d = result["device"]
-    device.update(device=d, launchToRequestNs=d["requestedNs"] - launch, audio=result["audio"])
+    preparation = result["preparation"]
+    device.update(device=d, launchToRequestNs=d["requestedNs"] - launch, audio=result["audio"],
+                  preparation=preparation)
     save(proof, report)
     assert not result["message"] and not result["playbackSession"] and result["id"] == cut
     assert not result["callbacks"] and result["time"] == 0 and d["streams"] == 0
+    assert preparation and preparation["id"] == cut and preparation["status"] == "prepared"
+    assert preparation["phase"] == "sample" and preparation["sampleNs"] > 0
+    assert preparation["revision"] == preparation["baseRevision"]
     assert d["generation"] == d["starts"] == d["creates"] == 1 and d["callbacks"] > 0
     assert d["startedNs"] >= d["startNs"] and d["firstCallbackNs"] is not None
     assert not d["error"] and device["launchToRequestNs"] > 0
     assert m.disk.stamp(home / "Environments" / m.ENV) == stamp
+    report["retarget"] = retarget(desktop, connection, env, work, cut, ids)
     report["passed"] = True
     save(proof, report)
     print("Output startup / platform call (ns)", d["startedNs"], d["startedNs"] - d["startNs"])

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "course.tide",
   "title": "浮光潮汐",
   "description": "双涡流中的浮游生物，每秒演进 30 步，最多 2,000 秒。",

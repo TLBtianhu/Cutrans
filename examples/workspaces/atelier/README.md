@@ -19,7 +19,7 @@
 在已注册、仍可写的开发任务内运行。下面的任务名是本次开发登记的名称，重做时换成新任务名。
 
 ```sh
-python3 -B tools/dev_task.py run atelier89 -- python3 -B examples/workspaces/atelier/verify.py "out/releases/Cutrans 0.46 · 构建 109"
+python3 -B tools/dev_task.py run atelier89 -- python3 -B examples/workspaces/atelier/verify.py "out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 独立于开发仓库时，将整个 `atelier` 目录交给作者，设置 `CUTRANS_SCRATCH_DIR` 和 `CUTRANS_PROOF_DIR` 指向专用的临时目录和记录目录，再执行 `python3 -B verify.py "发行目录的绝对路径"`。

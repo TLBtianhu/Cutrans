@@ -13,7 +13,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 SDK = Path(sys.argv[1]).resolve()
-HOST = SDK.parent / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+HOST = SDK.parent / "Cutrans 0.49.app/Contents/MacOS/cutrans"
 sys.path.insert(0, str(SDK))
 from client import Client, install_services
 from geometry import pixels, stage_bounds, marker_matches, embedded_bounds

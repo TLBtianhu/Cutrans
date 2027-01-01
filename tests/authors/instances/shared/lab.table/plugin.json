@@ -1,5 +1,5 @@
 {
-  "abi":46,
+  "abi":49,
   "name":"lab.table",
   "title":"共享积分表",
   "requires":["lab.integral"],

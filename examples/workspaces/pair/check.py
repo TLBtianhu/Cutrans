@@ -12,9 +12,9 @@ import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
-RELEASE = Path(sys.argv[1] if len(sys.argv) > 1 else "out/releases/Cutrans 0.46 · 构建 109").resolve()
+RELEASE = Path(sys.argv[1] if len(sys.argv) > 1 else "out/releases/Cutrans 0.49 · 构建 116").resolve()
 SDK = RELEASE / "SDK"
-BIN = RELEASE / "Cutrans 0.46.app/Contents/MacOS"
+BIN = RELEASE / "Cutrans 0.49.app/Contents/MacOS"
 HOST, DESKTOP = BIN / "cutrans-headless", BIN / "cutrans"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 sys.path.insert(0, str(SDK))

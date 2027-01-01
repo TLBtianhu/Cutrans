@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"loom.stitch", "title":"绣线笔", "requires":["loom.tile"],
+  "abi":49, "name":"loom.stitch", "title":"绣线笔", "requires":["loom.tile"],
   "editors":{"grid":{
     "target":"loom.tile", "slot":"loom.pattern", "primary":true, "as":"image", "pointer":true,
     "title":"绣线笔", "description":"点按反转，拖动沿线连续填入或擦除。",

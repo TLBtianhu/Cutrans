@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
-#include <mutex>
+#include "pool.h"
 #include <numbers>
 #include <bit>
 #include <stdexcept>
@@ -321,38 +321,36 @@ struct Qwen {
     }
 };
 
-// Keep the two model types serialized. A caller may use the engine in
-// successive jobs on different threads. No exceptions cross the C ABI.
-std::mutex execution;
 }
 
 extern "C" __attribute__((visibility("default"))) uint32_t ct_qwen_abi() noexcept { return 2; }
 
 extern "C" __attribute__((visibility("default"))) void* ct_qwen_open(const char* filename, bool align, size_t* bytes) noexcept {
+    if (!ct_mlx_native_retain()) return nullptr;
     try {
-        std::lock_guard lock(execution);
-        // The MLX cache limit is shared with other clients of the library.
-        // A model session owns its tensors, not the library-wide setting.
+        MlxGuard lock;
         auto model = std::make_unique<Qwen>(filename, align);
         *bytes = model->buffer_bytes();
         return model.release();
     } catch (...) {
+        ct_mlx_native_release();
         return nullptr;
     }
 }
 
 extern "C" __attribute__((visibility("default"))) void ct_qwen_close(void* handle) noexcept {
-    try {
-        std::lock_guard lock(execution);
+    if (!handle) return;
+    {
+        MlxGuard lock;
         delete static_cast<Qwen*>(handle);
-        mx::clear_cache();
-    } catch (...) {}
+    }
+    ct_mlx_native_release();
 }
 
 extern "C" __attribute__((visibility("default"))) int ct_qwen_asr(void* handle, const float* pcm, int count, uint32_t language,
                            uint32_t* output, int capacity) noexcept {
     try {
-        std::lock_guard lock(execution);
+        MlxGuard lock;
         auto& q = *static_cast<Qwen*>(handle);
         if (q.align || count < 400 || count > 16000 * 120 || capacity < 1 || capacity > 512 ||
             language >= 151936) return -1;
@@ -365,7 +363,7 @@ extern "C" __attribute__((visibility("default"))) int ct_qwen_asr(void* handle, 
 extern "C" __attribute__((visibility("default"))) int ct_qwen_align(void* handle, const float* pcm, int count, const uint32_t* ids,
                              int size, uint32_t* output, int n) noexcept {
     try {
-        std::lock_guard lock(execution);
+        MlxGuard lock;
         auto& q = *static_cast<Qwen*>(handle);
         if (!q.align || count < 400 || count > 16000 * 121 || n <= 0 || size < n || size > 8192)
             return -1;

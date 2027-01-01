@@ -12,10 +12,10 @@
 
 ## 复验
 
-推荐用构建 109 复验。脚本只接收完整发行目录，目录下应有 `SDK`、`Plugins` 和 `Cutrans 0.46.app`。从主工程根运行以下命令。示例使用已登记的 `orbit42` 任务，回收后再次复验时请改用新登记的任务。
+推荐用构建 116 复验。脚本只接收完整发行目录，目录下应有 `SDK`、`Plugins` 和 `Cutrans 0.49.app`。从主工程根运行以下命令。示例使用已登记的 `orbit42` 任务，回收后再次复验时请改用新登记的任务。
 
 ```sh
-release='out/releases/Cutrans 0.46 · 构建 109'
+release='out/releases/Cutrans 0.49 · 构建 116'
 python3 -B tools/dev_task.py run orbit42 -- python3 -B examples/view_entries/orbit/check.py "$release"
 ```
 

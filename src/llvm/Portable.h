@@ -22,7 +22,7 @@ inline bool envelope(const Module &m) {
         m.named_metadata_size() != 1 || flags.size() != 1 ||
         flags[0].Behavior != Module::Error || flags[0].Key->getString() != marker) return false;
     const auto *abi = mdconst::dyn_extract<ConstantInt>(flags[0].Val);
-    return abi && abi->getBitWidth() == 32 && abi->equalsInt(46);
+    return abi && abi->getBitWidth() == 32 && abi->equalsInt(49);
 }
 
 inline bool scalar(Type *t, bool local) {

@@ -72,6 +72,7 @@ pub const Preferences = struct {
 };
 
 pub fn hasEntry(manifest: V) bool {
+    if (j.get(manifest, "implements")) |entries| if (entries.object.count() != 0) return true;
     if (j.get(manifest, "services") != null) return true;
     if (j.get(manifest, "schema") != null or j.get(manifest, "player") != null) return true;
     if (j.get(manifest, "exports")) |offers| if (offers.object.count() != 0) return true;

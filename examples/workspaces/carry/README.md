@@ -1,6 +1,6 @@
 # 入口替换与作品交接
 
-这套样例最初用构建 89 的公开 SDK 写成，现按 0.46 打包。六个目录分别打成六个包。四项入口服务可单独替换。作品只用到另两个包。
+这套样例最初用构建 89 的公开 SDK 写成，现按 0.49 打包。六个目录分别打成六个包。四项入口服务可单独替换。作品只用到另两个包。
 
 | 包 | 作用 |
 |---|---|
@@ -22,7 +22,7 @@ python3 -B tools/dev_task.py start carry-recheck
 python3 -B tools/dev_task.py run carry-recheck -- python3 -B examples/workspaces/carry/verify.py
 ```
 
-脚本也接受发行目录作为最后一个参数。默认使用 `out/releases/Cutrans 0.46 · 构建 109` 下的 SDK、SDK 压缩包、签名程序和 Plugins 目录中的预编译服务。打包需要 SDK 指定版本的 Zig。脚本用临时用户和临时作品，不连接个人桌面。构建及运行中的临时输入输出放在任务现场。成功后在任务的 proof 目录保留截图和 `report.json`。
+脚本也接受发行目录作为最后一个参数。默认使用 `out/releases/Cutrans 0.49 · 构建 116` 下的 SDK、SDK 压缩包、签名程序和 Plugins 目录中的预编译服务。打包需要 SDK 指定版本的 Zig。脚本用临时用户和临时作品，不连接个人桌面。构建及运行中的临时输入输出放在任务现场。成功后在任务的 proof 目录保留截图和 `report.json`。
 
 ## 怎样读报告
 

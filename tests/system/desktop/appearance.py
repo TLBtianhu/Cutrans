@@ -76,7 +76,7 @@ def check(tmp, proof, cli, gui, sdk, runtime=None):
     fixture = tmp / "lab.alpha"
     fixture.mkdir()
     (fixture / "plugin.json").write_text(json.dumps(dict(
-        abi=46, name=fixture.name, title="透明度测试", requires=["ct.media"], projection="ct.image",
+        abi=49, name=fixture.name, title="透明度测试", requires=["ct.media"], projection="ct.image",
         schema=dict(type="object", fields=dict(opacity=dict(
             type="integer", min=0, max=255, default=128, title="不透明度"))))))
     (fixture / "plugin.c").write_text(SOURCE)

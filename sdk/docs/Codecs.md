@@ -1,4 +1,4 @@
-# 0.46 编码服务
+# 0.49 编码服务
 
 投影在内存中保留原来的信号。图片使用 RGBA8 或按 [Metal 约定](Metal.md)交付的纹理，声音使用交错的 Float32 PCM。解码器把素材变成可计算的投影。编码器处理请求交付的那一份结果，不能改动源像素、编辑状态或作品。它没有合成、播放器或编辑器也可以单独安装。
 
@@ -21,7 +21,7 @@ if raw["frame"] is not None:
 ## 开发一个编码器
 
 ```json
-{"abi":46,"name":"demo.lossless","title":"独立无损编码","services":["encode.png"]}
+{"abi":49,"name":"demo.lossless","title":"独立无损编码","services":["encode.png"]}
 ```
 
 导出 `CTV ct_service(CT *c, CTV input)`，用 `c->text(c->get(c->request,"service"))` 区分服务。以下是进程内的数据约定。

@@ -29,7 +29,7 @@ def package(tmp):
     view = dict(type="object", fields={"pick":dict(type="local", target="/rows"), "zoom":dict(type="number")})
     editor = {"target":"test.trail", "title":"Scopes", "pointer":True, "as":"image", "schema":view}
     focus_view = dict(view, fields=dict(view["fields"], note=dict(type="local", target="/rows/{pick}/notes")))
-    doc = dict(abi=46, name="test.trail", title="trail",
+    doc = dict(abi=49, name="test.trail", title="trail",
                formats={"test.position":{"present":"value","collections":collections}},
                projection="test.position", publish=published,
                schema=dict(type="object", fields={"rows":table, "other":table, "hidden":table,

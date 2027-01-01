@@ -48,7 +48,7 @@ def check(config, work):
     def package(name, services, uses=(), requires=(), code=None):
         source = work / name
         source.mkdir()
-        manifest = dict(abi=46, name=name, title=name, services=services)
+        manifest = dict(abi=49, name=name, title=name, services=services)
         if uses:
             manifest["uses"] = uses
         if requires:

@@ -18,6 +18,8 @@ pub const Gesture = struct {
     last_y: f32 = 0,
     keys: []const Str = &.{},
     menu_index: usize = 0,
+    menu_revision: u64 = 0,
+    filtered: std.ArrayList(usize) = .empty,
     reveal_option: bool = false,
     displacement: f64 = 0,
     delta: f64 = 0,
@@ -30,6 +32,11 @@ pub fn cancelControl(self: *Panel) void {
     self.action_id = 0;
     self.problem = null;
     self.event = .cancel;
+}
+
+pub fn invalidate(self: *Panel, reason: Str) void {
+    cancelControl(self);
+    self.problem = reason;
 }
 
 pub fn start(self: *Panel, c: *Ctx, id: u64, f: Field, revision: u64, mode: Mode) !void {

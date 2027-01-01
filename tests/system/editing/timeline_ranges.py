@@ -309,7 +309,7 @@ def main():
             home = work / "profile"
             env = dict(os.environ, HOME=tmp, CFFIXED_USER_HOME=tmp, TMPDIR=tmp + "/", CUTRANS_HOME=str(home))
             env.pop("CUTRANS_RUNTIME", None)
-            host = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+            host = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
             folder = release / "Plugins"
             install_services(host, home, folder, env=env, services=None if args.desktop else ["mcp", "encode.wav"])
             client = Client(host, home=home, mode="isolated")

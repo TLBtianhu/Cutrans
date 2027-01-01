@@ -23,7 +23,7 @@ for source, digest in base['sources'].items():
 
 
 def resources(c, trim=False):
-    raw = c.call('runtime.trim' if trim else 'runtime.resources')
+    raw = c.call('runtime.trim' if trim else 'runtime.resources', instances='all')
     assert raw['leases'] == raw['active'] == raw['scratch']['leaks'] == 0
     assert raw['knownBytes'] == raw['estimatedBytes'] == raw['unknownCount'] == 0
     assert raw['managedBytes'] == raw['bytes'] == raw['idleBytes'] == raw['idle'] * retained
@@ -158,7 +158,7 @@ def window(desktop, home, work, edit):
         steps.extend(['id:tab/cut', 'id:cut/text', 'chord:cmd+a', 'type:{"seed":913,"x":137,"y":128}',
                       'id:cut/commit', 'id:tab/stage', 'live:0.3'])
     steps.extend([f'targets:{path}/fields.json', f'snap:{path}/value.png', 'id:tab/tasks',
-                  'id:runtime/resources', f'targets:{path}/usage.json', 'id:runtime/instances',
+                  'id:runtime/resources', f'targets:{path}/usage.json', 'id:runtime/instances', 'live:0.2',
                   f'targets:{path}/instances.json', f'snap:{path}/instance.png', 'id:runtime/overview',
                   'id:runtime/trim', 'live:0.2', f'targets:{path}/after.json'])
     cmd = [desktop, '--studio', '--environment', environment, '--silent',
@@ -202,7 +202,7 @@ def main():
     parser.add_argument('--release', type=Path, required=True)
     d = parser.parse_args().release.resolve()
     sdk = d / 'SDK'
-    host = d / 'Cutrans 0.46.app/Contents/MacOS/cutrans-headless'
+    host = d / 'Cutrans 0.49.app/Contents/MacOS/cutrans-headless'
     desktop = host.with_name('cutrans')
     for exe in (host, desktop):
         subprocess.run(['codesign', '--verify', '--strict', exe], check=True)

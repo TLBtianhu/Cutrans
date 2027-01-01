@@ -10,7 +10,7 @@ import time
 HERE = Path(__file__).resolve().parent
 DIST = Path(sys.argv[1]).resolve()
 SDK = DIST / "SDK"
-APP = DIST / "Cutrans 0.46.app" / "Contents/MacOS/cutrans"
+APP = DIST / "Cutrans 0.49.app" / "Contents/MacOS/cutrans"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 ENV = "社区工坊"
 TICKETS, STEPS = "vistas.tickets/desk", "vistas.steps/desk"

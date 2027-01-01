@@ -12,7 +12,7 @@
 
 ```sh
 python3 -B tools/dev_task.py start prism-check
-python3 -B tools/dev_task.py run prism-check -- python3 -B examples/services/prism/verify.py 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run prism-check -- python3 -B examples/services/prism/verify.py 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 也可以在独立目录只带走本例和上述发布目录。把 `CUTRANS_SCRATCH_DIR` 和 `CUTRANS_PROOF_DIR` 分别设为已有的临时目录和报告目录，再用 `python3 -B verify.py 发布目录绝对路径`。脚本在临时目录内单独创建用户配置并在退出时清理，证据目录保留四张关键截图和 `prism.json`。重跑同一证据目录会覆盖同名文件。

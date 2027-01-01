@@ -1,4 +1,4 @@
-"""python3 -B probe.py 'out/releases/Cutrans 0.46 · 构建 109' in a managed task."""
+"""python3 -B probe.py 'out/releases/Cutrans 0.49 · 构建 116' in a managed task."""
 import base64
 import json
 import os
@@ -77,7 +77,7 @@ def run(release, root):
     sdk = release / "SDK"
     sys.path.insert(0, str(sdk))
     from client import Client, install_services
-    exe = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    exe = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     package = root / "author.ruler.cti"
     home = root / "profile"
     subprocess.run([sys.executable, "-B", sdk / "pack.py", Path(__file__).resolve().parent,

@@ -103,7 +103,7 @@ def exercise(c, space, plugin, case):
 def check(release, work, packages):
     sys.path.insert(0, str(release / "SDK"))
     from client import Client, install_services
-    host = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     home = work / "user"
     env = dict(os.environ, HOME=str(work), CFFIXED_USER_HOME=str(work), TMPDIR=str(work) + "/",
                CUTRANS_HOME=str(home), CUTRANS_PROVIDERS="{}")
@@ -115,7 +115,7 @@ def check(release, work, packages):
                   packages={name: sha256(file.read_bytes()).hexdigest() for name, file in packages.items()}, cases=[])
     saved = {}
     with client as c:
-        for name in ("ct.timeline", "ct.media", "ct.curve", "ct.speech", *packages):
+        for name in ("ct.timeline", "ct.media", "ct.curve", "ct.mlx", "ct.speech.asr", *packages):
             file = packages.get(name, release / "Plugins" / (name + ".cti"))
             assert c.call("install", path=str(file.resolve()))["name"] == name
         c.call("env.create", environment=LABEL)

@@ -11,6 +11,7 @@ test {
     _ = Modules;
     _ = @import("delivery/device.zig");
     _ = @import("delivery/frames.zig");
+    _ = @import("delivery/value_pages.zig");
     _ = @import("delivery/pixel_block.zig");
     _ = @import("editing/draw_targets.zig");
     _ = @import("editing/gestures.zig");
@@ -30,6 +31,7 @@ test {
     _ = @import("navigation/locate.zig");
     _ = @import("navigation/navigation.zig");
     _ = @import("platform/target.zig");
+    _ = @import("platform/audio_macos.zig");
     _ = @import("playback/checkpoints.zig");
     _ = @import("playback/demand.zig");
     _ = @import("playback/frame_plan.zig");

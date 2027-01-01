@@ -1,0 +1,14 @@
+{
+  "abi":49, "name":"lab.meter", "title":"分轨逐样本核对",
+  "requires":["ct.multitrack"],
+  "formats":{"lab.bits":{"present":"value","request":{"type":"object","fields":{
+    "rate":{"type":"integer","min":1,"default":48000},
+    "frames":{"type":"integer","min":1,"max":256,"default":16},
+    "t":{"type":"number","default":0},
+    "trackKeys":{"type":"array","items":{"type":"string"},"default":[]}
+  }}}},
+  "projection":"lab.bits",
+  "schema":{"type":"object","fields":{
+    "source":{"type":"ref","format":"ct.multitrack","required":true,"locate":"identity"}
+  }}
+}

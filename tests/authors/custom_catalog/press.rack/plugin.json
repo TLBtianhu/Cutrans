@@ -1,0 +1,15 @@
+{
+  "abi": 49, "name": "press.rack", "title": "纸库",
+  "requires": ["press.stock"], "projection": "press.stock",
+  "publish": {"lots": {"path": "/rolls", "parent": "group", "fields": {"gsm": "weight"}}},
+  "schema": {"type": "object", "fields": {
+    "rolls": {"type": "array", "title": "纸张清单", "identity": true, "label": "paper",
+      "items": {"type": "object", "fields": {
+        "paper": {"type": "string", "title": "名称"},
+        "group": {"type": "local", "title": "上级", "target": "/rolls"},
+        "weight": {"type": "integer", "title": "克重", "min": 0, "unit": "g/m²"},
+        "count": {"type": "integer", "title": "库存（未盘点填 -1）", "min": -1, "max": 100000000},
+        "memo": {"type": "string", "title": "内部备注"}
+      }}}
+  }}
+}

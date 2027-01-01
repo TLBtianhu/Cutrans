@@ -106,11 +106,11 @@ def main():
     desktop=sha256((release/app/binary).read_bytes()).hexdigest()
     checks=json.loads((PROOF/"admission34.json").read_bytes())
     assert checks["host"]==host
-    out=["# 0.46 共享投影缓存与预渲染对照","",
+    out=["# 0.49 共享投影缓存与预渲染对照","",
          "本次重新打包的 ct.media、ct.decode、ct.decode.video 与发行目录三份包的 SHA-256 一致。MCP 通过独立配置验证自动依赖追踪，详见[读取对照](auto-reads.json)。","",
          "使用四秒 30 fps H.264 测试图叠加普通边缘滤镜。顺序轮换按需、缓存、缓存加预取三种配置。驱动使用冻结源码的 Stream，签名宿主独立验证像素和 GUI。测试期间其他任务也在运行，尾部延迟受并发负载影响。","",
          "缓存和缓存加预取共用同样的预算。播放器本地完整帧每路最多 64 MiB。共享结果每空间 96 MiB，进程合计 288 MiB。预算包含持有的大字节块按页取整的容量、条目和证据的分配。临时计算、解码器和系统分配器仍可能占用其他内存。","",
-         "另以两个独立 ABI 46 插件验证跨请求复用。每块 8 MiB 加 1 字节，首轮连续十次请求都跳过共享写入。随后再次读取、修改无关备注、修改实际输入、切换为临时结果。两次持有、三次命中，关闭复用后所有输出一致。详见[双插件实测](admission34.json)和[预算与寿命测试](cache-unit.log)。",""]
+         "另以两个独立 ABI 49 插件验证跨请求复用。每块 8 MiB 加 1 字节，首轮连续十次请求都跳过共享写入。随后再次读取、修改无关备注、修改实际输入、切换为临时结果。两次持有、三次命中，关闭复用后所有输出一致。详见[双插件实测](admission34.json)和[预算与寿命测试](cache-unit.log)。",""]
     for w in (1280,3840):
         data=json.loads((PROOF/f"prerender33-{w}.json").read_bytes())
         assert data["host"]==host and data["desktop"]==desktop

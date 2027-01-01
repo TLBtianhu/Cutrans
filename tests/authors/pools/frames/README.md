@@ -1,10 +1,10 @@
 # 棱镜拼图
 
-`prism.layers` 使用 ABI 46，发布 `ct.layers` 投影并提供图像播放器。默认三层用互补的 32×32 像素方格遮罩。原色层和同色层指向同一份 RGBA8 像素，负片层复制后反转 RGB。单选一层可看到其余位置透明。选定子区域时，坐标沿用完整画布的原点。
+`prism.layers` 使用 ABI 49，发布 `ct.layers` 投影并提供图像播放器。默认三层用互补的 32×32 像素方格遮罩。原色层和同色层指向同一份 RGBA8 像素，负片层复制后反转 RGB。单选一层可看到其余位置透明。选定子区域时，坐标沿用完整画布的原点。
 
 ## 复验
 
-在仓库根运行。将 `d` 指向含 SDK、Plugins 和 Cutrans 0.46.app 的冻结目录，`task` 指向已注册的托管任务。
+在仓库根运行。将 `d` 指向含 SDK、Plugins 和 Cutrans 0.49.app 的冻结目录，`task` 指向已注册的托管任务。
 
 ```sh
 python3 -B tools/dev_task.py run "$task" -- python3 -B tests/authors/pools/frames/verify.py --release "$d"

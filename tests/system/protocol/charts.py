@@ -211,7 +211,7 @@ def integration(folder,sdk,work,packed):
     sys.path.insert(0,str(sdk))
     from client import Client
     from packages.music import voicebank
-    desktop=folder/"Cutrans 0.46.app/Contents/MacOS/cutrans"
+    desktop=folder/"Cutrans 0.49.app/Contents/MacOS/cutrans"
     headless=desktop.with_name("cutrans-headless")
     rec=json.loads((folder/"frozen.json").read_bytes())
     assert digest(desktop)==rec["binary"] and digest(headless)==rec["headless"]

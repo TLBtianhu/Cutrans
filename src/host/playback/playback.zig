@@ -35,6 +35,9 @@ pub fn now(io: std.Io) u64 {
 pub const Stats = struct {
     content_frame: i64 = 0,
     output_frames: u64 = 0,
+    length_frames: ?u64 = null,
+    consumed_frames: u64 = 0,
+    completed_ns: ?u64 = null,
     callbacks: u64 = 0,
     underruns: u64 = 0,
     missing_frames: u64 = 0,
@@ -61,7 +64,20 @@ pub const Stats = struct {
     switches: u64 = 0,
     skipped_updates: u64 = 0,
     queued_frames: u64 = 0,
+
+    pub const Waiting = enum { firstBlock, device, firstCallback };
+
+    pub fn waitingFor(r: Stats) Waiting {
+        if (r.first_block_ns == null) return .firstBlock;
+        if (r.device_attached_ns == null) return .device;
+        return .firstCallback;
+    }
 };
+
+pub fn lengthFrames(n: i64) !u32 {
+    if (n <= 0 or n > std.math.maxInt(i32)) return error.InvalidPlaybackLength;
+    return @intCast(n);
+}
 
 const absent = std.math.maxInt(u64);
 fn optional(n: u64) ?u64 {
@@ -94,6 +110,7 @@ const Meter = struct {
     sequence: Counter = .init(0),
     content_frame: Position = .init(0),
     output_frames: Counter = .init(0),
+    completed_ns: Counter = .init(absent),
     callbacks: Counter = .init(0),
     underruns: Counter = .init(0),
     missing_frames: Counter = .init(0),
@@ -173,8 +190,11 @@ pub const Queue = struct {
     device_reused: std.atomic.Value(bool) = .init(false),
     meter: bool = false,
     silent: bool = false,
-    // A stopped stream goes silent even if its worker is still inside a
-    // decoder, or in the middle of opening the device.
+    // Exclusive content boundary. Only fixed auditions have one. No wall
+    // clock deadline or GUI stop request participates in this decision.
+    end_frame: ?i64 = null,
+    // One cancellation flag for device startup, future pulls, and all
+    // in-flight work on this stream, including instance construction.
     halted: std.atomic.Value(bool) = .init(false),
     blocks: [capacity]Block = undefined,
     head: Counter = .init(0),
@@ -194,6 +214,10 @@ pub const Queue = struct {
         return &q.blocks[index % capacity];
     }
 
+    fn blockEnd(q: *const Queue, first: i64) i64 {
+        return @min(first + window, q.end_frame orelse std.math.maxInt(i64));
+    }
+
     // Only the producer can see [tail, last] until the whole run is ready.
     // Keep the old PCM audible while the new run is below low water, but
     // never wait for more when it already reaches the end of the old run.
@@ -202,7 +226,7 @@ pub const Queue = struct {
         const tail = q.tail.load(.monotonic);
         const count = last + 1 - tail;
         const first = q.block(tail);
-        const end = q.block(last).first + window;
+        const end = q.blockEnd(q.block(last).first);
         while (!q.halted.load(.acquire)) {
             const ticket = q.tail.word.load(.acquire);
             if (ticket & Tail.epoch != 0) {
@@ -217,7 +241,7 @@ pub const Queue = struct {
             }
             const start = @max(previous, q.head.load(.acquire));
             if (at >= end) return false;
-            if (start < tail and end - at < low_water and end < q.block(tail - 1).first + window) return false;
+            if (start < tail and end - at < low_water and end < q.blockEnd(q.block(tail - 1).first)) return false;
 
             // Either side of the fade can straddle a slot. Late blocks
             // never shift content time, even if the first one expired.
@@ -264,23 +288,36 @@ pub const Queue = struct {
 
     /// A seek becomes effective exactly on the first consumed new sample.
     /// An edit preserves the clock, skipping samples that finished too late.
-    /// A missing interval advances content time and is filled with silence.
+    /// Missing intervals advance the continuous clock. Fixed auditions
+    /// resume at the first missing sample when the producer catches up.
     pub fn pull(q: *Queue, out: []Frame) void {
+        q.transfer(out, false);
+    }
+
+    /// Contribute to a device-owned buffer. Padding, muted or unavailable
+    /// samples must not replace samples another port has contributed.
+    pub fn mixInto(q: *Queue, out: []Frame) void {
+        q.transfer(out, true);
+    }
+
+    fn transfer(q: *Queue, out: []Frame, comptime mix: bool) void {
+        const begin = now(q.io);
+        // Once admitted, this callback owns its samples and receipt.
+        // Detach quiesces this reader and admits no further pulls.
         if (q.halted.load(.acquire)) {
-            @memset(out, .{ 0, 0 });
+            if (!mix) @memset(out, .{ 0, 0 });
             return;
         }
-        const begin = now(q.io);
         const r = &q.report;
-        if (r.callbacks == 0) r.first_callback_ns = begin - q.started_ns;
         r.callbacks += 1;
         const tail = q.tail.word.fetchAdd(Tail.epoch, .acquire) & Tail.mask;
         var head = q.head.load(.monotonic);
         if (head < tail) head = @max(head, q.block(tail - 1).valid_from);
         var at = q.position.load(.monotonic);
+        const requested = if (q.end_frame) |end| @min(out.len, @as(usize, @intCast(end - at))) else out.len;
         var seek = q.applied_seek.load(.monotonic);
         var done: usize = 0;
-        while (head < tail and done < out.len) {
+        while (head < tail and done < requested) {
             const b = q.block(head);
             if (seek != b.seek) {
                 at = b.first;
@@ -289,9 +326,27 @@ pub const Queue = struct {
             if (at < b.first) break;
             const skip: usize = @intCast(at - b.first);
             if (skip < window) {
-                const count = @min(out.len - done, window - skip);
+                const count = @min(requested - done, window - skip);
                 const samples = b.samples[skip..][0..count];
-                @memcpy(out[done..][0..count], samples);
+                const dst = out[done..][0..count];
+                if (!q.silent) {
+                    if (mix) {
+                        for (dst, samples) |*pair, sample| {
+                            pair[0] += sample[0];
+                            pair[1] += sample[1];
+                        }
+                    } else @memcpy(dst, samples);
+                }
+                // Read this port before releasing the source slot. The
+                // destination may already include several other streams.
+                if (q.meter) {
+                    for (samples) |pair| {
+                        for (pair) |sample| {
+                            r.peak = @max(r.peak, @abs(sample));
+                            r.checksum = r.checksum *% 16777619 +% @as(u32, @bitCast(sample));
+                        }
+                    }
+                }
                 if (b.valid_from != 0 and r.first_update_frame == null) {
                     r.first_update_frame = r.output_frames + done;
                     r.first_update_ns = begin - q.started_ns;
@@ -303,34 +358,40 @@ pub const Queue = struct {
             }
             head += 1;
         }
-        if (done != 0) q.gap = 0;
-        if (done < out.len) {
+        if (done != 0) {
+            q.gap = 0;
+            if (r.first_callback_ns == null) r.first_callback_ns = begin - q.started_ns;
+        }
+        if (!mix) @memset(out[if (q.silent) 0 else done..], .{ 0, 0 });
+        if (q.end_frame == at) {
+            // The rest of the hardware buffer belongs to other ports. Its
+            // padding is neither stream output nor an underrun.
+            r.completed_ns = begin - q.started_ns;
+        } else if (done < out.len) {
             const lost = out.len - done;
             r.underruns += 1;
             r.missing_frames += lost;
             q.gap += lost;
             r.max_gap_frames = @max(r.max_gap_frames, q.gap);
-            at += @intCast(lost);
-            @memset(out[done..], .{ 0, 0 });
+            if (q.end_frame == null) at += @intCast(lost);
         }
         r.content_frame = at;
         q.position.store(at, .release);
         q.applied_seek.store(seek, .release);
         q.head.store(head, .release);
         _ = q.tail.word.fetchAdd(Tail.epoch, .release);
+        const delivered = if (r.completed_ns != null) done else out.len;
         if (q.meter) {
-            for (out) |pair| {
-                for (pair) |sample| {
-                    r.peak = @max(r.peak, @abs(sample));
-                    r.checksum = r.checksum *% 16777619 +% @as(u32, @bitCast(sample));
-                }
-            }
+            // A gap contributes two zero samples per frame to this
+            // stream's receipt. Padding beyond a fixed end contributes none.
+            for (done..delivered) |_| r.checksum = r.checksum *% 16777619 *% 16777619;
             if (r.peak > 0 and r.first_signal_ns == null) r.first_signal_ns = begin - q.started_ns;
         }
-        if (q.silent or q.halted.load(.acquire)) @memset(out, .{ 0, 0 });
-        r.output_frames += out.len;
+        r.output_frames += delivered;
         r.max_callback_ns = @max(r.max_callback_ns, now(q.io) - begin);
         q.live.publish(r.*);
+        // An edit can still be rendering when the queued tail finishes.
+        if (r.completed_ns != null) q.halted.store(true, .release);
     }
 };
 
@@ -391,6 +452,7 @@ const Device = struct {
         if (d.handle == null) d.open();
         if (d.q.halted.load(.acquire)) return;
         if (d.failure) |err| return err;
+        d.q.mark(&d.q.startup.device_attached_ns);
         if (d.driver.start) |activate| try activate(d.handle.?);
     }
 
@@ -492,7 +554,6 @@ const Worker = struct {
     pending: Change = .{},
     wake: std.Io.Event = .unset,
     ready: std.Io.Event = .unset,
-    quit: std.atomic.Value(bool) = .init(false),
     failed: std.atomic.Value(bool) = .init(false),
     failure: ?anyerror = null,
     diagnostic: j.S = "",
@@ -651,14 +712,15 @@ const Worker = struct {
         var staged: u64 = 0;
         var first_render = true;
         var first_block = true;
-        while (!w.quit.load(.acquire)) {
+        while (!q.halted.load(.acquire)) {
             w.wake.reset();
             w.detail = null;
             const tail = q.tail.load(.monotonic);
             // An expired run cannot finish, so let pending edits through
             // before retrying at the current clock with the warmed state.
             const cursor = q.position.load(.acquire);
-            if (staged != 0 and q.block(tail + staged - 1).first + window <= cursor) staged = 0;
+            if (q.end_frame == cursor) break;
+            if (staged != 0 and q.blockEnd(q.block(tail + staged - 1).first) <= cursor) staged = 0;
             const change = w.take(staged != 0 and w.scheduled <= cursor + low_water);
             if (change.seek != null or change.snapshot != null or change.monitor != null or change.registry != null) staged = 0;
             try w.apply(change);
@@ -667,13 +729,19 @@ const Worker = struct {
             w.queued_frames.store(queued, .monotonic);
             const ahead = if (w.replace) 0 else queued;
             const index = tail + staged;
+            const first = if (staged != 0) q.block(index - 1).first + window else if (w.replace) pos else @max(pos, w.scheduled);
+            if (q.end_frame == pos) break;
             if (ahead <= low_water) filling = true;
             if (ahead >= high_water) filling = false;
-            if (!filling or index - q.head.load(.acquire) == capacity) {
+            // Keep a queued tail editable until consumed, but never request
+            // a sample outside the explicit range, including its last block.
+            const at_end = q.end_frame == first;
+            if (at_end or !filling or index - q.head.load(.acquire) == capacity) {
                 // Sleep until near the low-water mark. Edits and shutdown
                 // wake immediately. The audio callback never has to signal.
-                const delay: i64 = @intCast(std.math.clamp((ahead -| low_water) * 1000 / rate, 2, 20));
-                if (w.quit.load(.acquire)) break;
+                const sleep_frames = if (at_end) ahead else ahead -| low_water;
+                const delay: i64 = @intCast(std.math.clamp(sleep_frames * 1000 / rate, 2, 20));
+                if (q.halted.load(.acquire)) break;
                 w.wake.waitTimeout(q.io, .{ .duration = .{ .clock = .awake, .raw = .fromMilliseconds(delay) } }) catch |err| switch (err) {
                     error.Timeout => {},
                     else => return err,
@@ -686,22 +754,26 @@ const Worker = struct {
                 first_render = false;
             }
             const b = q.block(index);
-            b.first = if (staged != 0) q.block(index - 1).first + window else if (w.replace) pos else @max(pos, w.scheduled);
+            b.first = first;
             b.seek = w.seek_serial;
             b.valid_from = if (w.replace) tail else w.valid_from;
             b.blend_frames = 0;
             _ = w.scratch.reset(.retain_capacity);
             const e = &w.evidence[index % capacity];
             const monitor = if (w.monitor) |m| m.value else null;
-            try e.render(&w.state, w.scratch.allocator(), w.registry, w.snapshot, monitor, w.id, b.first, &b.samples, &w.detail);
+            const end = q.blockEnd(first);
+            e.render(&w.state, w.scratch.allocator(), w.registry, w.snapshot, monitor, w.id, first, b.samples[0..@intCast(end - first)], &w.detail, &q.halted) catch |err| {
+                if (q.halted.load(.acquire)) break;
+                return err;
+            };
             const duration = now(q.io) - begin;
             _ = w.max_render_ns.fetchMax(duration, .monotonic);
-            if (w.quit.load(.acquire)) break;
+            if (q.halted.load(.acquire) or q.end_frame == q.position.load(.acquire)) break;
             if (first_block) {
                 q.mark(&q.startup.first_block_ns);
                 first_block = false;
                 try device.wait();
-                if (w.quit.load(.acquire)) break;
+                if (q.halted.load(.acquire)) break;
             }
             // Opening a device and linking a cold plugin can both outlast
             // a scrub. Drain queued changes before publishing audible PCM.
@@ -718,7 +790,7 @@ const Worker = struct {
                     // A player change is a hard cut. Retry a nearly expired
                     // first block just once to avoid starving a slow source.
                     const live = q.position.load(.acquire);
-                    const left = b.first + window - live;
+                    const left = end - live;
                     if (left <= 0 or (!retried and left < window / 4 and w.scheduled > live)) {
                         retried = true;
                         continue;
@@ -727,7 +799,7 @@ const Worker = struct {
                 q.tail.publish();
             }
             retried = false;
-            w.scheduled = b.first + window;
+            w.scheduled = end;
             w.valid_from = b.valid_from;
             if (w.replace) {
                 w.replace = false;
@@ -759,11 +831,12 @@ const Worker = struct {
 };
 
 pub const Playback = struct {
-    pub const Phase = enum { preparing, playing, stopped, failed };
+    pub const Phase = enum { preparing, playing, completed, stopped, failed };
     output: ?Output = if (@import("builtin").os.tag == .macos) .{} else null,
     meter: bool = false,
     silent: bool = false,
     async_start: bool = false,
+    length_frames: ?u32 = null,
     queue: ?*Queue = null,
     worker: ?*Worker = null,
     snapshot: ?*Snapshot = null,
@@ -787,14 +860,18 @@ pub const Playback = struct {
         heap.free(p.space);
         heap.free(p.player);
         heap.free(p.diagnostic);
-        p.* = .{ .output = p.output, .meter = p.meter, .silent = p.silent, .async_start = p.async_start };
+        p.* = .{ .output = p.output, .meter = p.meter, .silent = p.silent, .async_start = p.async_start, .length_frames = p.length_frames };
+    }
+
+    pub fn completed(p: *const Playback) bool {
+        if (p.length_frames == null) return false;
+        return if (p.queue) |q| q.live.completed_ns.load(.acquire) != absent else p.last.completed_ns != null;
     }
 
     pub fn stop(p: *Playback) void {
         const w = p.worker orelse return;
-        w.q.mark(&w.q.startup.stopped_ns);
         w.q.halted.store(true, .release);
-        w.quit.store(true, .release);
+        const stopped_ns = now(w.q.io) - w.q.started_ns;
         if (w.service) |s| s.detach(&w.q);
         w.wake.set(w.q.io);
         w.ready.set(w.q.io);
@@ -802,6 +879,9 @@ pub const Playback = struct {
             // Standalone callers may supply a stack-owned output driver.
             thread.join();
         }
+        // The last in-flight callback can have finished the range. Only
+        // publish a manual stop if the settled meter did not reach its end.
+        if (!p.completed()) w.q.startup.stopped_ns.store(stopped_ns, .release);
         p.stopped_revision = w.rendering_revision.load(.acquire);
         p.last = p.stats();
         if (w.failed.load(.acquire)) {
@@ -832,6 +912,8 @@ pub const Playback = struct {
         const w = p.worker orelse return p.last;
         var result = w.q.live.read();
         w.q.startup.read(&result);
+        result.length_frames = if (p.length_frames) |length| length else null;
+        result.consumed_frames = result.output_frames - result.missing_frames;
         result.started_ns = w.q.started_ns;
         result.device_reused = w.q.device_reused.load(.acquire);
         result.max_pump_ns = p.max_pump_ns;
@@ -839,7 +921,7 @@ pub const Playback = struct {
         result.blocks = w.q.tail.load(.acquire);
         result.switches = w.switches.load(.monotonic);
         result.skipped_updates = w.skipped_updates.load(.monotonic);
-        result.queued_frames = w.queued_frames.load(.monotonic);
+        result.queued_frames = if (result.completed_ns != null) 0 else w.queued_frames.load(.monotonic);
         return result;
     }
 
@@ -856,6 +938,7 @@ pub const Playback = struct {
     // advances when its own content is consumed, even if it is silent.
     // Use a single sample of the meter for both phase and frame counts.
     pub fn phase(p: *const Playback, r: Stats) Phase {
+        if (r.completed_ns != null) return .completed;
         const w = p.worker orelse return if (p.failure != null) .failed else .stopped;
         if (w.failed.load(.acquire)) return .failed;
         return if (r.output_frames > r.missing_frames) .playing else .preparing;
@@ -868,6 +951,10 @@ pub const Playback = struct {
         const state = p.phase(r);
         var value = try j.obj(a, .{
             .phase = j.string(@tagName(state)),
+            .waitingFor = if (state == .preparing) j.string(@tagName(r.waitingFor())) else j.V.null,
+            .lengthFrames = count(r.length_frames),
+            .consumedFrames = count(r.consumed_frames),
+            .completedNs = count(r.completed_ns),
             .playing = j.V{ .bool = state == .preparing or state == .playing },
             .preparing = j.V{ .bool = state == .preparing },
             .silent = j.V{ .bool = p.silent },
@@ -920,10 +1007,14 @@ pub const Playback = struct {
     }
 
     pub fn check(p: *Playback) !void {
+        // A one-frame range may have finished before the waiting command
+        // reacquires its session gate.
+        if (p.completed()) return;
         _ = try p.active();
     }
 
     pub fn seek(p: *Playback, seconds: f64) !void {
+        if (p.length_frames != null) return error.FixedPlaybackRange;
         const target = try frameAt(seconds);
         const w = try p.active();
         p.anchor = target;
@@ -1031,6 +1122,7 @@ pub const Playback = struct {
     }
 
     fn begin(p: *Playback, session: anytype, space: j.S, id: i64, snapshot: *Snapshot, anchor: i64, player: j.S, draft: bool, monitor: ?Monitor) !void {
+        const end_frame = if (p.length_frames) |length| anchor + try lengthFrames(length) else null;
         const driver = p.output orelse return error.AudioOutputUnavailable;
         if ((driver.open == null) != (driver.close == null)) return error.InvalidAudioOutput;
         const started = now(session.io);
@@ -1055,6 +1147,7 @@ pub const Playback = struct {
                 .q = .{
                     .io = session.io,
                     .started_ns = started,
+                    .end_frame = end_frame,
                     .silent = p.silent,
                     .meter = p.meter,
                     .position = .init(anchor),
@@ -1083,7 +1176,7 @@ pub const Playback = struct {
         // A nonblocking start on an isolated connection must also allow
         // immediate stop while a slow renderer is still in native code.
         // Standalone drivers may borrow stack memory and still require join.
-        if (session.gate != null or (p.async_start and service != null)) {
+        if (session.gate != null or service != null) {
             const producers = &session.playback_hub.producers;
             try producers.reserve(session.io);
             w.producers = producers;

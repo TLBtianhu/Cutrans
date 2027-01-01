@@ -38,6 +38,18 @@ struct Failure {
     }
 };
 
+bool entryABI(const Function &f, unsigned n) {
+    auto valid = [](Type *t) { return t->isPointerTy() && t->getPointerAddressSpace() == 0; };
+    if (!valid(f.getReturnType()) || f.arg_size() != n || f.isVarArg() ||
+        f.getCallingConv() != CallingConv::C || !f.hasExternalLinkage() || !f.hasDefaultVisibility())
+        return false;
+    for (const auto &a : f.args())
+        if (!valid(a.getType()) || a.hasByValAttr() || a.hasStructRetAttr() ||
+            a.hasInAllocaAttr() || a.hasByRefAttr())
+            return false;
+    return true;
+}
+
 // LLVM's default diagnostic handler may exit on a link error. Every public call
 // uses a private context and propagates all IR errors through the C interface.
 struct Job {
@@ -62,7 +74,8 @@ struct Job {
         return !failed;
     }
 
-    std::unique_ptr<Module> read(CTIR input, const Module *consumer = nullptr, bool imports = false) {
+    std::unique_ptr<Module> read(CTIR input, const Module *consumer = nullptr, bool imports = false,
+                                 bool *wasPortable = nullptr) {
         if (!input.data || input.size < 16) {
             reject("Missing or truncated LLVM bitcode");
             return {};
@@ -81,6 +94,7 @@ struct Job {
             return {};
         }
         bool portable = m.getModuleFlag(cutrans::portable::marker) != nullptr;
+        if (wasPortable) *wasPortable = portable;
         if (portable && imports) {
             reject("portable64: independent library cannot import other modules");
             return {};
@@ -103,15 +117,8 @@ struct Job {
                 reject("portable64: reserved entry " + name);
                 return {};
             }
-            auto valid = [](Type *t) { return t->isPointerTy() && t->getPointerAddressSpace() == 0; };
-            bool match = valid(f.getReturnType()) && f.arg_size() == n && !f.isVarArg() &&
-                         f.getCallingConv() == CallingConv::C && f.hasExternalLinkage() &&
-                         f.hasDefaultVisibility();
-            for (auto &a : f.args())
-                match &= valid(a.getType()) && !a.hasByValAttr() && !a.hasStructRetAttr() &&
-                         !a.hasInAllocaAttr() && !a.hasByRefAttr();
-            if (!match) {
-                reject("ABI 46 signature mismatch: " + name + ", expected C pointer return and " +
+            if (!entryABI(f, n)) {
+                reject("ABI 49 signature mismatch: " + name + ", expected C pointer return and " +
                        Twine(n) + " pointer parameters");
                 return {};
             }
@@ -241,13 +248,20 @@ int ct30_inspect(CTIR input, char *names, size_t cap, char *error, size_t n) {
     Job job(error, n);
     if (!names || !cap) return job.reject("Missing output buffer");
     names[0] = 0;
-    auto m = job.read(input);
+    bool portable = false;
+    auto m = job.read(input, nullptr, false, &portable);
     if (!m) return 0;
-    std::vector<StringRef> list;
-    for (auto &f : *m) if (visible(f)) list.push_back(f.getName());
-    std::sort(list.begin(), list.end());
+    std::vector<const Function *> list;
+    for (auto &f : *m) if (visible(f)) list.push_back(&f);
+    std::sort(list.begin(), list.end(), [](auto a, auto b) { return a->getName() < b->getName(); });
     std::string result;
-    for (auto name : list) { result.append(name.str()); result.push_back('\n'); }
+    for (const auto *f : list) {
+        // The format may be installed later. Record the ABI without guessing
+        // which of the package's ordinary library exports will be selected.
+        if (!portable && entryABI(*f, 3)) result.push_back('@');
+        result.append(f->getName().str());
+        result.push_back('\n');
+    }
     if (result.size() >= cap) return job.reject("Symbol buffer too small");
     std::memcpy(names, result.c_str(), result.size() + 1);
     return 1;

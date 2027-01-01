@@ -1,4 +1,4 @@
-// Cutrans 0.46 · The editor's visible time interval, in seconds.
+// Cutrans 0.49 · The editor's visible time interval, in seconds.
 #pragma once
 #include "Canvas.h"
 #include "media/Location.h"

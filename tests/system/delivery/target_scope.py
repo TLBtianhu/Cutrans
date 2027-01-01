@@ -266,7 +266,7 @@ def exercise(release, work):
     sys.path.insert(0, str(release / "SDK"))
     from client import Client, install_services
     home = work / "profile"
-    host = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     shelf = release / "Plugins"
     env = dict(os.environ, HOME=str(work), CFFIXED_USER_HOME=str(work), TMPDIR=str(work) + "/",
                CUTRANS_HOME=str(home), CUTRANS_PROVIDERS="{}")
@@ -278,7 +278,7 @@ def exercise(release, work):
     with client as c:
         meter = ReplyMeter(c.process.stdout)
         c.process.stdout = meter
-        for name in ("ct.timeline", "ct.media", "ct.speech", "ct.listen", "ct.singing.voice", "ct.score.sheet",
+        for name in ("ct.timeline", "ct.media", "ct.mlx", "ct.speech.asr", "ct.listen", "ct.singing.voice", "ct.score.sheet",
                      "ct.singing", "ct.singing.editor", "ct.subtitle", "ct.subtitle.editor"):
             path = shelf / (name + ".cti")
             assert c.call("install", path=str(path))["name"] == name

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.decode.image",
   "title": "图片解码",
   "description": "缩放静态图片，或从影片提取一帧。",

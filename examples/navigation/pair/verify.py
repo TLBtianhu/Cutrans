@@ -14,7 +14,7 @@ sdk = root / "SDK"
 sys.path.insert(0, str(sdk))
 from client import Client, ToolError, install_services
 
-gui = root / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+gui = root / "Cutrans 0.49.app/Contents/MacOS/cutrans"
 cmd = gui.with_name("cutrans-headless")
 proof = Path(os.environ["CUTRANS_PROOF_DIR"])
 env_name = "校样"

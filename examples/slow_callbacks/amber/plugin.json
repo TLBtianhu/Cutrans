@@ -1,5 +1,5 @@
 {
-  "name":"amber.strand", "abi":46, "title":"琥珀串样", "icon":"shape",
+  "name":"amber.strand", "abi":49, "title":"琥珀串样", "icon":"shape",
   "description":"左右拖动决定珠数。三珠试样的画布故意等待五秒，供并发测试。",
   "formats":{"amber.recipe":{"present":"value"}},
   "projection":"amber.recipe",

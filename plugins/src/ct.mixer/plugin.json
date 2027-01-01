@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.mixer",
   "title": "多轨混音台",
   "description": "多声道路由、空间定位、插入处理、编组与侧链、自动化及分轨导出",
@@ -688,8 +688,10 @@
       }
     },
     "stems": {
-      "title": "导出分轨 WAV",
+      "title": "分轨 WAV",
+      "description": "每条输入轨写一份浮点 WAV。生成素材时样本总量限 256 MiB，长段请导出到目录。",
       "background": true,
+      "output": true,
       "args": {
         "type": "object",
         "fields": {
@@ -708,7 +710,7 @@
             "title": "时长",
             "type": "number",
             "min": 0.001,
-            "max": 120,
+            "max": 86400,
             "default": 1,
             "unit": "s",
             "display": {

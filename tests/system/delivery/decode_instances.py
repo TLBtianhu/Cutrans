@@ -85,7 +85,7 @@ def check(owner, a, b, paths, shared):
     report, results = {}, {}
 
     def snapshot(label, count):
-        info = owner.call("runtime.resources")
+        info = owner.call("runtime.resources", instances="all")
         assert info["device"]["starts"] == info["leases"] == 0, info
         assert len(info["entries"]) == (count if shared else 0), info
         for entry in info["entries"]:
@@ -234,14 +234,18 @@ def check_limits(owner, a, b, paths, budget, expected):
         assert stats["knownBytes"] == (size if fits else 0) and stats["managedBytes"] == (40 if fits else 0)
         assert stats["idle"] == stats["unknownCount"] == int(fits)
         assert not stats["leases"] and not stats["scratch"]["bytes"]
-        history.append({k: stats[k] for k in ("requests", "creates", "hits", "failures", "rejected",
+        history.append({k: stats[k] for k in ("requests", "creates", "hits", "failures", "rejected", "allocationDenied",
                                                "evictions", "destroys", "bytes", "managedBytes", "knownBytes", "peakBytes",
                                                "unknownCount", "scratch", "detached")})
     if fits:
         assert [h["creates"] for h in history] == [1, 1, 2, 3], history
+        assert not stats["failures"] and not stats["allocationDenied"], stats
         assert stats["evictions"] == 2 and stats["hits"] == 1, stats
     else:
-        assert stats["peakBytes"] == 40 and stats["failures"] == 4 and not stats["creates"], stats
+        # The lease reports a budget refusal, even when the first allocation
+        # fitted and only the account for the encoded bytes was denied.
+        assert stats["peakBytes"] == 40 and not stats["creates"], stats
+        assert stats["failures"] == stats["allocationDenied"] == 4 and not stats["rejected"], stats
         assert stats["detached"]["peakBytes"] >= size, stats
     trimmed = close_readers(owner, (original, other, changed))
     assert trimmed == int(fits)

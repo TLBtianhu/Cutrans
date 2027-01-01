@@ -49,6 +49,7 @@ def check_idle(result, sizes):
     assert cache["currentBytes"] == cache["tableBytes"] + cache["inFlightBytes"]
     assert cache["currentBytes"] <= cache["peakBytes"] <= cache["limitBytes"]
     assert cache["sharedBytes"] <= min(cache["currentBytes"], cache["outputBytes"])
+    assert cache["uniqueBytes"] == cache["currentBytes"] + cache["outputBytes"] - cache["sharedBytes"]
     assert cache["outputBytes"] <= cache["outputPeakBytes"]
 
 
@@ -94,9 +95,9 @@ def session(work, source, reference, seal):
             def mark(label, trim=False, level=None):
                 start = time.monotonic_ns()
                 if level is not None:
-                    result = owner.call("runtime.trim", level=level)
+                    result = owner.call("runtime.trim", level=level, instances="all")
                 else:
-                    result = owner.call("runtime.trim" if trim else "runtime.resources")
+                    result = owner.call("runtime.trim" if trim else "runtime.resources", instances="all")
                 elapsed = time.monotonic_ns() - start
                 check_idle(result, sizes)
                 assert not result["scratch"]["bytes"] and not result["scratch"]["leaks"]

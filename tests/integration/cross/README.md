@@ -16,7 +16,7 @@ python3 -B tools/dev_task.py space
 python3 -B tools/dev_task.py start verify-portable
 python3 -B tools/dev_task.py run verify-portable -- bash -ec '
     d="$CUTRANS_SCRATCH_DIR"
-    release="$PWD/out/releases/Cutrans 0.46 · 构建 109"
+    release="$PWD/out/releases/Cutrans 0.49 · 构建 116"
     sdk="$release/SDK"
     mac="$release/Runtime/libcutrans-llvm.dylib"
     python3 -B tools/build/portable/linux.py

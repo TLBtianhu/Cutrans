@@ -2,12 +2,78 @@
 
 从仓库根按 [AGENTS.md](../../AGENTS.md) 注册新任务。下列测试把临时用户、缓存和测试包写入托管目录。证据在该任务的 proof 下。已回收的任务只供读记录。[性能对照](../performance/README.md)单独安排。首次编译混合语言包时还需[指定平台的工具链](../../sdk/docs/Platforms.md)。主程序日常执行无需这些开发工具。
 
-## 多现场、视图与位置
+## 0.49 的可选实现与短试听
 
-以下 `$d` 指向同批发行目录，当前为 `out/releases/Cutrans 0.46 · 构建 109`。`$TASK` 是已登记的任务名。可以逐项执行下面的脚本，或用这组命令连续检查七项行为。
+先核对[实现选择](../../sdk/docs/Capabilities.md)和[发声约定](../../sdk/docs/Speech.md)。按[六组独立接入](../authors/README.md)准备互相隔离的作者目录。换算法时留存上层 `ct.tts.cti` 原始字节。运行后要对比采样内容、撤销、重开和实际的包依赖。仅凭模型名称改变无法验收。
 
 ```sh
-d="out/releases/Cutrans 0.46 · 构建 109"
+d="out/releases/Cutrans 0.49 · 构建 116"
+for test in editing/action_forms editing/menu_refresh desktop/value_readout desktop/diagnostic_detail; do
+    python3 -B tools/dev_task.py run "$TASK" -- env CUTRANS_SERVICES="$PWD/$d/Plugins" python3 -B "tests/system/$test.py" || exit 1
+done
+for test in resources/voice_provider desktop/runtime_resources playback/audition playback/cancel_instance; do
+    python3 -B tools/dev_task.py run "$TASK" -- python3 -B "tests/system/$test.py" --release "$d" || exit 1
+done
+```
+
+第一组声音测试只需出厂插件和本机系统语音。另有本地模型时，把 `MODELS` 指向权重包自己的 `files` 目录。下面两条会临时打包权重、生成声音并在卸载后读回已采纳结果。权重不在源码仓库。
+
+```sh
+for test in voice_resources voice_gui; do
+    python3 -B tools/dev_task.py run "$TASK" -- python3 -B "tests/system/resources/$test.py" --release "$d" --packages "$d/Packages" --models "$MODELS" || exit 1
+done
+```
+
+用[定长测试](../system/playback/audition.py)核对实际交付的样本数，包括静音和末尾不足一块的情况。用[停播测试](../system/playback/cancel_instance.py)检查未出声时的取消是否到达构造函数、第二人能否接手。按墙钟播放 0.3 秒后暂停另用[设备复用测试](../system/playback/device_reuse.py)，避免把设备准备时间计入已交付的内容。
+
+## 构建 116 的调用、实例和准备
+
+前一轮的[六组复验](packages/author_suite.py)仍可单独运行。下面的每一条测试命令都使用临时用户。计时请分开运行，避免争用音频设备或本机编译器。
+
+```sh
+d="out/releases/Cutrans 0.49 · 构建 116"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/integration/packages/kit.py
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/packages/backend_replace.py --release "$d"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/desktop/script_sync.py
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/evaluation/preparation.py --release "$d" --gui
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/evaluation/instance_handoff.py --release "$d"
+python3 -B tools/dev_task.py run "$TASK" -- env CUTRANS_SERVICES="$PWD/$d/Plugins" python3 -B tests/system/environment/diagnostics.py
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/delivery/decode_instances.py --release "$d"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/authors/editor_handoff/verify.py "$d"
+```
+
+[替换测试](../system/packages/backend_replace.py)分别换底层代码和附件，比较上层 CTI、作品字节、机器码缓存、真实输出以及重启后的实例。另测一字节预算差和普通构造错误。多操作者交接时用 `sync` 与 `automation.Pause`，核实实际修订和计算结果。
+
+## 构建 116 的来源、事务与文件交付
+
+在独立任务中使用当前的签名目录。下列测试分别覆盖联合改动、离线修改、换源后的导航、局部处理、实际图形交互和五种文件。全量回归也会检查目录和取样影响。另见[六组作者测试](../authors/README.md)和[性能对照](../performance/README.md)。
+
+```sh
+d="out/releases/Cutrans 0.49 · 构建 116"
+exe="$d/Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/environment/member_origins.py "$exe" "$d/Runtime/libcutrans-llvm.dylib"
+for script in editing/transactions navigation/forwarded evaluation/local_effects; do
+    python3 -B tools/dev_task.py run "$TASK" -- python3 -B "tests/system/$script.py" --release "$d" || exit 1
+done
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/desktop/insert_plugin.py
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/desktop/review_content.py
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/desktop/value_readout.py
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/editing/menu_refresh.py
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/resources/resource_choices.py "$d/Cutrans 0.49.app/Contents/MacOS/cutrans" "$exe" "$d/Runtime/libcutrans-llvm.dylib"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/desktop/output_framing.py
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/delivery/output_files.py --release "$d" --large
+```
+
+展开[长结果](../system/desktop/value_readout.py)后先翻到末尾，保持结果编号，再由另一条连接改动取样内容。桌面应跟随新内容刷新，原连接用 `value.read` 还能把原修订的全文拼回，归还后再读应失败。
+
+[候选菜单](../system/editing/menu_refresh.py)在一万行中筛选同名项。只改另一个合成、同一来源的其他字段或同一行内不参与显示的数值时，`menuReused` 增加。首次打开和改名时，`menuReads` 各增加一次。这两个数字只统计当前检查器对展开菜单的复核与整份查询。脚本交接时间还包括跨进程提交、等待和绘制。另用[资源选择](../system/resources/resource_choices.py)在作品修订不变时停用并重新启用提供包，比较 GUI 和 MCP 的选项及重名标签。
+
+## 多现场、视图与位置
+
+以下 `$d` 指向同批发行目录，当前为 `out/releases/Cutrans 0.49 · 构建 116`。`$TASK` 是已登记的任务名。可以逐项执行下面的脚本，或用这组命令连续检查七项行为。
+
+```sh
+d="out/releases/Cutrans 0.49 · 构建 116"
 (
     for test in views/entries views/missing views/identity views/geometry views/dynamic views/entry_controls navigation/switch_target; do
         python3 -B tools/dev_task.py run "$TASK" -- python3 -B "tests/system/$test.py" --release "$d" || exit 1
@@ -32,8 +98,9 @@ d="out/releases/Cutrans 0.46 · 构建 109"
 以下入口均可传 `--release "$d"`。
 
 - 用 [view_files.py](../system/views/view_files.py) 验证视图文档读写、批次冲突和进程恢复。[trail.py](../system/navigation/trail.py) 检查重开后的引用路径和中途改指。查询多解候选时，应保留原现场及其令牌，选择分支后再检查各层的 `returnEntry`。
+- 用 [forwarded.py](../system/navigation/forwarded.py) 验证沿用目录的逐级定位。换掉中间来源后，即使成员键和最终目录都相同，旧手势仍须失效。逐层核对原位返回的目标和深度，重开后检查旧选择已清空、原视图文件未改写。
 - 用 [home.py](../system/views/home.py) 检查首页继续编辑、双窗口和文本交接，再用 [presentation.py](../system/views/presentation.py) 核对自定义界面中的呈现和位置。
-- 用 [request.py](../system/evaluation/request.py) 核对格式声明的求值字段。用 [compute.py](../system/evaluation/compute.py) 从空用户开始验证纯计算。61 种合成的依赖合计 77 包。需要操作画布时，显式安装对应的编辑器包，例如 `ct.edit.editor` 提供 `ct.edit.editor/timeline`。
+- 用 [request.py](../system/evaluation/request.py) 核对格式声明的求值字段。用 [compute.py](../system/evaluation/compute.py) 从空用户开始验证纯计算。63 种合成的依赖合计 80 包。需要操作画布时，显式安装对应的编辑器包，例如 `ct.edit.editor` 提供 `ct.edit.editor/timeline`。
 
 ## 播放、图内目标与手势
 

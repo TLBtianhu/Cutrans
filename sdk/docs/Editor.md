@@ -16,7 +16,7 @@
 
 ```json
 {
-  "abi": 46, "name": "map.axes", "title": "地图坐标",
+  "abi": 49, "name": "map.axes", "title": "地图坐标",
   "viewTypes": {
     "range": {"type":"object", "fields":{
       "origin":{"type":"number","default":0},
@@ -93,7 +93,7 @@
 
 ```json
 {
-  "abi": 46,
+  "abi": 49,
   "name": "desk.dial",
   "title": "刻度工具",
   "requires": ["demo.dial"],
@@ -205,7 +205,7 @@ CTV ct_interact(CT *c, CTV values, CTV view, CTV event, CTV gesture) {
 
 ```json
 {
-  "abi":46, "name":"demo.pulse", "title":"测试脉冲",
+  "abi":49, "name":"demo.pulse", "title":"测试脉冲",
   "formats":{"demo.pcm":{"present":"audio","request":{"type":"object","fields":{
     "t":{"type":"number","default":0},
     "rate":{"type":"integer","min":1,"default":48000},

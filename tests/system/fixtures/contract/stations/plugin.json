@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "matrix.stations", "title": "测站表",
+  "abi": 49, "name": "matrix.stations", "title": "测站表",
   "formats": {"matrix.network": {
     "present": "value",
     "collections": {"stations": {"title": "测站", "hierarchy": true, "fields": {

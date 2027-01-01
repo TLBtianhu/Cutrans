@@ -131,8 +131,9 @@ pub const Chinese = struct {
                 row += 1;
             }
             const ids = try a.alloc(usize, polys);
+            try o.poll.check();
             if (self.session == null) self.session = try g2pw.Session.load(self.model);
-            try self.session.?.predict(a, tokens, positions, characters, probs, ids);
+            try self.session.?.predict(a, tokens, positions, characters, probs, ids, o.poll);
             for (ids, positions) |id, pos| {
                 const j = left + @as(usize, @intCast(pos)) - 1;
                 if (!c.eq(self.labels[id], "-")) phon[j] = lex.Syllable.parse(self.labels[id]);

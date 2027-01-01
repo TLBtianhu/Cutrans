@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "carry.gui",
   "title": "夜渡工作台",
   "services": ["gui"],

@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "matrix.gauge", "title": "测站目录读数", "requires": ["matrix.stations"],
+  "abi": 49, "name": "matrix.gauge", "title": "测站目录读数", "requires": ["matrix.stations"],
   "formats": {"matrix.gauge": {"present": "value", "request": {"type": "object", "fields": {
     "sample": {"type": "boolean"}
   }}}},

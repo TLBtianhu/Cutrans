@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"river.extent", "title":"地图取景",
+  "abi":49, "name":"river.extent", "title":"地图取景",
   "viewTypes":{"bounds":{"type":"object","title":"地图范围","fields":{
     "left":{"type":"number","title":"西界","default":0,"min":-10000,"max":10000,"unit":"m"},
     "middle":{"type":"number","title":"中央北坐标","default":20,"min":-10000,"max":10000,"unit":"m"},

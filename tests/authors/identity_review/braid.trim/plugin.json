@@ -1,0 +1,12 @@
+{
+  "abi": 49,
+  "name": "braid.trim",
+  "title": "切除带头",
+  "requires": ["braid.format"],
+  "projection": "braid.rolls",
+  "publish": {"rolls": {"source": "/input"}},
+  "schema": {"type": "object", "fields": {
+    "input": {"type": "ref", "title": "带卷来源", "format": "braid.rolls", "required": true, "locate": "identity"},
+    "loss": {"type": "integer", "title": "每卷去除", "min": 0, "max": 10000000, "unit": "mm", "default": 10}
+  }}
+}

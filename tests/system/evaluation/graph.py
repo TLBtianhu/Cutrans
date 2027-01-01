@@ -43,6 +43,8 @@ def check(exe, runtime, tmp):
             call(operation, **kw)
         except ToolError as exc:
             assert error in exc.payload["message"], exc
+            if error == "HierarchyCycle":
+                assert "/parts/@top/parent · 上级 left" in exc.payload["message"], exc
         else:
             raise AssertionError((operation, error, kw))
         assert state() == before and disk.files(path) == saved, error

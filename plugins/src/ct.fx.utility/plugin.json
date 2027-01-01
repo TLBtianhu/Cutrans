@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.utility",
   "title": "增益与声道",
   "description": "调音量、左右平衡、相位和声道走向，也能把一侧推迟几毫秒。",

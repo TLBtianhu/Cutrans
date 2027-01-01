@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.plate.editor",
   "title": "板式混响编辑器",
   "description": "在板式混响中显示混响衰减。",

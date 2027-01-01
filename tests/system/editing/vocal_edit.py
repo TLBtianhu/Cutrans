@@ -156,7 +156,7 @@ def desktop_test(exe, env, work, connect, song, final):
 def exercise(options, work):
     root = options.release
     folder = root / "Plugins"
-    host = (options.bin or root / "Cutrans 0.46.app/Contents/MacOS") / "cutrans-headless"
+    host = (options.bin or root / "Cutrans 0.49.app/Contents/MacOS") / "cutrans-headless"
     sys.path.insert(0, str(options.sdk or root / "SDK"))
     from client import Client, ToolError, install_services
     from packages.music import recording  # Synthetic single-phoneme signal, no prerecorded material.

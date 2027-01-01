@@ -20,7 +20,7 @@ HIGHEST = 9_007_199_254_740_991
 def check(release, work):
     sys.path.insert(0, str(release / "SDK"))
     from client import Client
-    binary = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    binary = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     frozen = json.loads((release / "frozen.json").read_bytes())
     assert sha256(binary.read_bytes()).hexdigest() == frozen["headless"]
     subprocess.run(["/usr/bin/codesign", "--verify", "--strict", binary], check=True)

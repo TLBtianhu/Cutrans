@@ -11,9 +11,9 @@ from tempfile import TemporaryDirectory
 import time
 
 source = Path(__file__).resolve().parent
-dist = Path(os.getenv("CUTRANS_RELEASE", "out/releases/Cutrans 0.46 · 构建 109")).resolve()
+dist = Path(os.getenv("CUTRANS_RELEASE", "out/releases/Cutrans 0.49 · 构建 116")).resolve()
 sdk = dist / "SDK"
-exe = dist / "Cutrans 0.46.app/Contents/MacOS"
+exe = dist / "Cutrans 0.49.app/Contents/MacOS"
 host, desktop = exe / "cutrans-headless", exe / "cutrans"
 sys.path.insert(0, str(sdk))
 from client import Client, install_services
@@ -160,7 +160,7 @@ class Studio:
 
 def exercise(work):
     report = dict(scenarios=[4], desktop=digest(desktop), host=digest(host),
-                  sdk=digest(dist / "Cutrans-SDK-0.46.zip"), captures={})
+                  sdk=digest(dist / "Cutrans-SDK-0.49.zip"), captures={})
     packages = pack(work)
     report["packed"] = {k: digest(v) for k, v in packages.items()}
     home = work / "switch"

@@ -390,7 +390,7 @@ def main():
     editor = args.editor.resolve() if args.editor else packages / "ct.edit.editor.cti"
     sys.path.insert(0, str(release / "SDK"))
     from client import Client, install_services
-    gui = release / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+    gui = release / "Cutrans 0.49.app/Contents/MacOS/cutrans"
     host = gui.with_name("cutrans-headless")
     proof = Path(os.environ["CUTRANS_PROOF_DIR"]) / "edit-grid"
     proof.mkdir(exist_ok=True)

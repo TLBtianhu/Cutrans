@@ -4,12 +4,13 @@ extern fn sheet_close(raw: *ct.CT, pixels: [*]const u8, ticket: ?*anyopaque) voi
 
 export fn ct_render(raw: *ct.CT, values: ct.Value) ct.Value {
     const c = ct.Call{ .raw = raw };
+    const provider = c.linked("glass.sheet") orelse return null;
     const w: usize = @intFromFloat(c.number(c.request(), "width"));
     const h: usize = @intFromFloat(c.number(c.request(), "height"));
     const tone: u8 = @intFromFloat(c.number(values, "tint"));
     var token: ?*anyopaque = null;
-    const sheet = sheet_open(raw, tone, &token) orelse return c.fail("色表不可用");
-    defer sheet_close(raw, sheet, token);
+    const sheet = sheet_open(provider.raw, tone, &token) orelse return c.fail("色表不可用");
+    defer sheet_close(provider.raw, sheet, token);
     const output = c.buffer(w * h * 4) orelse return null;
     for (0..h) |y| {
         if (c.cancelled()) return null;

@@ -49,7 +49,7 @@ def pack(work):
                   choice=dict(type="member", source="/source", collection="items"),
                   items=dict(type="array", identity=True, default=rows,
                              items=dict(type="object", fields=dict(value=dict(type="integer")))))
-    manifest = dict(abi=46, name="test.validation", title="Validation",
+    manifest = dict(abi=49, name="test.validation", title="Validation",
                     schema=dict(type="object", fields=fields),
                     projection="test.elements",
                     formats={"test.elements": dict(present="value", collections={"items": {"title": "items"}})},

@@ -1,5 +1,5 @@
 {
-  "abi":46,"name":"lab.diffusion","title":"扩散场采样","icon":"number",
+  "abi":49,"name":"lab.diffusion","title":"扩散场采样","icon":"number",
   "formats":{"lab.window":{"present":"value"}},
   "projection":"lab.window",
   "schema":{"type":"object","fields":{

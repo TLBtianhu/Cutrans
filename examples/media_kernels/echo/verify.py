@@ -5,7 +5,7 @@ from baseline import setup, sha, independent, HERE, INPUT
 
 RELEASE=Path(os.environ['RELEASE'])
 SDK=RELEASE/'SDK'
-DESK=RELEASE/'Cutrans 0.46.app/Contents/MacOS/cutrans'
+DESK=RELEASE/'Cutrans 0.49.app/Contents/MacOS/cutrans'
 EXE=DESK.with_name('cutrans-headless')
 PROOF=Path(os.environ['CUTRANS_PROOF_DIR'])
 sys.path.insert(0,str(SDK))
@@ -16,7 +16,7 @@ EDITOR=PLUGIN+'/scope'
 ENV='Echo'
 BASELINE=HERE/'baseline.json'
 BASE=json.loads(BASELINE.read_text())
-report=dict(host=sha(EXE),desktop=sha(DESK),sdk=sha(RELEASE/'Cutrans-SDK-0.46.zip'),
+report=dict(host=sha(EXE),desktop=sha(DESK),sdk=sha(RELEASE/'Cutrans-SDK-0.49.zip'),
             baseline=sha(BASELINE),packages={},gui={},mcp={})
 def digest(data): return hashlib.sha256(data).hexdigest()
 def milliseconds(start): return (time.perf_counter_ns()-start)/1e6

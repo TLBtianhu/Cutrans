@@ -1,12 +1,16 @@
-# 用 Zig 开发 Cutrans 0.46.0 插件
+# 用 Zig 开发 Cutrans 0.49.0 插件
 
-构建 109 使用 ABI 46。ABI 规定应用和插件之间的函数签名、参数次序和类型。清单的 `abi` 必须是整数 46。联调时使用同一构建的应用、运行组件、SDK 和依赖包。接口范围见[公开约定](docs/Contract.md)，独立接入从[作者说明](Claude.md)开始。
+需要从多个插件中选择实现时，先读[选择实现](docs/Capabilities.md)、[语音合成](docs/Speech.md)和[函数声明](docs/Calls.md)。
+
+构建 116 使用 ABI 49。ABI 规定应用和插件之间的函数签名、参数次序和类型。清单的 `abi` 必须是整数 49。联调时使用同一构建的应用、运行组件、SDK 和依赖包。接口范围见[公开约定](docs/Contract.md)，独立接入从[作者说明](Claude.md)开始。
 
 只拿到 SDK 就可以编译和模拟插件。用 `plugin.json` 声明能力，`plugin.zig` 写算法和入口。只有声明、没有代码的格式包可以省略 `plugin.zig`。请保留完整 SDK，把你要修改的示例包单独复制到自己的工作区。
 
 | 需要做的事 | 从 SDK 根目录找 |
 | --- | --- |
 | 写 Zig 插件、核对 C 类型 | [api/Cutrans.zig](api/Cutrans.zig)、[api/Cutrans.h](api/Cutrans.h)。声音、分层和媒体接口也在 `api/` 下 |
+| 绑定公共库、切换实现 | [调用身份](docs/Calls.md)、[离线联调](docs/Mock.md)、[预热](docs/Preparation.md) |
+| 让桌面与外部操作者按顺序交接 | [桌面脚本](docs/Automation.md)、[同步点](automation.py) |
 | 减少重复初始化、按需借用与回收 | [运行实例](docs/Instances.md)和[设备与试听](docs/Monitoring.md) |
 | 查声明和取值范围 | [docs/Spec.md](docs/Spec.md)、[protocol.py](protocol.py)、[validator/](validator/) |
 | 打包、模拟、整理多平台产物、连接运行时 | [pack.py](pack.py)、[mock.py](mock.py)、[bundle.py](bundle.py)、[client.py](client.py)。打包器自动加载 `tools/` 中的辅助脚本 |
@@ -73,7 +77,7 @@ for target in aarch64-linux-gnu x86_64-linux-gnu; do
 done
 ```
 
-还可用 `aarch64-macos`、`x86_64-windows-msvc`，详见[目标与分发](docs/Platforms.md)。每份安装包只带本包的位码。`--lib` 提供依赖的公开清单，不会合并安装包。跨目标编译成功后仍需在对应平台的运行组件中验证。若只想在作者目录里共享 Zig 源码，可在包的 `build.json` 中写 `{"modules":{"shared":"../common.zig"}}`，然后用 `@import("shared")`。公共源码随使用者编译，不单独安装。需要独立升级的函数库采用 `requires` 和 `link`。
+还可用 `aarch64-macos`、`x86_64-windows-msvc`，详见[目标与分发](docs/Platforms.md)。每份安装包只带本包的位码。打包时 `--lib` 可传包目录或已编译的 CTI，例如 `--lib "$out/demo.scale.cti"`。打包器校验依赖，交付时按包分别安装。模拟执行需要依赖的源码目录。跨目标编译成功后仍需在对应平台的运行组件中验证。若只想在作者目录里共享 Zig 源码，可在包的 `build.json` 中写 `{"modules":{"shared":"../common.zig"}}`，然后用 `@import("shared")`。公共源码随使用者编译，不单独安装。需要独立升级的函数库采用 `requires` 和 `link`。
 
 ## 按需要查阅
 
@@ -99,7 +103,7 @@ done
 
 ## 连到桌面
 
-**第一次连接**　可单独移动整个 `Cutrans 0.46.app`。桌面和 `Contents/MacOS/cutrans-headless` 均使用应用内的 LLVM 组件，无需设置 `CUTRANS_RUNTIME` 或安装开发工具链。只有在应用外单独运行裸程序时才需要指定库文件，例如在发行目录运行 `export CUTRANS_RUNTIME="$PWD/Cutrans 0.46.app/Contents/Resources/Runtime/libcutrans-llvm.dylib"`。库文件旁须有同名的 `.sha256` 文件。查询引用候选用 [candidates](docs/Objects.md#查询表单候选)，启动试听见[播放器选择](docs/Runtime.md#选择播放器)，桌面脚本见[窗口操作](docs/Automation.md)。
+**第一次连接**　可单独移动整个 `Cutrans 0.49.app`。桌面和 `Contents/MacOS/cutrans-headless` 均使用应用内的 LLVM 组件，无需设置 `CUTRANS_RUNTIME` 或安装开发工具链。只有在应用外单独运行裸程序时才需要指定库文件，例如在发行目录运行 `export CUTRANS_RUNTIME="$PWD/Cutrans 0.49.app/Contents/Resources/Runtime/libcutrans-llvm.dylib"`。库文件旁须有同名的 `.sha256` 文件。查询引用候选用 [candidates](docs/Objects.md#查询表单候选)，启动试听见[播放器选择](docs/Runtime.md#选择播放器)，桌面脚本见[窗口操作](docs/Automation.md)。
 
 空配置下可直接用首页或 `run --isolated` 安装本地包。把 `CUTRANS` 设为应用中 `Contents/MacOS/cutrans-headless` 的绝对路径。用前文的 `out` 测试，以下命令只写新建的临时配置。
 

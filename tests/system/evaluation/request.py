@@ -129,7 +129,7 @@ def build(sdk, work):
     def pack(name, source, **manifest):
         folder = work / name
         folder.mkdir()
-        spec = dict(abi=46, name=name, title=name, **manifest)
+        spec = dict(abi=49, name=name, title=name, **manifest)
         (folder / "plugin.json").write_text(json.dumps(spec))
         if source:
             (folder / "plugin.c").write_text('#include "Cutrans.h"\n' + source)

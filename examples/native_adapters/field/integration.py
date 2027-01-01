@@ -19,7 +19,7 @@ import zlib
 from check import FLAGS, ROOT, PROOF, summary, rpc, stop
 
 SDK = Path(sys.argv[1]).resolve()
-BIN = SDK.parent/'Cutrans 0.46.app/Contents/MacOS'
+BIN = SDK.parent/'Cutrans 0.49.app/Contents/MacOS'
 HOST, DESKTOP = BIN/'cutrans-headless', BIN/'cutrans'
 sys.path.insert(0, str(SDK))
 from client import install_services, Client, ToolError
@@ -402,7 +402,7 @@ def validate(tmp):
     footprint=dict(kernel_changed=0,standalone_changed=0,adapter=added['plugin.c']['lines'],
                    manifest=added['plugin.json']['lines'],tests=sum(added[k]['lines'] for k in ('probe.h','integration.py')))
     version = plistlib.loads((BIN.parent/'Info.plist').read_bytes())
-    report=dict(**artifacts,package_sha256=packages,abi=46,build=int(version['CFBundleVersion']),plugin='field.currents',
+    report=dict(**artifacts,package_sha256=packages,abi=49,build=int(version['CFBundleVersion']),plugin='field.currents',
                 files=added,added_lines=footprint,baseline_sha256=digest(PROOF/'baseline.json'),
                 rgb_sha256_series=BASELINE['rgb_sha256_series'],gui=interaction,production=clean,
                 paired=measures,

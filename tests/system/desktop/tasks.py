@@ -30,7 +30,7 @@ def main():
         av = root / "av"
         av.mkdir()
         manifest = {
-            "name": "test.proof", "title": "校样", "abi": 46,
+            "name": "test.proof", "title": "校样", "abi": 49,
             "formats": {"test.media": {"present": "av", "request": {
                 "type": "object", "fields": {
                     "t": {"type": "number", "default": 0},

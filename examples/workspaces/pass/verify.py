@@ -9,9 +9,9 @@ import sys
 import tempfile
 
 source = Path(__file__).resolve().parent
-release = Path("out/releases/Cutrans 0.46 · 构建 109").resolve()
+release = Path("out/releases/Cutrans 0.49 · 构建 116").resolve()
 sdk = release / "SDK"
-desktop = release / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+desktop = release / "Cutrans 0.49.app/Contents/MacOS/cutrans"
 host = desktop.with_name("cutrans-headless")
 proof = Path(os.environ["CUTRANS_PROOF_DIR"])
 sandbox = tempfile.TemporaryDirectory(dir=os.environ["CUTRANS_SCRATCH_DIR"])
@@ -27,7 +27,7 @@ def digest(path):
 
 
 report = dict(ok=False, scenarios=[7], desktop=digest(desktop), host=digest(host),
-              sdk=digest(release / "Cutrans-SDK-0.46.zip"))
+              sdk=digest(release / "Cutrans-SDK-0.49.zip"))
 print(work, flush=True)
 services = ["gui", "schema", "canvas", "mcp"]
 packages = ["pass.sky", "pass.ridge", "pass.schema", "pass.canvas", "pass.gui", "pass.mcp"]

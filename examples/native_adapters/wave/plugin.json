@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"quietspan.expand", "title":"QuietSpan 对白扩展器", "icon":"effect",
+  "abi":49, "name":"quietspan.expand", "title":"QuietSpan 对白扩展器", "icon":"effect",
   "description":"衰减停顿中的底噪，左右声道共用增益。请连接单声道或立体声来源。",
   "requires":["ct.media"], "projection":"ct.audio",
   "schema":{"type":"object","fields":{

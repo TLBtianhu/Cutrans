@@ -1,5 +1,5 @@
 {
-  "abi":46,"name":"demo.readout","title":"百分比读数","requires":["demo.dial"],
+  "abi":49,"name":"demo.readout","title":"百分比读数","requires":["demo.dial"],
   "formats":{"demo.report":{"present":"value"}},"projection":"demo.report",
   "schema":{"type":"object","fields":{"source":{"type":"ref","format":"demo.level","required":true}}}
 }

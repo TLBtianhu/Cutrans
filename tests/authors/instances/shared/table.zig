@@ -21,14 +21,17 @@ pub fn render(raw: *ct.CT, values: ct.Value, comptime sample: fn (Reader, u32, u
     var phase: u8 = @intFromFloat(c.number(values, "phase"));
     const x: u32 = @intFromFloat(c.number(c.request(), "x"));
     const y: u32 = @intFromFloat(c.number(c.request(), "y"));
-    const lease = c.acquire(.{
-        .provider = "lab.table",
+    const table = c.linked("lab.table") orelse return null;
+    var status: ct.InstanceStatus = .unavailable;
+    const lease = table.acquire(.{
+        .status = &status,
         .kind = "rings/3072/u32/1",
         .key = std.mem.asBytes(&phase),
         .mode = .shared,
     }, &phase, grid_create, grid_drop);
     defer if (lease) |held| held.release();
-    if (c.cancelled()) return null;
+    if (status == .cancelled or c.cancelled()) return null;
+    if (lease == null and status != .budget) return c.fail("无法借用积分表");
     const reader = Reader{ .phase = phase, .lease = lease };
     // A diagnostic request cross-checks every pixel while the lease is live.
     // It gives the test two overlapping readers without a timing delay in the plugin.

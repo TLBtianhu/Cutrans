@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "orbit.desk", "title": "沧海 · 片头对版",
+  "abi": 49, "name": "orbit.desk", "title": "沧海 · 片头对版",
   "viewTypes": {"window": {"type":"object", "fields":{
     "first": {"type":"number","default":0},
     "span": {"type":"number","min":0.001,"default":10}

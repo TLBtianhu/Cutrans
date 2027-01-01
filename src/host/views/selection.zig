@@ -14,6 +14,8 @@ const bindings = @import("bindings.zig");
 const Graph = @import("../evaluation/evaluate.zig").Graph;
 const Slot = @import("slot.zig").Slot;
 const Arena = std.heap.ArenaAllocator;
+const origins = @import("member_sources.zig");
+const Reads = @import("../editing/reads.zig").Reads;
 
 pub fn checked(g: *Graph, spec: V, settings: ?V, values: V) !V {
     const out = try schema.normalizeAt(g.a, spec, settings, values, g.detail);
@@ -114,21 +116,38 @@ test "a captured child selection owns its key across schema unload" {
     try t.expectEqualStrings("", try j.str(settings, "child"));
 }
 
-// A public member is identified by its source composition as well as the key.
-// An equally named member on a replacement source is a different selection.
-pub fn sourceIds(a: A, spec: V, values: V) !V {
+pub fn sourceIds(g: *Graph, spec: V, values: V) !V {
     var out = j.empty;
-    try collectSources(a, spec, values, &out);
+    try collectSources(g, spec, values, &out);
     return out;
 }
-fn collectSources(a: A, spec: V, values: V, out: *V) anyerror!void {
+fn collectSources(g: *Graph, spec: V, values: V, out: *V) anyerror!void {
     if (j.get(spec, "source")) |source| {
         const path = try j.text(source);
         if (path.len < 2 or path[0] != '/') return error.InvalidMemberSource;
-        try out.object.put(a, path, try field(values, path[1..]));
+        const collection = try j.str(spec, "collection");
+        const name = try merge.sourceKey(g.a, path, collection);
+        if (out.object.contains(name)) return;
+        const id = try j.number(try field(values, path[1..]));
+        try out.object.put(g.a, name, try origins.chain(g.a, g.snapshot, g.modules, id, collection));
     }
-    if (j.get(spec, "fields")) |fields| for (fields.object.values()) |child| try collectSources(a, child, values, out);
-    if (j.get(spec, "items")) |child| try collectSources(a, child, values, out);
+    if (j.get(spec, "fields")) |fields| for (fields.object.values()) |child| try collectSources(g, child, values, out);
+    if (j.get(spec, "items")) |child| try collectSources(g, child, values, out);
+}
+
+/// An editor can act solely on a retained key, without querying the catalog
+/// again. Carry that key's binding from the hit through the final release.
+pub fn trackSources(reads: *Reads, spec: V, settings: V) anyerror!void {
+    if (j.get(spec, "source")) |source| {
+        if (settings == .string and settings.string.len != 0)
+            try reads.member(reads.id, try j.text(source), try j.str(spec, "collection"));
+    } else if (j.get(spec, "fields")) |fields| {
+        for (fields.object.keys(), fields.object.values()) |name, child| {
+            try trackSources(reads, child, j.get(settings, name) orelse continue);
+        }
+    } else if (j.get(spec, "items")) |child| {
+        for (try j.list(settings)) |item| try trackSources(reads, child, item);
+    }
 }
 
 // Only repair retained selections. Reject a bad key explicitly supplied by
@@ -169,7 +188,7 @@ const Repair = struct {
         if (value != .string or value.string.len == 0) return value;
         const kind = try j.str(spec, "type");
         if (eq(kind, "member")) {
-            const path = try j.str(spec, "source");
+            const path = try merge.sourceKey(a, try j.str(spec, "source"), try j.str(spec, "collection"));
             if (!merge.equal(j.get(self.old, path) orelse .null, try field(self.sources, path))) return j.string("");
             _ = checked(self.g, spec, value, self.values) catch |err| switch (err) {
                 error.DanglingMember, error.DisconnectedMember => return j.string(""),

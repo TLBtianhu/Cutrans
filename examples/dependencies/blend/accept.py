@@ -12,7 +12,7 @@ import zlib
 
 root = Path(sys.argv[1]).resolve()
 sdk = root / "SDK"
-programs = root / "Cutrans 0.46.app/Contents/MacOS"
+programs = root / "Cutrans 0.49.app/Contents/MacOS"
 source = Path(__file__).resolve().parent
 proof = Path(os.environ["CUTRANS_PROOF_DIR"]).resolve()
 sys.path.insert(0, str(sdk))

@@ -1,8 +1,9 @@
 {
   "modules": {
+    "output": "../../shared/output/Writer.zig",
     "hearing": "../../shared/listen/Listen.zig",
     "shift": "../../shared/timing/Shift.zig",
-    "speech": "../../shared/speech/Speech.zig",
+    "recognition": "../../shared/speech/Recognition.zig",
     "caption": "../../shared/text/Caption.zig"
   }
 }

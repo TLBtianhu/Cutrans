@@ -35,7 +35,7 @@ def trial(release, tmp):
     sdk = release/"SDK"
     sys.path.insert(0, str(sdk))
     from client import Client, install_services
-    binary = release/"Cutrans 0.46.app/Contents/MacOS"
+    binary = release/"Cutrans 0.49.app/Contents/MacOS"
     host = binary/"cutrans-headless"
     user = tmp/"profile"
     env = dict(os.environ, HOME=str(tmp), TMPDIR=str(tmp)+"/", CUTRANS_HOME=str(user), CFFIXED_USER_HOME=str(tmp))
@@ -48,7 +48,7 @@ def trial(release, tmp):
     source=tmp/"probe.size"
     source.mkdir()
     (source/"plugin.c").write_text(FORM)
-    (source/"plugin.json").write_text(json.dumps(dict(name=source.name,title="尺寸跟踪",abi=46,services=["schema"])))
+    (source/"plugin.json").write_text(json.dumps(dict(name=source.name,title="尺寸跟踪",abi=49,services=["schema"])))
     subprocess.run([sys.executable,"-B",sdk/"pack.py",source,tmp/"probe.cti"],check=True,env=env,cwd=tmp)
     with connect("isolated") as c:
         c.call("install",path=str(tmp/"probe.cti"))

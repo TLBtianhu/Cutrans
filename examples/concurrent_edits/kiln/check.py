@@ -8,7 +8,7 @@ sdk = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(sdk))
 from client import install_services, Client, ToolError
 
-bin_dir = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else sdk.parent / "Cutrans 0.46.app/Contents/MacOS"
+bin_dir = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else sdk.parent / "Cutrans 0.49.app/Contents/MacOS"
 exe = bin_dir / "cutrans-headless"
 proof = Path(os.environ["CUTRANS_PROOF_DIR"])
 name = "瓷窑试烧"

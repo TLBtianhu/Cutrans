@@ -136,21 +136,21 @@ pub fn write(c: ct.Call, v: V, s: *const scene.Scene) V {
     const text = json.bytes.items;
     const total = 28 + text.len + binary;
     if (total > std.math.maxInt(u32)) return c.fail("无法生成 GLB 目录或文件过大");
-    const dst = c.buffer(total) orelse return c.fail("无法分配 GLB 缓冲区");
+    var dst: @import("output") = .{ .call = c, .name = "scene.glb" };
+    defer dst.deinit();
     const header = [_]u32{ 0x46546c67, 2, @intCast(total), @intCast(text.len), 0x4e4f534a };
     const bin = [_]u32{ @intCast(binary), 0x004e4942 };
-    @memcpy(dst.bytes[0..20], std.mem.asBytes(&header));
-    @memcpy(dst.bytes[20..][0..text.len], text);
-    @memcpy(dst.bytes[20 + text.len ..][0..8], std.mem.asBytes(&bin));
+    dst.bytes(std.mem.asBytes(&header));
+    dst.bytes(text);
+    dst.bytes(std.mem.asBytes(&bin));
     for (s.tri.items, 0..) |t, index| {
-        if (index % 256 == 0 and c.cancelled()) return null;
+        if (index % 256 == 0 and !c.progress(scene.f(index) / scene.f(s.tri.items.len), "正在写入 GLB 网格")) return c.fail("已取消");
+        // Scene.build emits the faces of each mesh contiguously, in model order.
         const p = &group[t.mesh];
-        triangle(dst.bytes[28 + text.len + p.cursor ..], t);
+        if (dst.failed) return c.fail(dst.reason);
+        if (dst.pos() != 28 + text.len + p.cursor) return c.fail("GLB 网格顺序与目录不符");
+        triangle(dst.take(3 * stride) orelse return c.fail(dst.reason), t);
         p.cursor += 3 * stride;
     }
-    const next = c.clone(v) orelse return c.fail("无法保存 GLB 引用");
-    const id = c.store("scene.glb", dst.value);
-    if (id == 0) return c.fail("无法写入 GLB 素材");
-    if (!c.putNumber(next, "glb", scene.f(id))) return c.fail("无法创建 GLB 素材编号");
-    return next;
+    return dst.finish(v, "glb");
 }

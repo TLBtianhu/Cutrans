@@ -214,7 +214,7 @@ pub const Evidence = struct {
         return true;
     }
 
-    pub fn render(e: *Evidence, state: *State, a: j.A, registry: *Registry, pinned: *const Snapshot, monitor: ?Monitor, id: i64, first: i64, out: []Frame, detail: *?j.S) !void {
+    pub fn render(e: *Evidence, state: *State, a: j.A, registry: *Registry, pinned: *const Snapshot, monitor: ?Monitor, id: i64, first: i64, out: []Frame, detail: *?j.S, cancel: *const std.atomic.Value(bool)) !void {
         const snapshot = pinned.value;
         e.deinit();
         const deps = state.inputs orelse try Dependencies.create(pinned, &registry.modules);
@@ -224,6 +224,7 @@ pub const Evidence = struct {
         var graph = Graph{
             .access = .sequence,
             .sharing = .off,
+            .cancel = cancel,
             .a = a,
             .snapshot = snapshot,
             .pinned = pinned,

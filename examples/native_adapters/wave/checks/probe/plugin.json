@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"quietspan.probe", "title":"QuietSpan 逐样本核对",
+  "abi":49, "name":"quietspan.probe", "title":"QuietSpan 逐样本核对",
   "requires":["ct.media"], "projection":"quietspan.result",
   "formats":{"quietspan.result":{"present": "value", "request": {"type": "object", "fields": {
     "t": {"type":"number","default":0,"unit":"s"},

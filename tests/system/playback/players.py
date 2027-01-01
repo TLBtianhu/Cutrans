@@ -54,7 +54,7 @@ def exercise(work, home, host, desktop, sdk_root):
         adapter.mkdir()
         deps = ["ct.multitrack"] + (["demo.scale"] if missing else [])
         (adapter / "plugin.json").write_text(json.dumps(dict(
-            name=name, title=name, abi=46, requires=deps, player={"for": "ct.multitrack", "as": "audio"})))
+            name=name, title=name, abi=49, requires=deps, player={"for": "ct.multitrack", "as": "audio"})))
         # A distinctive, exactly representable level proves which provider ran.
         (adapter / "plugin.c").write_text("""
 #include "audio/PCM.h"

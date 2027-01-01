@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "loom.tie",
   "title": "六踏板织机",
   "formats": {"loom.lifts": {"present": "value"}},

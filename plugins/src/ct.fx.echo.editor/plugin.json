@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.echo.editor",
   "title": "回声编辑器",
   "description": "在回声中显示混响衰减。",

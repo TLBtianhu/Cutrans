@@ -1,4 +1,4 @@
-"""Exercise the synchronous and deferred ABI 46 extensions with just the SDK."""
+"""Exercise the synchronous and deferred ABI 49 extensions with just the SDK."""
 import ctypes
 import hashlib
 import json
@@ -12,7 +12,7 @@ SDK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SDK))
 import mock
 
-MANIFEST = dict(abi=46, name="demo.ticket", title="票据测试",
+MANIFEST = dict(abi=49, name="demo.ticket", title="票据测试",
                 formats={"demo.raster": dict(present="image", request=dict(type="object", fields=dict(
                     t=dict(type="number"), width=dict(type="integer", min=1, default=640),
                     height=dict(type="integer", min=1, default=360))))}, projection="demo.raster",
@@ -24,10 +24,12 @@ WORKER = """
 #include <stdlib.h>
 #include <pthread.h>
 _Static_assert(sizeof(CT) == %d, "CT");
-_Static_assert(sizeof(CT) == 424, "ABI 46 CT");
+_Static_assert(sizeof(CT) == 448 && offsetof(CT,linked) == 440, "ABI 49 CT");
+_Static_assert(offsetof(CT,outputWrite) == 424 && offsetof(CT,outputReset) == 432, "output");
 _Static_assert(sizeof(CTMemory) == %d, "CTMemory");
 _Static_assert(sizeof(CTStorage) == %d, "CTStorage");
 _Static_assert(offsetof(CTMemory,retain) == 32, "retain");
+_Static_assert(offsetof(CTMemory,reportPool) == 40, "reportPool");
 _Static_assert(offsetof(CT,memory) == 416, "memory");
 _Static_assert(sizeof(CTCompletion) == %d, "CTCompletion");
 _Static_assert(offsetof(CT,restore) == 344, "restore");
@@ -238,6 +240,29 @@ def snapshot_cases():
                     rejected=rejected)
 
 
+def output_cases():
+    guide = (SDK / "docs/Output.md").read_text()
+    with tempfile.TemporaryDirectory(dir=os.getenv("CUTRANS_SCRATCH_DIR")) as temp:
+        source = Path(temp).resolve()
+        for language, filename in (("zig", "plugin.zig"), ("json", "plugin.json")):
+            (source / filename).write_text(guide.split("```" + language + "\n")[1].split("\n```")[0])
+        cmd = [sys.executable, "-B", SDK / "mock.py", source, "--action", "write"]
+        exported = json.loads(subprocess.check_output(cmd + ["--output"], text=True, timeout=120))
+        stored = json.loads(subprocess.check_output(cmd, text=True, timeout=120))
+        files = [dict(name=name, bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+                 for name, data in (("data.bin", b"3abc"), ("note.txt", b"abc"))]
+        assert exported["files"] == files and exported["outputResets"] == 3 and "stored" not in exported
+        assert exported["result"] == {"file": 0} and "files" not in stored
+        assert stored["result"]["file"] == stored["stored"][0]["id"]
+        assert stored["stored"][0]["sha256"] == files[0]["sha256"]
+        manifest = json.loads((source / "plugin.json").read_text())
+        manifest["actions"]["write"]["background"] = False
+        (source / "plugin.json").write_text(json.dumps(manifest))
+        check = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        assert check.returncode and "OutputRequiresBackground" in check.stderr, check.stderr
+        return exported
+
+
 def exercise():
     expected = hashlib.sha256(bytes([1, 2, 3, 4])).hexdigest()
     report = {}
@@ -282,7 +307,7 @@ def exercise():
                     raise RuntimeError("Zig 画布没有按主题取色")
     return dict(callbacks=ctypes.sizeof(mock.CT), memory=ctypes.sizeof(mock.CTMemory),
                 storage=ctypes.sizeof(mock.CTStorage), ticket=ctypes.sizeof(mock.Completion),
-                tests=report, snapshots=snapshot_cases())
+                tests=report, snapshots=snapshot_cases(), output=output_cases())
 
 
 if __name__ == "__main__":

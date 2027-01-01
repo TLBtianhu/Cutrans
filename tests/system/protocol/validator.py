@@ -81,7 +81,7 @@ def layout():
         dict(kind="canvas", slot="source", path="/rows/@/source", height=100),
         dict(kind="field", path="/voice", control="menu"),
     ])
-    return dict(abi=46, name=NAME, title="布局检查", icon="mixer", schema=schema, ui=ui, projection=NAME,
+    return dict(abi=49, name=NAME, title="布局检查", icon="mixer", schema=schema, ui=ui, projection=NAME,
                 formats={NAME: dict(present="value")},
                 actions=dict(set=dict(title="设置", args=obj(amount=gain)),
                              pick=dict(title="选中", args=obj(row=dict(type="local", target="/rows", required=True)))),
@@ -315,7 +315,7 @@ def exercise(host, runtime, tmp):
         declaration = editor / "plugin.json"
         form = obj(parent=dict(type="local", target="/rows"),
                    child=dict(type="local", target="/rows/{parent}/absent"))
-        ext = dict(abi=46, name="probe.editor", title="独立编辑器", requires=[NAME],
+        ext = dict(abi=49, name="probe.editor", title="独立编辑器", requires=[NAME],
                    editors={"edit": {"target": NAME, "title": "编辑", "as": "image", "schema": form}})
         declaration.write_bytes(encode(ext))
         assert json.loads(invoke("pack.py", "--check", source=editor).stdout)["status"] == "incomplete"

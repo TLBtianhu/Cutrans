@@ -1,0 +1,11 @@
+{
+  "abi": 49,
+  "name": "horizon.paper",
+  "title": "海岸线 · 落日",
+  "requires": ["horizon.quartz"],
+  "link": ["horizon.quartz"],
+  "projection": "horizon.print",
+  "schema": {"type":"object","fields":{
+    "sun": {"type":"integer","title":"落日横坐标","min":52,"max":460,"default":320,"unit":"px"}
+  }}
+}

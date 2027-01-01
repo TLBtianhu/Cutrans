@@ -217,7 +217,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     base = args.release.resolve(strict=True)
     sys.path.insert(0, str(base / "SDK"))
-    program = args.host or base / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    program = args.host or base / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     inputs = args.plugins or base / "Plugins"
     with tempfile.TemporaryDirectory(dir=os.environ["CUTRANS_SCRATCH_DIR"]) as temp:
         result = run(Path(temp), program.resolve(strict=True), inputs.resolve(strict=True),

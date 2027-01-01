@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.canvas.image",
   "title": "画布静帧",
   "description": "把分层画布合成一张图，也可以只取某个图层或某块区域。",

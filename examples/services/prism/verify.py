@@ -14,7 +14,7 @@ import time
 HERE = Path(__file__).resolve().parent
 BUNDLE = Path(sys.argv[1]).resolve()
 SDK = BUNDLE / "SDK"
-BIN = BUNDLE / "Cutrans 0.46.app/Contents/MacOS"
+BIN = BUNDLE / "Cutrans 0.49.app/Contents/MacOS"
 GUI = BIN / "cutrans"
 MCP = BIN / "cutrans-headless"
 sys.path.insert(0, str(SDK))

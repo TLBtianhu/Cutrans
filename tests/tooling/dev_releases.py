@@ -34,7 +34,7 @@ class ReleaseTest(unittest.TestCase):
             (tools / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(TOOLS / name, tools / name)
         self.old = self.release("0.39", 90, historical=True)
-        self.current = self.release("0.46", 109, active=True)
+        self.current = self.release("0.49", 116, active=True)
 
     def release(self, version, number, *, active=False, historical=False):
         # Existing bundles remain under out, while new deliveries use out/releases.
@@ -79,19 +79,19 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("out/works/作品/打开.command", self.call("--check", self.old, code=1))
         start.write_text('exe="../../Cutrans 0.39 · 构建 999/Cutrans 0.39.app"')
         self.assertIn("未核实", self.call("--check", self.old, code=1))
-        start.write_text(f'exe="../../{self.current[4:]}/Cutrans 0.46.app"')
+        start.write_text(f'exe="../../{self.current[4:]}/Cutrans 0.49.app"')
         self.assertIn("复核候选", self.call("--check", self.old))
         self.assertIn("现役", self.call("--check", self.current, code=1))
         self.call("--check", "../out", code=1)
-        self.call("--check", self.release("0.47", 109), code=1)
+        self.call("--check", self.release("0.50", 116), code=1)
 
     def test_lower_build_with_newer_version_is_not_a_candidate(self):
-        self.call("--check", self.release("0.47", 89), code=1)
-        earlier = self.release("0.46", 102)
+        self.call("--check", self.release("0.50", 89), code=1)
+        earlier = self.release("0.49", 102)
         self.assertIn("复核候选", self.call("--check", earlier))
-        app = self.root / earlier / "Cutrans 0.46.app/Contents/Info.plist"
+        app = self.root / earlier / "Cutrans 0.49.app/Contents/Info.plist"
         info = plistlib.loads(app.read_bytes())
-        info["CFBundleShortVersionString"] = "0.46.1"
+        info["CFBundleShortVersionString"] = "0.49.1"
         app.write_bytes(plistlib.dumps(info))
         self.call("--check", earlier, code=1)
 
@@ -104,10 +104,10 @@ class ReleaseTest(unittest.TestCase):
         self.assertFalse(any(row["state"] in ("现役", "复核候选") for row in report["releases"].values()))
 
     def test_nested_work_and_bundle_entries(self):
-        work = "out/works/急性恋愛中毒 · 构建 109"
+        work = "out/works/急性恋愛中毒 · 构建 116"
         put(self.root / work / "作品环境/environment.json", "{}")
-        put(self.root / work / "打开.command", f'exe="../../{self.current[4:]}/Cutrans 0.46.app"')
-        put(self.root / self.current / "启动.command", f'exe="{self.current}/Cutrans 0.46.app"')
+        put(self.root / work / "打开.command", f'exe="../../{self.current[4:]}/Cutrans 0.49.app"')
+        put(self.root / self.current / "启动.command", f'exe="{self.current}/Cutrans 0.49.app"')
         put(self.root / self.current / "SDK/tests/example.py", f'host = "{self.old}"')
         report = json.loads(self.call("--json"))
         self.assertEqual(report["retained"], [work])
@@ -127,7 +127,7 @@ class ReleaseTest(unittest.TestCase):
         link = self.root / "out/作品"
         link.symlink_to(self.old[4:])
         self.assertIn("out/作品", self.call("--check", self.old, code=1))
-        put(self.root / self.current / "Cutrans 0.46.app/Contents/Info.plist", b"invalid")
+        put(self.root / self.current / "Cutrans 0.49.app/Contents/Info.plist", b"invalid")
         self.assertIn("未核实", self.call("--summary", code=2))
 
     def test_unknown_and_historical_material_remain_unparsed(self):
@@ -269,7 +269,7 @@ class ReleaseTest(unittest.TestCase):
         put(folder / "Plugins" / archive.name, archive.read_bytes())
         self.publish(archive, folder / "插件仓库")
         profile_root.plugin(folder, archive)
-        put(folder / "frozen.json", repo.encode(dict(version="Cutrans 0.46.0 (109)")))
+        put(folder / "frozen.json", repo.encode(dict(version="Cutrans 0.49.0 (116)")))
         return folder
 
     def test_current_release_snapshot(self):
@@ -278,9 +278,9 @@ class ReleaseTest(unittest.TestCase):
         report = json.loads(self.call("--json"))
         for path in ("Plugins", "Packages", "插件仓库"):
             self.assertEqual(report["artifacts"][self.current + "/" + path]["pinned"], 1)
-        frozen.write_bytes(repo.encode(dict(version="Cutrans 0.46.0 (102)")))
+        frozen.write_bytes(repo.encode(dict(version="Cutrans 0.49.0 (102)")))
         self.assertIn("冻结记录", self.call("--summary", code=2))
-        frozen.write_bytes(repo.encode(dict(version="Cutrans 0.46.0 (109)")))
+        frozen.write_bytes(repo.encode(dict(version="Cutrans 0.49.0 (116)")))
         next((folder / "Packages").rglob("package.json")).write_text("changed")
         self.assertIn("Packages", self.call("--check", self.old, code=2))
 

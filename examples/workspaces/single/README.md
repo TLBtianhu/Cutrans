@@ -13,7 +13,7 @@
 
 ## 在空配置复测
 
-在仓库根目录用已登记任务运行，默认使用构建 109。下例中的 `single89` 若已回收，换成本次新登记的任务名。脚本也接受第一个参数指定配套的发行目录，内含 SDK、SDK 压缩包、应用和 Plugins 平铺包。需要 SDK 说明中的 Zig、Python 及 macOS 桌面环境。
+在仓库根目录用已登记任务运行，默认使用构建 116。下例中的 `single89` 若已回收，换成本次新登记的任务名。脚本也接受第一个参数指定配套的发行目录，内含 SDK、SDK 压缩包、应用和 Plugins 平铺包。需要 SDK 说明中的 Zig、Python 及 macOS 桌面环境。
 
 ```sh
 python3 -B tools/dev_task.py run single89 -- python3 -B examples/workspaces/single/verify.py

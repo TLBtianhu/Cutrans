@@ -10,11 +10,12 @@
 源可以写文件夹、http(s) 地址、hf:用户/仓库、hf-mirror:用户/仓库、ms:用户/仓库。"""
 import argparse, base64, hashlib, json, lzma, os, platform, random, re, shutil, sys, tempfile, threading, time, urllib.error, urllib.request, subprocess, uuid
 from concurrent.futures import ThreadPoolExecutor
+from http.client import IncompleteRead
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 FORMAT = "cutrans.repository/2"
-ABI = 46
+ABI = 49
 DECLARATIONS = ("requires", "services", "uses")
 PLATFORMS = {"aarch64-macos", "aarch64-linux-gnu", "x86_64-linux-gnu", "x86_64-windows-msvc"}
 TARGETS = PLATFORMS | {"any", "portable64"}
@@ -94,7 +95,11 @@ def load(repo):
     path = repo / "index.json"
     if not path.exists():
         return dict(format=FORMAT, serial=0, packages=[])
-    index = json.loads(path.read_bytes())
+    return parse_index(path.read_bytes())
+
+
+def parse_index(raw):
+    index = json.loads(raw)
     if (not isinstance(index, dict) or index.get("format") != FORMAT
             or type(index.get("serial")) is not int or index["serial"] < 1
             or not isinstance(index.get("packages"), list)):
@@ -390,7 +395,7 @@ def check(o):
 
 # ---- 模拟服务器 ----
 
-def serve(repo, port=8780, slow=0, drop=0.0, bad=(), quiet=False):
+def serve(repo, port=8780, slow=0, drop=0.0, bad=(), quiet=False, *, cutoff=None):
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *a):
             super().__init__(*a, directory=str(repo))
@@ -420,6 +425,11 @@ def serve(repo, port=8780, slow=0, drop=0.0, bad=(), quiet=False):
             if head:
                 return
             cut = random.uniform(.1, .9) * (len(body) - start) if len(body) > 65536 and random.random() < drop else None
+            if cutoff is not None:
+                # A caller can replay a specific interruption, including a short JSON response.
+                limit = cutoff(relative, start)
+                if limit is not None:
+                    body = body[:start + limit]
             for at in range(start, len(body), 65536):
                 if cut is not None and at - start > cut:
                     self.connection.close()
@@ -456,6 +466,20 @@ class Manager:
                 yield from iter(lambda: f.read(1 << 20), b"")
             return
         request = urllib.request.Request(f"{source}/{path}", headers={"User-Agent": "Cutrans", **({"Range": f"bytes={start}-"} if start else {})})
+        if not start and path.endswith(".json"):
+            # A sized read can silently return a partial body. Read metadata in full so
+            # HTTP detects truncation, and restart it as a unit in case the index changed.
+            attempts = 3
+            for attempt in range(attempts):
+                try:
+                    with urllib.request.urlopen(request, timeout=30) as r:
+                        data = r.read()
+                except (IncompleteRead, ConnectionResetError) as exc:
+                    if attempt + 1 == attempts:
+                        raise Problem(f"{path} 传输连续中断 {attempts} 次") from exc
+                    continue
+                yield data
+                return
         with urllib.request.urlopen(request, timeout=30) as r:
             if start and r.status != 206:
                 raise Problem("这个源不支持续传")
@@ -466,14 +490,15 @@ class Manager:
         found, why = [], []
         for s in self.sources:
             try:
-                value = json.loads(b"".join(self.read(s, "index.json")))
-                if value["format"] != FORMAT:
-                    raise Problem("格式不符")
-                found.append(value)
+                found.append(parse_index(b"".join(self.read(s, "index.json"))))
+            except (json.JSONDecodeError, UnicodeDecodeError) as e:
+                why.append(f"{s} 索引 JSON 格式错误 {e}")
+            except OSError as e:
+                why.append(f"{s} 连不上或无法读取 {e}")
             except Exception as e:
                 why.append(f"{s} {e}")
         if not found:
-            raise Problem("所有源都连不上\n" + "\n".join(why))
+            raise Problem("未取得有效的仓库索引\n" + "\n".join(why))
         return max(found, key=lambda v: v["serial"])
 
     def verified(self, path, digest):

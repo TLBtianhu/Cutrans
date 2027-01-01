@@ -1,10 +1,10 @@
-# 0.46 · 引用定位
+# 0.49 · 引用定位
 
 定位由引用者回答。每次只走一条已声明的 ref，宿主从该字段的值取得目标合成编号。路径用对象稳定键，例如 `/tracks/@picture/clips/@intro/source`。两条路径即使都引用 8 号合成，进入历史也各自独立。定位、试查、返回均不写入作品，不增加投影，不触发一次音视频渲染。
 
 ## 给插件作者
 
-每个 `ref` 可声明一种定位关系，和该插件是否处理时间无关。省略 `locate` 时只知道引用路径，导航可打开目标，进入后位置为空对象。`"locate":"identity"` 原样传递整个 `position`，适用于两边采用同一位置定义的情形。它只有一个无名分支，不自动把两侧同名成员认作同一对象。
+每个 `ref` 可声明一种定位关系，和该插件是否处理时间无关。省略 `locate` 时只知道引用路径，导航可打开目标，进入后位置为空对象。`"locate":"identity"` 原样传递整个 `position`，适用于两边采用同一位置定义的情形。它只有一个无名分支。仅在该集合明确沿用这条引用的目录时，正查和反查才原样传递 `member`。两侧都有同名成员不足以建立这种关系。
 
 `"locate":"origin"` 明确声明目标不需要位置。嵌入画布可以直接打开，位置为空对象，独立定位没有候选，导航返回 mapped=false，允许原位返回。省略声明的引用也能手动打开，但嵌入画布会先提示进入来源，避免误以为两侧位置一致。
 
@@ -40,7 +40,7 @@ export fn ct_locate(raw: *ct.CT, _: ct.Value) ct.Value {
 
 宿主将引用路径放在 `request.path`，并补全 `request.reverse` 和 `request.position`。位置必须为 JSON 对象。位置字段、单位、缺省值及业务范围由插件定义和校验，宿主不补时间、采样率或坐标。只传目标能解释的位置，不能传整份编辑视图。参见[定位请求表](Tools.md#locate-的-request)和[模拟验证](Mock.md#单独验证引用定位)。
 
-定位只依赖本合成只读的 values 和 request。state 与 editor 为空，不能改输入、保存指针或依赖上一次调用。宿主自动记录本次读取的逻辑。read、asset、store、preview、format、catalog、catalogQuery、selectKeys、file、symbol、progress、resource 和 handle 在定位期间不可用。可用 link 引入共用的纯计算函数。音频预读历史用于准备样本，不算进游标偏移。
+定位只依赖本合成只读的 values 和 request。state 与 editor 为空，不能改输入、保存指针或依赖上一次调用。宿主自动记录本次读取的逻辑。read、asset、store、preview、format、catalog、catalogQuery、selectKeys、file、progress、resource 和 handle 在定位期间不可用。可通过 link 或 symbol 复用只做定位计算的函数。[绑定上下文](Calls.md)沿用定位期间的限制。音频预读历史用于准备样本，不算进游标偏移。
 
 ### 媒体定位可用的辅助函数
 
@@ -69,6 +69,14 @@ export fn ct_locate(raw: *ct.CT, _: ct.Value) ct.Value {
 成员只允许 `collection` 和 `key` 两个字段。collection 用英文字母开头，其后允许英文字母、数字或下划线。key 使用 1 至 64 个英文字母、数字、短横线或下划线。格式错误报 `InvalidLocationMember`。宿主用该侧公开集合核对键，缺失报 `MissingLocationMember`，不在其他集合里尝试匹配。C 入口可用 `ct_location_key` 和 `ct_location_member`，Zig 入口用 `Call.locationKey` 和 `Call.locationMember`。在模拟器里加 `--catalog '8={"tracks":[{"$id":"vocal","name":"主唱"}]}'` 就能验证，无需音频。
 
 宿主记录引用路径、两端合成、用到的公开成员和实际读取的逻辑字段。按稳定键读取某轨的速度，移动该轨不影响计算，改动速度则会使定位过期。按位置读取第一轨时换轨也会使定位过期。
+
+### 逐层进入沿用的目录
+
+假设 9 号合成引用 7 号，7 号和 5 号都声明 `"publish":{"tracks":{"source":"/input"}}`，两条 `/input` 依次指向 5 号和 2 号。只有 2 号声明 `"publish":{"tracks":{"path":"/parts"}}`。9 号的定位结果命中 `{"collection":"tracks","key":"vocal"}`，宿主沿这条链核对成员存在。第一次进入停在 7 号，返回公开的 `member`。7 号没有发布本地行，因而不返回 `selectionPath`。
+
+继续按 `/input` 进入时，如果没有指定别的成员，`nav.enter` 会把上次命中的成员放入这次请求。若两层都声明 `"locate":"identity"`，第二次进入停在 5 号，第三次进入才到 2 号并得到 `selectionPath="/parts/@vocal"`。此时通用表单和声明了对应 `focus` 的编辑器可以选中这一行。另一条引用即使指向同一合成，也不自动带入这个成员。独立调用 `locate` 时需显式传入 `request.member`。使用 `custom` 的引用者仍自行回答位置和成员，`openOnly` 不执行映射。
+
+宿主同时核对成员经过的各层引用。若 5 号改指另一份也有 `vocal` 的目录，旧历史的相关步骤会显示 `linked=false`。沿旧命中继续追踪或同步返回会报 `StaleReference`。普通返回仍能回到父层。确认新来源后，从父层重新进入。
 
 ## 给调用者
 

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.puppet.editor",
   "title": "图层木偶编辑器",
   "description": "选择图层，拖动钉点写入当前时间的关键帧。",

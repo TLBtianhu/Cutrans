@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.compressor.editor",
   "title": "压缩器编辑器",
   "description": "在压缩器中显示输入与输出。",

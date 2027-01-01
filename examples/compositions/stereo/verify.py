@@ -163,7 +163,7 @@ def multi(c, item):
 
 def verify(release, work, proof):
     sdk = release / "SDK"
-    app = release / "Cutrans 0.46.app/Contents/MacOS"
+    app = release / "Cutrans 0.49.app/Contents/MacOS"
     os.environ.update(CUTRANS_HOME=str(work / "home"), TMPDIR=str(work),
                       CUTRANS_RUNTIME=str(release / "Runtime/libcutrans-llvm.dylib"))
     sys.path.insert(0, str(sdk))

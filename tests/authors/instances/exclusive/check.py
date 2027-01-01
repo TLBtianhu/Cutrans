@@ -69,7 +69,7 @@ def memory(pid):
 
 
 def resources(c, op="runtime.resources"):
-    r = c.call(op)
+    r = c.call(op, instances="all")
     assert r["device"]["callbacks"] == r["device"]["starts"] == 0
     assert r["managedBytes"] == r["bytes"] <= r["budgetBytes"], r
     assert r["knownBytes"] == r["estimatedBytes"] == r["unknownCount"] == 0, r
@@ -84,7 +84,7 @@ def resources(c, op="runtime.resources"):
 
 def counters(r):
     return {k: r[k] for k in (
-        "requests", "creates", "hits", "failures", "rejected", "evictions", "destroys",
+        "requests", "creates", "hits", "failures", "rejected", "allocationDenied", "evictions", "destroys",
         "leases", "creating", "active", "idle", "destroying", "bytes", "peakBytes",
         "activeBytes", "idleBytes", "managedBytes", "budgetBytes", "scratch", "trimmed"
     ) if k in r}
@@ -163,6 +163,7 @@ def parallel(c, clients, obj, pid, actors, phase):
     # the fourth allocation fails inside the constructor, after preflight.
     assert end["rejected"] == prev["rejected"]
     assert end["failures"] == prev["failures"] + actors - wanted
+    assert end["allocationDenied"] == prev["allocationDenied"] + actors - wanted
     return dict(actors=actors, active=counters(active), trim=counters(trimmed),
                 idle=counters(end), rssDuringBytes=rss, shots=[
                     dict(**req, sha256=digest(answer), ms=ms)
@@ -170,6 +171,8 @@ def parallel(c, clients, obj, pid, actors, phase):
 
 
 def exercise(c, clients, obj, pid):
+    from client import ToolError
+
     initial = c.call("read", **obj)
     assert initial["value"] == DEFAULT
     before = resources(c)
@@ -199,10 +202,15 @@ def exercise(c, clients, obj, pid):
     assert reused["requests"] == 1 + len(sequence) and reused["hits"] == len(sequence)
     freed = resources(c, "runtime.trim")
     assert freed["trimmed"] == 1 and freed["bytes"] == 0
-    fallback, _ = image(c, obj, probe="fail")
-    assert fallback == expected
+    try:
+        image(c, obj, probe="fail")
+    except ToolError as exc:
+        assert exc.payload["err"] == "PluginFailed" and "涟漪工作区构造失败" in str(exc), exc
+    else:
+        raise AssertionError("构造失败被私有计算掩盖")
     failed = resources(c)
     assert failed["failures"] == 1 and failed["bytes"] == failed["leases"] == 0
+    assert failed["allocationDenied"] == 0 and failed["scratch"]["allocations"] == freed["scratch"]["allocations"]
     assert failed["scratch"]["peakBytes"] == COST and failed["scratch"]["bytes"] == 0
     rebuilt, rebuilt_ms = image(c, obj)
     recovered = resources(c)
@@ -233,7 +241,7 @@ def exercise(c, clients, obj, pid):
     last = resources(c, "runtime.trim")
     assert last["trimmed"] == 3 and last["bytes"] == 0
     assert last["creates"] == last["destroys"]
-    assert last["scratch"]["allocations"] == last["scratch"]["releases"] == len(sequence) + 2
+    assert last["scratch"]["allocations"] == last["scratch"]["releases"] == len(sequence) + 1
     assert last["scratch"]["bytes"] == last["scratch"]["leaks"] == 0
     rss["afterTrim"] = memory(pid)
     assert image(c, obj)[0] == reference(**values)
@@ -384,7 +392,7 @@ def main():
     d = args.release.resolve()
     sdk = d / "SDK"
     sys.path.insert(0, str(sdk))
-    desktop = d / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+    desktop = d / "Cutrans 0.49.app/Contents/MacOS/cutrans"
     host = desktop.with_name("cutrans-headless")
     proof = Path(os.environ["CUTRANS_PROOF_DIR"]) / "exclusive"
     proof.mkdir(exist_ok=True)
@@ -399,7 +407,7 @@ def main():
                       disabled=reopened, unitBytes=COST, timing="MCP observe 从发起到解析完 JSON，启用 stats，交付 RGBA，未计 Base64 解码",
                       checks=["独立整数算法逐像素比对小图", "私有计算与桌面实际显示帧逐字节比对",
                               "三个实例同时在用时清理，再复用其中两个并清理闲置的第三个",
-                              "构造失败和零预算都改走私有计算，构造失败后同键恢复"],
+                              "零预算改走私有计算，构造失败须报错，随后同键恢复"],
                       limits=["只测本机 macOS CPU、离屏桌面，未测 GPU 和音频",
                               "RSS 是进程常驻集采样，未单独测分配器或驱动占用",
                               "最多四路并发，未测后台长闲置计时和异常退出"])

@@ -428,6 +428,7 @@ pub const Registry = struct {
     }
     pub fn prune(self: *Registry, a: A, space: S, snapshot: V, pinned: ?*const Snapshot, session: anytype) void {
         const comps = j.get(snapshot, "comps") orelse return;
+        session.gestures.refreshMembers(session, a, space, snapshot);
         var it = self.entries.valueIterator();
         while (it.next()) |p| {
             const e = p.*;

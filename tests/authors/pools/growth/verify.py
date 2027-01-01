@@ -20,7 +20,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--release", type=Path, required=True)
 root = parser.parse_args().release.resolve()
 sdk = root / "SDK"
-desktop = root / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+desktop = root / "Cutrans 0.49.app/Contents/MacOS/cutrans"
 host = desktop.with_name("cutrans-headless")
 sys.path.insert(0, str(sdk))
 from client import Client, ToolError, install_services
@@ -80,13 +80,13 @@ def rss(pid):
     return int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(pid)])) * 1024
 
 
-def state(c, trim=False):
-    r = c.call("runtime.trim" if trim else "runtime.resources")
+def state(c, trim=False, **args):
+    r = c.call("runtime.trim" if trim else "runtime.resources", **args)
     return {k: v for k, v in r.items() if k not in ("device", "deviceTrimRequested")}
 
 
 def idle(c, nbytes, count=1):
-    r = state(c)
+    r = state(c, instances="all")
     assert r["active"] == r["leases"] == r["creating"] == r["destroying"] == 0, r
     assert r["managedBytes"] == r["bytes"] == r["idleBytes"] == nbytes, r
     assert r["idle"] == len(r["entries"]) == count, r
@@ -123,10 +123,10 @@ def server(home, budget, record):
             assert record["exitCode"] == 0
 
 
-def until(c, condition, timeout=8):
+def until(c, condition, timeout=8, **args):
     end = monotonic() + timeout
     while monotonic() < end:
-        r = state(c)
+        r = state(c, **args)
         if condition(r):
             return r
         sleep(0.001)
@@ -174,7 +174,8 @@ def cancel(home, c, target, seed):
             assert exc.payload["err"] == "Superseded" and "frame" not in exc.payload, exc
         else:
             raise AssertionError(("retired observation completed", future.result()))
-        r = results["settled"] = until(c, lambda v: not v["leases"] and not v["scratch"]["bytes"])
+        r = results["settled"] = until(c, lambda v: not v["leases"] and not v["scratch"]["bytes"],
+                                         instances="all")
         results["reclaimMs"] = round((monotonic() - start) * 1000, 3)
         sizes = sorted(e["bytes"] for e in r["entries"])
         assert sizes in ([capacity(SMALL)], [capacity((1023, 13)), capacity(SMALL)]), r
@@ -192,9 +193,9 @@ def window(work, home, identifier, report):
         "type:" + json.dumps({"seed": EDITED_SEED}), "id:cut/commit",
         "id:tab/stage", "live:0.3", "id:tab/tasks", "id:runtime/resources", "id:runtime/trim",
         f"targets:{work}/ready.json", "live:3",
-        f"targets:{work}/summary.json", "id:runtime/instances",
+        f"targets:{work}/summary.json", "id:runtime/instances", "live:0.2",
         f"targets:{work}/instances.json", f"snap:{work}/instances.png",
-        "id:runtime/memory", f"targets:{work}/memory.json", "id:runtime/overview",
+        "id:runtime/memory", "live:0.2", f"targets:{work}/memory.json", "id:runtime/overview",
         "id:runtime/trim", "live:0.2", f"targets:{work}/after.json"
     ]
     command = [desktop, "--studio", "--environment", ENVIRONMENT, "--silent",

@@ -58,7 +58,7 @@ def build(sdk, work, env):
     def package(name, code="", **spec):
         folder = work / name
         folder.mkdir()
-        manifest = dict(abi=46, name=name, title=name, **spec)
+        manifest = dict(abi=49, name=name, title=name, **spec)
         (folder / "plugin.json").write_text(json.dumps(manifest))
         if code:
             (folder / "plugin.zig").write_text(code)
@@ -190,7 +190,7 @@ class Check:
         assert doc["environment"] == self.identity and doc["target"] == self.parent, doc
         assert doc["focus"] == dict(path="/rows", keys=["north"]) and doc["editor"] == LENS
         assert doc["editors"][LENS] == dict(pin="west", remote="east", guides=True), doc
-        assert doc["sources"][LENS]["/source"] == self.child and doc["states"] == dict(main=extent(7)), doc
+        assert doc["sources"][LENS]["/source#stops"] == [self.child] and doc["states"] == dict(main=extent(7)), doc
         assert set(doc) <= {"environment", "target", "position", "focus", "editor", "editors",
                             "sources", "states", "trail"}, doc
         change = dict(main, token=first["token"], document=dict(doc, position={"station": "北站"}))
@@ -339,7 +339,7 @@ class Check:
         assert doc["target"] == target and doc["environment"] == status["id"] != self.identity
         assert doc["trail"][0]["target"] == mapping[str(self.parent)]
         assert doc["trail"][0]["source"] == target
-        assert doc["sources"][LENS]["/source"] == mapping[str(self.leaf)]
+        assert doc["sources"][LENS]["/source#stops"] == [mapping[str(self.leaf)]]
         assert settings(c, wrong) == settings(c, main)
         assert c.call("nav.back", **wrong)["id"] == mapping[str(self.parent)]
         assert settings(c, wrong)["remote"] == "east"

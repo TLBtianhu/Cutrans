@@ -77,7 +77,7 @@ CTV ct_draw(CT *c, CTV v, CTV view) {
 def prepare(work, env, connect, sdk):
     source = work / PLUGIN
     source.mkdir()
-    manifest = dict(abi=46, name=PLUGIN, title="分色时钟", requires=["ct.media"],
+    manifest = dict(abi=49, name=PLUGIN, title="分色时钟", requires=["ct.media"],
                     projection="ct.video", icon="shape",
                     schema=dict(type="object", fields=dict(
                         bands=dict(type="integer", title="色带数", min=1, max=20, default=7))),

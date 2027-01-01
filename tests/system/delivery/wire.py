@@ -27,7 +27,7 @@ LUMA = ROOT / "examples/native_adapters/luma"
 RECORDS = ROOT / ".local/task-records"
 OLD = RECORDS / "luma83/proof"
 PREVIOUS = 85
-ABI = {83:34, PREVIOUS:35, CURRENT:46}
+ABI = {83:34, PREVIOUS:35, CURRENT:48}
 SIZE = dict(width=3840, height=2160)
 BOX = dict(x=837, y=453, width=256, height=256)
 TARGETS = dict(png={}, small=dict(maxWidth=960), crop=dict(crop=BOX),

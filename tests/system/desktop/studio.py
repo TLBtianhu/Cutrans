@@ -44,9 +44,18 @@ def check(tmp, proof):
     assert not disk.packages(home)
     assert not list((home / "Environments").iterdir())
     assert view("factory", "click:插件;click:安装出厂包;live:4;")["packages"] == FACTORY_COUNT + 1
-    # Complete packages, not the single files: speech brings its libraries.
+    # Only the packages loading native libraries should carry them.
     shelf = disk.packages(release)
-    assert disk.packages(home) == shelf and len(shelf) == FACTORY_COUNT + 1 and len(shelf["ct.speech"][0]["files"]) > 5
+    assert disk.packages(home) == shelf and len(shelf) == FACTORY_COUNT + 1
+    assert shelf["ct.speech.asr"][0]["requires"] == ["ct.mlx"]
+    assert shelf["ct.speech.samples"][0]["requires"] == ["ct.speech.assets"]
+    assert shelf["ct.speech.apple"][0]["requires"] == ["ct.speech"]
+    for name in ("ct.speech", "ct.speech.assets", "ct.speech.apple"):
+        assert [f["path"] for f in shelf[name][0]["files"]] == [name + ".cti"]
+    for name, libraries in (("ct.mlx", {"libmlx.dylib", "mlx.metallib", "libcutrans-mlx.dylib"}),
+                            ("ct.speech.asr", {"libcutrans-speech.dylib"}),
+                            ("ct.speech.gsv5", {"libcutrans-voice.dylib", "libonnxruntime.dylib"})):
+        assert {"files/" + lib for lib in libraries} <= {f["path"] for f in shelf[name][0]["files"]}
     # Independently package both public examples. Never install anything into the default profile.
     packages = []
     for kind in ("demo.scale", "demo.dial"):

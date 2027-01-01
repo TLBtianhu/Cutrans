@@ -25,7 +25,7 @@ def editor_probe(folder):
         if target == "demo.rows":
             view = dict(type="object", fields=dict(selected=dict(type="local", target="/rows")))
         return dict(target=target, title="probe", pointer=True, schema=view, **{"as":"image"})
-    manifest = dict(abi=46, name="test.stroke", title="stroke",
+    manifest = dict(abi=49, name="test.stroke", title="stroke",
                     requires=["demo.dial", "demo.rows"],
                     editors={"action":entry("demo.dial"), "selection":entry("demo.dial"),
                              "rows":entry("demo.rows")})
@@ -76,7 +76,7 @@ def asset_probe(folder):
                    "selected":{"type":"member", "source":"/table", "collection":"rows"}}
     editor = {"target":"test.ink", "title":"ink", "as":"image", "pointer":True,
               "schema":{"type":"object", "fields":view_fields}}
-    manifest = dict(abi=46, name="test.ink", title="ink", editors={"main":editor},
+    manifest = dict(abi=49, name="test.ink", title="ink", editors={"main":editor},
                     requires=["demo.rows"],
                     projection="test.point", formats={"test.point":{"present":"value"}},
                     schema={"type":"object", "fields":{"sample":{"type":"asset"},

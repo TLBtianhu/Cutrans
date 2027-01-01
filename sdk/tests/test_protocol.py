@@ -34,6 +34,19 @@ def check(work):
     (kit / "validator/reference.zig").write_text("stale")
     invoke("--generate")
     invoke("--check")
+    signatures = {t["name"]: t["inputSchema"] for t in json.loads(
+        subprocess.check_output([sys.executable, "-B", script], cwd=work))}
+    assert len(signatures) == 102, len(signatures)
+    assert signatures["runtime.prepare"]["required"] == ["space","id"]
+    tx = signatures["transaction"]
+    assert {"target","request","stats","includeBefore"} <= tx["properties"].keys()
+    assert tx["required"] == ["space", "revision", "steps"]
+    assert {step["properties"]["op"]["const"] for step in
+            tx["properties"]["steps"]["items"]["oneOf"]} == {"create", "copy", "patch", "rebind"}
+    for op in ("impact", "capabilities"):
+        assert signatures[op]["required"] == ["space", "id"]
+    assert signatures["job.start"]["properties"]["output"]["type"] == "string"
+    assert {"target","stats","compare","includeBefore"} <= signatures["preview"]["properties"].keys()
     for name in ("runtime.resources", "runtime.trim"):
         command = [sys.executable, "-B", script, name]
         tool = json.loads(subprocess.check_output(command, cwd=work))
@@ -42,9 +55,18 @@ def check(work):
         fields = schema["properties"]
         assert schema == dict(type="object", properties=fields, required=[], additionalProperties=False)
         if name == "runtime.resources":
-            assert not fields
+            assert set(fields) == {"instances"}
+            all_rows, page = fields["instances"]["oneOf"]
+            assert all_rows["enum"] == ["all"]
+            assert not page["required"] and not page["additionalProperties"]
+            assert set(page["properties"]) == {"provider", "instance", "after", "limit"}
+            limit = page["properties"]["limit"]
+            assert (limit["minimum"], limit["default"], limit["maximum"]) == (1, 64, 256)
+            assert page["properties"]["instance"]["minimum"] == 1
+            assert page["properties"]["after"]["default"] == 0
         else:
-            assert set(fields) == {"level"}
+            assert set(fields) == {"level", "instances"}
+            assert fields["instances"] == all_rows
             assert fields["level"]["type"] == "string"
             assert fields["level"]["enum"] == ["warning", "critical"]
     observe = json.loads(subprocess.check_output([sys.executable, "-B", script, "observe"], cwd=work))
@@ -55,6 +77,8 @@ def check(work):
     assert schema["required"] == ["space", "id"]
     assert schema["properties"]["waitReady"]["type"] == "boolean"
     assert schema["properties"]["waitReady"]["default"] is True
+    assert schema["properties"]["lengthFrames"]["minimum"] == 1
+    assert schema["properties"]["lengthFrames"]["maximum"] == 2147483647
     keys = {"editor", "observer", "viewId"}
     assert keys | {"player"} <= schema["properties"].keys()
     guard, = schema["allOf"]

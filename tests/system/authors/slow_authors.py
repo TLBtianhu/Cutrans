@@ -20,7 +20,7 @@ from client import Client, ToolError
 
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLES = ROOT / 'examples/slow_callbacks'
-DESKTOP = SDK.parent / 'Cutrans 0.46.app/Contents/MacOS/cutrans'
+DESKTOP = SDK.parent / 'Cutrans 0.49.app/Contents/MacOS/cutrans'
 HOST = DESKTOP.with_name('cutrans-headless')
 PROOF = Path(os.environ['CUTRANS_PROOF_DIR'])
 ENV = '同一编辑空间'
@@ -154,7 +154,7 @@ def main(work):
             output = desk.communicate(timeout=12)[0]
             assert desk.returncode == 0
             data.update(window=json.loads(output), desktop=sha(DESKTOP), host=sha(HOST), packages=packages,
-                        archive=sha(SDK.parent/'Cutrans-SDK-0.46.zip'))
+                        archive=sha(SDK.parent/'Cutrans-SDK-0.49.zip'))
             validate(data, log)
         except BaseException:
             print(log.read_text()[-1500:])

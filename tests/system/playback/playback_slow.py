@@ -62,7 +62,7 @@ def packages(sdk, work, env):
     src = work / "slow"
     src.mkdir()
     (src / "plugin.c").write_text(SOURCE)
-    save(src / "plugin.json", dict(name="test.slow", abi=46, title="慢速音频测试",
+    save(src / "plugin.json", dict(name="test.slow", abi=49, title="慢速音频测试",
          requires=["ct.media"], projection="ct.audio",
          schema=dict(type="object", fields=dict(
              level=dict(type="number", title="电平", default=1, min=1, max=2),

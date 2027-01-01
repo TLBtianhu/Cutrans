@@ -1,5 +1,0 @@
-{
-  "modules": {
-    "files": "../../shared/speech/base.zig"
-  }
-}

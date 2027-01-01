@@ -71,7 +71,7 @@ def exercise(paths, work, proof):
     (a, b), revision = prepare(paths.sdk, connect, work, env)
     folder = work / "test.pair"
     folder.mkdir()
-    (folder / "plugin.json").write_text(json.dumps(dict(abi=46, name=folder.name, title="双画面",
+    (folder / "plugin.json").write_text(json.dumps(dict(abi=49, name=folder.name, title="双画面",
                                                        services=["gui"], uses=["canvas"])))
     (folder / "plugin.c").write_text(GUI)
     package = work / "pair.cti"

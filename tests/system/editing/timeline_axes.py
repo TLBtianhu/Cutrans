@@ -81,7 +81,7 @@ def package(work, sdk, env):
     ui = dict(kind="column", children=[dict(kind="list", path="/tracks"),
                                        dict(kind="field", path="/tracks/@/gain"),
                                        dict(kind="field", path="/tracks/@/shape", control="menu")])
-    save(folder / "plugin.json", dict(abi=46, name=folder.name, title="脉冲定位",
+    save(folder / "plugin.json", dict(abi=49, name=folder.name, title="脉冲定位",
          requires=["ct.media"], projection="ct.audio", schema=obj(tracks=tracks),
          ui=ui, editors=dict(time=editor)))
     (folder / "plugin.c").write_text(SOURCE)

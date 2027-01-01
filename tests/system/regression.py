@@ -82,7 +82,7 @@ def summarize(proof, seal, records, plugins):
             and protocol["sdk"] == seal["archive"] and accepted["runtime"] == seal["compiler"],
             "桌面、SDK 或运行组件与本次冻结不一致")
     packages = accepted["unit"]["packages"]
-    require(len(packages) == FACTORY_COUNT and protocol["tools"] == 96, "出厂包或 MCP 工具数量不符")
+    require(len(packages) == FACTORY_COUNT and protocol["tools"] == 102, "出厂包或 MCP 工具数量不符")
     require(packages == {f.stem: sha(f) for f in plugins.glob("*.cti")}
             and all(packages[name] == digest for name, digest in av["packages"].items()), "出厂插件摘要不一致")
     effects = read("effects")

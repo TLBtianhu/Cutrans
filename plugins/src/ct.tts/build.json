@@ -1,8 +1,6 @@
 {
   "modules": {
     "unicode": "../../shared/text/unicode.zig",
-    "speech": "../../shared/speech/Speech.zig",
-    "files": "../../shared/speech/base.zig"
-  },
-  "bridge": "platform/apple.m"
+    "speech": "../../shared/speech/Speech.zig"
+  }
 }

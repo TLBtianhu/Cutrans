@@ -12,7 +12,7 @@
 在仓库根目录使用有效的独立任务名，传入对应发行目录下 SDK 的绝对路径。脚本需要 Zig 0.17.1，使用 SDK 内的打包程序和客户端，以及同一目录下的已签名应用、Plugins 中的 mcp 和 canvas 服务。测试进程用 `CUTRANS_PROVIDERS` 的 `gui` 和 `schema` 两项指定入口。脚本不安装出厂 GUI 或出厂 Schema 服务。
 
 ```sh
-python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/services/schema/accept.py "$PWD/out/releases/Cutrans 0.46 · 构建 109/SDK" 109
+python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/services/schema/accept.py "$PWD/out/releases/Cutrans 0.49 · 构建 116/SDK" 110
 ```
 
 临时配置、CTI 包、缓存和环境导出随测试结束自动清理。截图与精简结果 result.json 保存在任务的 CUTRANS_PROOF_DIR 下，以最后的构建号分目录。最后的编号只用于标记报告。脚本通过 `--studio --silent --nanoui-snapshot` 运行离屏桌面，通过 `mcp --attach` 在同一运行时读写，通过新启动的 `mcp --isolated` 核对落盘内容。

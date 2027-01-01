@@ -40,6 +40,7 @@ fn category(m: V) Category {
     if (j.get(m, "projection") != null) return .{ .title = "合成", .icon = "square.stack.3d.up" };
     if (j.get(m, "editors")) |items| if (items.object.count() > 0) return .{ .title = "编辑器", .icon = "slider.horizontal.3" };
     if (j.get(m, "player") != null) return .{ .title = "播放器", .icon = "play.rectangle" };
+    if (j.get(m, "implements") != null) return .{ .title = "算法实现", .icon = "function" };
     if (j.get(m, "formats") != null) return .{ .title = "格式", .icon = "doc.on.doc" };
     return .{ .title = "函数库", .icon = "function" };
 }
@@ -109,6 +110,12 @@ pub fn searchFields(m: V, query: S, kind: S) bool {
     words: while (parts.next()) |word| {
         for ([_]S{ "title", "name", "description", "projection" }) |key| {
             if (std.ascii.findIgnoreCase(j.str(m, key) catch "", word) != null) continue :words;
+        }
+        for ([_]S{ "formats", "implements" }) |key| {
+            const declared = j.get(m, key) orelse continue;
+            if (declared == .object) for (declared.object.keys()) |name| {
+                if (std.ascii.findIgnoreCase(name, word) != null) continue :words;
+            };
         }
         if (std.ascii.findIgnoreCase(kind, word) != null) continue;
         return false;
@@ -406,6 +413,7 @@ pub const Library = struct {
         if (j.get(m, "description")) |desc| ui.text(c, desc.string, paragraph(c));
         if (j.get(m, "projection")) |value| labelValue(c, "投影", value.string);
         try names(c, m, "formats", "格式");
+        try names(c, m, "implements", "可供动作选用");
         try names(c, m, "actions", "动作");
         try names(c, m, "editors", "编辑器");
         try names(c, m, "link", "链接库");

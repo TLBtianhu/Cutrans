@@ -1,0 +1,20 @@
+{
+  "name": "loom.cloth", "title": "八综织机", "abi": 49,
+  "requires": ["loom.swatch"], "link": ["loom.swatch"],
+  "formats": {"loom.row": {"present": "value"}},
+  "projection": "loom.row",
+  "schema": {
+    "type": "object",
+    "fields": {"pick": {"type": "integer", "title": "纬线号", "min": 0, "max": 7, "default": 2}}
+  },
+  "editors": {
+    "weave": {
+      "target": "loom.cloth", "title": "提综图", "as": "image",
+      "pointer": true, "primary": true,
+      "schema": {
+        "type": "object",
+        "fields": {"labels": {"type": "boolean", "title": "显示编号", "default": true}}
+      }
+    }
+  }
+}

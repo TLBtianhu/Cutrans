@@ -1,4 +1,4 @@
-# 0.46 的单合成窗口
+# 0.49 的单合成窗口
 
 出厂插件包发布后，用 [signed_views.py](signed_views.py) 在同一批签名程序上依次核对 MCP 观察、两人接手同一视图、页面路由、画布挂接和布局被阻塞时的另一条连接。每组都使用新的临时用户，运行记录写入当前任务的 `proof/signed-views.json`。
 
@@ -49,7 +49,7 @@ python3 -B tools/dev_task.py run 任务名 -- python3 -B tests/system/desktop/ch
 
 ## 启动指定合成
 
-独立构建使用 `python3 -B tools/dev_task.py run 任务名 -- zig build --build-file tests/system/desktop/build.zig`，程序位于任务的 `build/bin/cutrans-desktop`。直接运行时明确设置环境变量 `CUTRANS_HOME` 和 `CUTRANS_RUNTIME`，分别指向独立的 0.46 用户目录和带有同名 `.sha256` 校验文件的运行组件，均用绝对路径。按[服务约定](../../../sdk/docs/Frontends.md)安装相应服务。自动验收从正式发行目录安装，预验版用 `CUTRANS_SERVICES` 指定独立服务包目录。
+独立构建使用 `python3 -B tools/dev_task.py run 任务名 -- zig build --build-file tests/system/desktop/build.zig`，程序位于任务的 `build/bin/cutrans-desktop`。直接运行时明确设置环境变量 `CUTRANS_HOME` 和 `CUTRANS_RUNTIME`，分别指向独立的 0.49 用户目录和带有同名 `.sha256` 校验文件的运行组件，均用绝对路径。按[服务约定](../../../sdk/docs/Frontends.md)安装相应服务。自动验收从正式发行目录安装，预验版用 `CUTRANS_SERVICES` 指定独立服务包目录。
 
 嵌入编辑器和完整编辑器都从 [targets](../../../sdk/docs/Automation.md) 读取画面实际的设备像素矩形。回归用例检查默认布局中按钮没有遮住画面，再拖到指定比例并核对落盘数值。
 

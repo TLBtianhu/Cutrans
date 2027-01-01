@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "lab.spectrum", "title": "频谱仪",
+  "abi": 49, "name": "lab.spectrum", "title": "频谱仪",
   "requires": ["lab.impulse"],
   "editors": {
     "logHz": {

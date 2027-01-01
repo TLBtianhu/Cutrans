@@ -8,46 +8,42 @@ const theme = @import("inspector").theme;
 const ctl = @import("../controls.zig");
 const observation = @import("../observation.zig");
 
-const Edge = struct {
-    id: i64,
-    from: i64,
-    path: j.S,
-    label: j.S,
-    field: j.S,
-
-    pub fn args(edge: Edge, a: j.A) !j.V {
-        return j.obj(a, .{ .id = j.int(edge.id), .path = j.string(edge.path), .from = j.int(edge.from) });
-    }
-
-    fn target(edge: Edge, c: *ui.Context, action: j.S) ui.access.Target {
-        return .{ .scope = "usage", .action = action, .id = c.print("usage/{s}/{d}{s}", .{ action, edge.id, edge.path }) };
-    }
-};
+const details = @import("reference_details.zig");
+const Edge = details.Edge;
 
 const Group = struct {
     list: std.ArrayList(Edge) = .empty,
 };
 const Groups = std.array_hash_map.Auto(i64, Group);
-pub const Choice = union(enum) { close, wait, edit: Edge, copy: Edge, original: Edge };
+pub const Choice = union(enum) { close, wait, edit: Edge, copy: Edge, original: Edge, insert: j.V };
 
 pub const Shared = struct {
     active: i64 = 0,
     revision: i64 = -1,
+    providers: u64 = 0,
     lane: observation.Lane = .{},
     held: ?*observation.Request = null,
     groups: Groups = .empty,
     count: usize = 0,
     open: bool = false,
     confirm: ?Edge = null,
+    page: details.Details = .{},
+
+    pub fn close(self: *Shared) void {
+        self.page.reset();
+        self.confirm = null;
+        self.open = false;
+    }
 
     pub fn reset(self: *Shared) void {
+        self.close();
         self.lane.cancel();
         if (self.held) |held| held.release();
         self.* = .{};
     }
 
     pub fn refresh(self: *Shared, c: *ui.Context, session: *host.Session, space: j.S, active: i64, revision: i64) !void {
-        if (self.active != active or self.revision != revision) {
+        if (self.active != active or self.revision != revision or self.providers != session.library.changes) {
             self.reset();
             if (active == 0) return;
             try self.lane.submit(session, "graph.references", try j.obj(c.alloc(), .{
@@ -57,6 +53,7 @@ pub const Shared = struct {
             }), false);
             self.active = active;
             self.revision = revision;
+            self.providers = session.library.changes;
         }
         const done = self.lane.poll(c) orelse return;
         self.held = done;
@@ -97,23 +94,24 @@ pub const Shared = struct {
     }
 
     pub fn badge(self: *Shared, c: *ui.Context, width: f32) void {
-        if (self.count == 0) return;
+        if (self.groups.count() == 0) return;
         const current = self.groups.get(self.active) orelse Group{};
         const n = current.list.items.len;
-        const label = if (n > 1) c.print("此合成由 {d} 处共用", .{n}) else c.print("{d} 个共用来源", .{self.count});
+        const label = if (n > 1) c.print("此合成由 {d} 处共用", .{n}) else if (self.count > 0) c.print("{d} 个共用来源", .{self.count}) else "来源与影响";
         if (ctl.button(c, label, .{ .icon = "link", .width = width, .target = ctl.target("usage", "open") })) self.open = true;
     }
 
-    pub fn dialog(self: *Shared, c: *ui.Context, snapshot: j.V) !Choice {
+    pub fn dialog(self: *Shared, c: *ui.Context, snapshot: j.V, session: *host.Session, space: j.S) !Choice {
         const ink = theme.palette(c);
         const a = c.alloc();
-        ui.key(c, c.print("shared/{d}/{d}", .{ self.active, self.revision }));
+        ui.key(c, c.print("shared/{d}/{d}/{d}", .{ self.active, self.revision, self.providers }));
         if (theme.dismissModal(c)) return .close;
-        const width = @min(c.size.w - 70, 712);
+        const width = @min(c.size.w - 70, if (self.page.review != null) @as(f32, 980) else 712);
         var rows: usize = 0;
         for (self.groups.values()) |group| {
-            if (group.list.items.len > 1) rows += group.list.items.len + 1;
+            rows += group.list.items.len + 1;
         }
+        if (self.page.kind != .references) rows = 7;
         const height = @min(c.size.h - 98, 152 + 60 * @as(f32, @floatFromInt(@min(rows, 8))));
         const panel = ui.div(c).fixed().offset((c.size.w - width) / 2, (c.size.h - height) * 0.43).size(width, height).layer(9).occlude().shadowLg();
         const face = theme.surface(panel, .panel, 12, null);
@@ -123,17 +121,28 @@ pub const Shared = struct {
             const header = ui.div(c).wFull().row().itemsCenter().gap(12);
             defer header.end();
             ui.icon(c, "link", .{ .frame = 19, .size = 16, .color = ink.accent });
-            ui.text(c, "共用来源", ink.title);
+            ui.text(c, switch (self.page.kind) {
+                .references => "来源与影响",
+                .impact => "下游影响",
+                .insert => if (self.page.review != null) "对照前后内容" else if (self.page.selected != null) "核对插入位置" else "选择插入插件",
+            }, ink.title);
             ui.text(c, c.print("修订 {d}", .{self.revision}), ink.detail);
             ui.spacer(c);
+            if (self.page.kind != .references and ctl.button(c, "返回", .{ .target = ctl.target("usage", "back") })) {
+                self.page.back();
+                return .wait;
+            }
             if (ctl.button(c, "关闭", .{ .target = ctl.target("usage", "close") })) return .close;
         }
-        ui.text(c, "改来源会影响下列所有位置。只想调整某一处的参数，请选「调整此处」。", ink.body);
+        if (self.page.kind != .references) {
+            if (try self.page.show(c, session, snapshot)) |args| return .{ .insert = args };
+            return .wait;
+        }
+        ui.text(c, if (self.confirm != null) "复制会保留来源的上游连接。确认后只改指所选位置，可一步撤销。" else "编辑来源会影响所有引用。只想在某一处加处理，请选「插入插件」。", ink.body);
         const list = ui.div(c).grow().wFull().scrollY().gap(8);
         defer list.end();
         for (self.groups.keys(), self.groups.values()) |from, group| {
             const items = group.list.items;
-            if (items.len < 2) continue;
             const source = try j.comp(a, snapshot, from);
             const title = try j.str(source, "title");
             {
@@ -144,8 +153,13 @@ pub const Shared = struct {
                 const text = ui.div(c).grow().clip().tooltip(name, .{});
                 ui.text(c, name, theme.tint(ink.body, ink.accent));
                 text.end();
-                ui.text(c, c.print("{d} 处共用", .{items.len}), ink.detail);
-                if (ctl.button(c, "编辑共同来源", .{ .target = .{ .scope = "usage", .action = "original", .id = c.print("usage/original/{d}", .{from}) } })) {
+                ui.text(c, c.print("{d} 处引用", .{items.len}), ink.detail);
+                if (ctl.button(c, "查看影响", .{ .target = .{ .scope = "usage", .action = "impact", .id = c.print("usage/impact/{d}", .{from}) } })) {
+                    self.confirm = null;
+                    try self.page.start(c, session, space, self.revision, items[0], false);
+                    return .wait;
+                }
+                if (ctl.button(c, if (items.len > 1) "编辑共同来源" else "编辑来源", .{ .target = .{ .scope = "usage", .action = "original", .id = c.print("usage/original/{d}", .{from}) } })) {
                     // The consumer may release the worker before this frame is painted.
                     var edge = items[0];
                     edge.path = try a.dupe(u8, edge.path);
@@ -174,11 +188,14 @@ pub const Shared = struct {
                         return .{ .edit = borrowed };
                     }
                     if (ctl.button(c, "复制并改指", .{ .target = edge.target(c, "copy") })) self.confirm = edge;
+                    if (ctl.button(c, "插入插件", .{ .target = edge.target(c, "insert") })) {
+                        self.confirm = null;
+                        try self.page.start(c, session, space, self.revision, edge, true);
+                        return .wait;
+                    }
                 }
             }
         }
-        if (self.confirm != null)
-            ui.text(c, "将复制来源的参数，保留它的上游连接。确认后可一步撤销。", theme.tint(ink.detail, ink.selected));
         return .wait;
     }
 };

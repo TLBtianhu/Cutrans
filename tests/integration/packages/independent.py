@@ -73,7 +73,7 @@ def build(root, reports):
     assert mac["ct.media.cti"]==sha(release/"Plugins/ct.media.cti")
     (stage/"使用说明.md").write_text("""# 三组 Zig 独立示例
 
-在 Apple Silicon Mac 上打开 Cutrans 0.46。进入首页的插件管理，按用途从 aarch64-macos 安装对应的文件。各组都可在空白编辑空间里新建。
+在 Apple Silicon Mac 上打开 Cutrans 0.49。进入首页的插件管理，按用途从 aarch64-macos 安装对应的文件。各组都可在空白编辑空间里新建。
 
 - 双路时差仪先装 ember.xcorr，再装 ember.align。交换两路后延迟由正变负，撤销后恢复。参考样本可直接改，采样率只影响显示的时间单位换算。
 - 夜花图先装 ct.media，再装 petal.nocturne。使用出厂工作区时切到编辑器画面再拖花心。切换取景不改花朵位置。

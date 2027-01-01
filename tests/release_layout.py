@@ -1,6 +1,6 @@
 """核对独立交付的签名应用、SDK、出厂归档、仓库和离线包。
 
-归档不带插件源码。默认检查来源清单的结构、入口和 SDK 摘要。
+归档不带插件源码。默认检查来源清单的结构、入口、SDK 摘要和本机库附件。
 要逐文件确认源码与打包时相同，请在对应的源码目录使用 --compare-sources。
 """
 import argparse
@@ -15,9 +15,9 @@ import freeze
 from plugins import factory, plugin, profile_root, publish, repository_cli as repo, studio_user
 
 require = factory.require
-COMPOSITIONS = 61
+COMPOSITIONS = 63
 EDITOR_PACKAGES = 30
-COMPUTE_PACKAGES = 77
+COMPUTE_PACKAGES = 81
 
 
 def independent_files(roots):
@@ -58,6 +58,30 @@ def archive_inputs(path, sdk, names):
     return sources
 
 
+def native_inputs(name, directory, hashes, sdk, compare_sources):
+    """Verify the inputs recorded by speech.sh without requiring a checkout for a release audit."""
+    inventory = "files/SHA256SUMS.txt"
+    require(inventory in hashes, f"{name} 缺少本机库附件清单")
+    records = {}
+    for line in (directory / inventory).read_text().splitlines():
+        digest, _, path = line.partition("  ")
+        require(re.fullmatch("[a-f0-9]{64}", digest) and path not in records
+                and path.startswith(("./", "sdk/api/", "plugins/native/", "vendor/native/", "tools/plugins/"))
+                and ".." not in Path(path).parts, f"{name} 的本机库来源或摘要无效 {path}")
+        records[path] = digest
+    attached = {k[6:]: v for k, v in hashes.items() if k.startswith("files/") and k != inventory}
+    freeze.compare({k[2:]: v for k, v in records.items() if k.startswith("./")}, attached, f"{name} 本机库附件")
+    api = {k[4:]: v for k, v in records.items() if k.startswith("sdk/api/")}
+    if api or name == "ct.speech.gsv5":
+        freeze.compare(api, {k: v for k, v in sdk.items() if k.startswith("api/")}, f"{name} 编译所用 SDK")
+    if compare_sources:
+        for key, digest in records.items():
+            if not key.startswith(("./", "sdk/")):
+                source = ROOT / key
+                require(source == source.resolve() and source.is_file() and freeze.sha(source) == digest,
+                        f"{name} 的本机库来源与当前源码不符 {key}")
+
+
 def check_factory_roles(manifests):
     """Follow every composition dependency in the shipped archives, including shared libraries."""
     compositions = {name for name, spec in manifests.items() if "schema" in spec}
@@ -77,8 +101,8 @@ def check_factory_roles(manifests):
             continue
         used.add(name)
         spec = manifests[name]
-        require(not any(spec.get(key) for key in ("editors", "viewTypes", "services", "uses")),
-                f"出厂合成的依赖图包含编辑器、视图类型或入口服务 {name}")
+        require(not any(spec.get(key) for key in ("editors", "viewTypes", "services", "uses", "implements")),
+                f"出厂合成的依赖图包含编辑器、视图类型、入口服务或可选的动作实现 {name}")
         pending.extend(spec.get("requires", []))
     require(len(used) == COMPUTE_PACKAGES, f"出厂合成应合计引用 {COMPUTE_PACKAGES} 包，实际 {len(used)} 包")
 
@@ -180,6 +204,8 @@ def check(initial=False, compare_sources=False):
                 f"{name} 安装版本与仓库不符")
         hashes = {f["path"]: f["sha256"] for f in note["files"]}
         require(hashes == {f["path"]: f["sha256"] for f in history[0]["files"]}, f"{name} 文件清单有差异")
+        if name in factory.NATIVE_PACKAGES:
+            native_inputs(name, directory, hashes, seal["sdk"], initial or compare_sources)
         cti = name + ".cti"
         if name in index:
             require(index[name]["sha256"] == hashes[cti], f"{name} 与已冻结的出厂归档有差异")

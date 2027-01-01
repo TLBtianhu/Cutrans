@@ -1,12 +1,12 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.subtitle",
   "title": "字幕与校对",
   "description": "识别录音生成字幕，或给写好的文稿逐字对时间。可校对、拆合、逐字变色，输出透明字幕画面。",
   "icon": "caption",
   "requires": [
     "ct.media",
-    "ct.speech"
+    "ct.speech.asr"
   ],
   "frameworks": [
     "Foundation",
@@ -277,7 +277,7 @@
       },
       "srt": {
         "type": "asset",
-        "title": "导出 SRT"
+        "title": "SRT 素材"
       }
     }
   },
@@ -575,7 +575,9 @@
       }
     },
     "exportSRT": {
-      "title": "生成 SRT 素材",
+      "title": "字幕 SRT",
+      "background": true,
+      "output": true,
       "args": {
         "type": "object",
         "fields": {}

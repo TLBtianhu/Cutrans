@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.clip",
   "title": "削峰",
   "description": "削掉尖峰，换取更大的整体音量。",

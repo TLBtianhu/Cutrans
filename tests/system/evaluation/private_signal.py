@@ -51,7 +51,7 @@ def check(host, runtime, work):
     request = {"type": "object", "fields": {"signal": {"type": "string", "default": "left"}}}
     empty = {"type": "object", "fields": {}}
     editor = {"target": name, "as": "av", "title": "Meter", "schema": empty}
-    manifest = dict(name=name, title=name, abi=46, schema=empty, projection=fmt,
+    manifest = dict(name=name, title=name, abi=49, schema=empty, projection=fmt,
                     formats={fmt: dict(present="opaque", request=request)},
                     player={"for": fmt, "as": "av"}, editors={"main": editor})
     (src / "plugin.json").write_text(json.dumps(manifest))

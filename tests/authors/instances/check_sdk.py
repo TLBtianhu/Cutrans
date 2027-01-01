@@ -21,7 +21,7 @@ def check(sdk, tmp):
     maps = [folder / "field.maps.cti" for folder in (paths[-1], updated)]
     wave = tmp / "wave.cti"
     subprocess.run([sys.executable, "-B", sdk / "pack.py", ripple.SOURCE, wave], cwd=tmp, check=True)
-    report = dict(abi=46, packages={}, tests={})
+    report = dict(abi=49, packages={}, tests={})
     for path in [*packages.values(), *paths[:-1], *maps, wave]:
         obj = json.loads(path.read_bytes())
         manifest = json.loads(obj["manifest"])
@@ -65,13 +65,21 @@ def check(sdk, tmp):
             assert cells["cells"] == grid.reference(consumer, 23, 1536, 1536, 0)
 
     expected = ripple.reference()
-    for probe, budget in [("borrow", ripple.COST), ("private", ripple.COST),
-                          ("fail", ripple.COST), ("borrow", 0)]:
+    for probe, budget in [("borrow", ripple.COST), ("private", ripple.COST), ("borrow", 0)]:
         value = mock(f"wave-{probe}-{budget}", ripple.SOURCE, budget, "--request",
                      json.dumps(dict(ripple.SHAPE, probe=probe)), peak=ripple.COST,
-                     retained=budget if probe != "private" else 0, allocations=1 + (probe == "fail"),
+                     retained=budget if probe != "private" else 0, allocations=1,
                      creates=int(probe == "borrow" and budget != 0), denied=int(budget == 0))
         assert value == dict(bytes=len(expected), sha256=ripple.digest(expected))
+
+    failed = subprocess.run([sys.executable, "-B", sdk / "mock.py", ripple.SOURCE,
+                             "--memory-budget", str(ripple.COST), "--request",
+                             json.dumps(dict(ripple.SHAPE, probe="fail"))],
+                            cwd=tmp, capture_output=True, text=True, timeout=180)
+    assert failed.returncode == 1, failed
+    error = json.loads(failed.stderr.splitlines()[-1])["error"]
+    assert "涟漪工作区构造失败" in error, error
+    report["tests"]["wave-failed"] = dict(error=error)
 
     # The mock resolves attachments next to the author sources. Only use
     # a temporary copy so the two codebooks never touch the originals.

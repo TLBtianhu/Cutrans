@@ -1,5 +1,5 @@
 {
-  "name": "glass.orbit", "abi": 46, "title": "同心纹",
+  "name": "glass.orbit", "abi": 49, "title": "同心纹",
   "requires": ["glass.sheet"], "link": ["glass.sheet"],
   "projection": "glass.plane",
   "schema": {

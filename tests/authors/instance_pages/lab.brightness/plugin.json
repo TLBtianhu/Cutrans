@@ -1,0 +1,8 @@
+{
+  "abi": 49, "name": "lab.brightness", "title": "区域总亮度",
+  "requires": ["lab.sampling"],
+  "formats": {"lab.energy": {"present": "value"}}, "projection": "lab.energy",
+  "schema": {"type": "object", "fields": {
+    "first": {"type": "integer", "title": "起始行", "min": 0, "max": 767, "default": 0}
+  }}
+}

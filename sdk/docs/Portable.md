@@ -15,14 +15,14 @@ python3 -B mock.py example/demo.dial --lib example/demo.scale --request '{"unit"
 
 [demo.scale](../example/demo.scale/plugin.zig) 导出 `dial_scale(a: f64, b: f64) f64`。[demo.dial](../example/demo.dial/plugin.zig) 用同样签名的 `extern fn` 调它，清单的 `requires` 和 `link` 都列出 `demo.scale`。默认参数 0.25 乘 100，模拟器应返回读数 25。先安装库，再安装调用方。多个平台的位码需要放在同一个分发目录中时，见[按需提取](Bundles.md)。
 
-`demo.scale/build.json` 写了 `{"target":"portable64"}`，省略 `--target` 或指定 `--target native` 时，打包器和模拟器都会采用这个设置。明确指定 `--target x86_64-linux-gnu` 等平台时，按该平台重新编译。没有指定默认目标时用本机平台。`build.json` 只参与构建，清单仍写整数 `"abi":46`。
+`demo.scale/build.json` 写了 `{"target":"portable64"}`，省略 `--target` 或指定 `--target native` 时，打包器和模拟器都会采用这个设置。明确指定 `--target x86_64-linux-gnu` 等平台时，按该平台重新编译。没有指定默认目标时用本机平台。`build.json` 只参与构建，清单仍写整数 `"abi":49`。
 
 ## 如何传入一组样本
 
 新建 `gain/plugin.json`。
 
 ```json
-{"abi":46,"name":"example.gain","title":"样本增益"}
+{"abi":49,"name":"example.gain","title":"样本增益"}
 ```
 
 在同目录写 `plugin.zig`。
@@ -48,7 +48,7 @@ Zig 在固定的 `riscv64-freestanding` 基线上编译这段纯计算代码，�
 target datalayout = "e-m:e-p:64:64-i64:64-i128:128-n32:64-S128"
 target triple = "riscv64-unknown-none"
 !llvm.module.flags = !{!0}
-!0 = !{i32 1, !"cutrans.portable64", i32 46}
+!0 = !{i32 1, !"cutrans.portable64", i32 49}
 ```
 
 数据布局规定小端、64 位指针和标量对齐。模块只有这一个标志。宿主还会验证实际类型、可调用函数、属性及每条指令，验证通过后才按照接收端的布局生成本机代码。普通平台位码保持原目标。单独改写目标字符串、只给 RISC-V 位码加标志或只改文件名均无法替代检查。检查解决接口与可移植性问题，不能证明作者的指针运算永远不会越界。

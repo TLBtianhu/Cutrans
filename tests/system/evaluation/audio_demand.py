@@ -70,7 +70,7 @@ CTV ct_render(CT *c, CTV v) {
 def pack(work, sdk, name, code, fields, fmt, lib):
     src = work / name
     src.mkdir()
-    spec = dict(name=name, title=name, abi=46, projection=fmt,
+    spec = dict(name=name, title=name, abi=49, projection=fmt,
                 requires=[json.loads((lib / "plugin.json").read_text())["name"]],
                 schema=dict(type="object", fields=fields))
     (src / "plugin.c").write_text(code)

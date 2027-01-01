@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "blind.canvas",
   "title": "高清取景器",
   "description": "在示意图上拖动焦点，计算 1920×1080 素材的裁切框。",

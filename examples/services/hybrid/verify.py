@@ -17,7 +17,7 @@ sdk = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(sdk))
 from client import Client, install_services
 
-app = sdk.parent / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+app = sdk.parent / "Cutrans 0.49.app/Contents/MacOS/cutrans"
 headless = app.with_name("cutrans-headless")
 plugins = sdk.parent / "Plugins"
 proof = Path(os.environ["CUTRANS_PROOF_DIR"]).resolve()

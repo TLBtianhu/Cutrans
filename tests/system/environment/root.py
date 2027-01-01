@@ -161,7 +161,7 @@ def main():
         source = next(one.glob("*.cti"))
         archive = json.loads(source.read_bytes())
         spec = json.loads(archive["manifest"])
-        rejected = (45, 47, 46.0, "46")
+        rejected = (48, 50, 49.0, "49")
         for abi in rejected:
             spec["abi"] = abi
             archive["manifest"] = json.dumps(spec)
@@ -171,13 +171,13 @@ def main():
             try:
                 r.plugin(work / "拒绝错误接口", sample)
             except r.Problem as error:
-                check("ABI 46" in str(error) and not (work / "拒绝错误接口").exists(), "出错前不得落包")
+                check("ABI 49" in str(error) and not (work / "拒绝错误接口").exists(), "出错前不得落包")
             else:
                 raise AssertionError(f"ABI {abi} 不应被安装")
         # An older source can supply a complete and correctly hashed package.
         # The reference downloader must reject it before publishing its receipt.
         source, target = work / "远程源", work / "测试安装"
-        old_spec = dict(abi=45, name="test.data", title="数据")
+        old_spec = dict(abi=48, name="test.data", title="数据")
         text = json.dumps(old_spec)
         stamp = r.sha(text.encode() + b"\0")
         data = work / "test.data.cti"
@@ -186,7 +186,7 @@ def main():
         try:
             repo.Manager(target, [str(source)]).install(["test.data"])
         except r.Problem as error:
-            check("test.data" in str(error) and "ABI 46" in str(error)
+            check("test.data" in str(error) and "ABI 49" in str(error)
                   and not (target / "Packages/test.data").exists(), "下载入口应阻止旧版包就位")
         else:
             raise AssertionError("下载入口未检查 ABI")

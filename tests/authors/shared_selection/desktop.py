@@ -88,7 +88,7 @@ def main():
     args.add_argument("release", type=Path)
     release = args.parse_args().release.resolve()
     sdk = release / "SDK"
-    host = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     sys.path.insert(0, str(sdk))
     from client import Client, install_services
 

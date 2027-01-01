@@ -1,0 +1,4 @@
+{
+  "name": "loom.swatch", "title": "织机位序", "abi": 49,
+  "requires": ["loom.draft"]
+}

@@ -11,7 +11,7 @@ import tempfile
 
 release = Path(sys.argv[1]).resolve()
 sdk = release / "SDK"
-app = release / "Cutrans 0.46.app/Contents/MacOS"
+app = release / "Cutrans 0.49.app/Contents/MacOS"
 desktop = app / "cutrans"
 host = app / "cutrans-headless"
 source = Path(__file__).resolve().parent

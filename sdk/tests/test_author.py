@@ -49,7 +49,7 @@ def service(folder, name, payload):
 def frontend(work):
     # The ordinary JSON service endpoint never accepts a descriptor. Supply
     # a local, borrowed socket to the documented frontend callback directly.
-    manifest = dict(abi=46, name="example.window", title="独立入口", services=["frontend"])
+    manifest = dict(abi=49, name="example.window", title="独立入口", services=["frontend"])
     folder = package(work, manifest, blocks("Frontends.md", "zig")[-1])
     lib, libs = mock.load_modules(work, folder, manifest, {}, manifest)
     args = SimpleNamespace(editor=None, draw=False)
@@ -155,7 +155,7 @@ def run(work):
     pair = package(work, json.loads(blocks("Workspace.md", "json")[0]), pair_code)
     views = service(pair, "gui", {})["root"]["children"]
     require([(v["viewId"], v["position"]["t"]) for v in views] == [("left", 0), ("right", 1.5)], views)
-    panel = package(work, dict(abi=46, name="demo.form", title="面板", services=["schema"]),
+    panel = package(work, dict(abi=49, name="demo.form", title="面板", services=["schema"]),
                     'const ct = @import("cutrans");\n' + panel_code + '''
 export fn ct_service(raw: *ct.CT, _: ct.Value) ct.Value {
     return dialPanel(.{ .raw = raw });

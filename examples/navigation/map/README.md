@@ -15,10 +15,10 @@
 
 ## 在 macOS 上复验
 
-用已登记的开发任务，在仓库根运行。替换任务名和冻结目录即可复验另一批 ABI 46 的应用、SDK 与服务包。若服务包目录单独交付，追加 `--plugins 目录`。
+用已登记的开发任务，在仓库根运行。替换任务名和冻结目录即可复验另一批 ABI 49 的应用、SDK 与服务包。若服务包目录单独交付，追加 `--plugins 目录`。
 
 ```sh
-python3 -B tools/dev_task.py run blindmap98 -- python3 -B examples/navigation/map/verify.py 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run blindmap98 -- python3 -B examples/navigation/map/verify.py 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 脚本用公开 SDK 的 `pack.py` 独立编译，创建临时用户，通过 `install_services` 只请求 GUI 和 MCP。先由 MCP 创建作品，再运行签名应用的离屏 NanoUI。在同一窗口以真实控件事件缩放和拖动，用挂接到该视图的 MCP 连接读回、取消一笔，再切换到另一个包的编辑器提交色卡。用 `frame.watch` 复核桌面实际显示的图内目标。桌面撤销，MCP 重做。另由两条连接核对过期画面能否误改作品。最后导出环境校验 CUT 与依赖，卸载色卡，分别用新进程和窄窗口重开。

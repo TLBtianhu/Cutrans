@@ -21,6 +21,7 @@ GROUPS = {
     "processorEditors": "效果器编辑器",
     "player": "独立播放器",
     "formats": "格式和视图类型",
+    "implements": "动作实现",
     "library": "函数库",
 }
 
@@ -31,7 +32,7 @@ def group(spec, packages):
     if spec.get("editors") and all(packages[editor["target"]][1].get("projection") == "ct.processor"
                                    for editor in spec["editors"].values()):
         return "processorEditors"
-    for key in ("services", "projection", "editors", "player", "formats"):
+    for key in ("services", "projection", "editors", "player", "formats", "implements"):
         if spec.get(key):
             return key
     return "formats" if spec.get("viewTypes") else "library"
@@ -47,7 +48,7 @@ def capabilities(spec):
         player = spec["player"]
         labels.append(f"播放器 {player['for']} → {player['as']}")
     for key, label in (("services", "提供"), ("uses", "使用服务"), ("formats", "格式"),
-                       ("viewTypes", "视图类型"), ("data", "可选数据")):
+                       ("viewTypes", "视图类型"), ("implements", "实现"), ("data", "可选数据")):
         if spec.get(key):
             labels.append(label + " " + "、".join(spec[key]))
     return " · ".join(labels) or "函数"
@@ -110,8 +111,8 @@ def markdown(packages):
         base = f"../plugins/src/{name}"
         title = spec["title"].replace("|", "\\|")
         entry = f"[{name}]({base}/plugin.zig)" if (folder / "plugin.zig").exists() else f"`{name}`"
-        if (PLUGINS / "native" / name).is_dir():
-            entry += f" [本机库](../plugins/native/{name})"
+        if native := factory.NATIVE_PACKAGES.get(name):
+            entry += f" [本机库](../plugins/native/{native})"
         config = folder / "build.json"
         if config.exists():
             entry += f" [构建]({base}/build.json)"

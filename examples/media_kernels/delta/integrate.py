@@ -3,9 +3,9 @@ import base64, concurrent.futures, contextlib, hashlib, json, os, statistics, su
 from pathlib import Path
 from baseline import source, proof, scratch, isolated, digest
 
-dist=Path(os.environ.get("DELTA_DIST","out/releases/Cutrans 0.46 · 构建 109")).resolve()
+dist=Path(os.environ.get("DELTA_DIST","out/releases/Cutrans 0.49 · 构建 116")).resolve()
 sdk=dist/"SDK"
-app=dist/"Cutrans 0.46.app"/"Contents"/"MacOS"
+app=dist/"Cutrans 0.49.app"/"Contents"/"MacOS"
 desktop=app/"cutrans"
 host=app/"cutrans-headless"
 sys.path.insert(0,str(sdk))
@@ -297,7 +297,7 @@ def main():
     base=proof/"baseline.json"
     baseline=json.loads(base.read_text())
     for n,sha in baseline["sources"].items(): assert digest(source/n)==sha
-    report=dict(host=digest(host),desktop=digest(desktop),sdk=digest(dist/"Cutrans-SDK-0.46.zip"),
+    report=dict(host=digest(host),desktop=digest(desktop),sdk=digest(dist/"Cutrans-SDK-0.49.zip"),
                 baseline=digest(base),mcp={},gui={})
     with tempfile.TemporaryDirectory(dir=scratch) as t:
         tmp=Path(t)

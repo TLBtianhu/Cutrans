@@ -1,4 +1,4 @@
-// Cutrans ABI 46, C11, 64-bit pointers and size_t, little endian. No language runtime types.
+// Cutrans ABI 49, C11, 64-bit pointers and size_t, little endian. No language runtime types.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 typedef const void *CTV; // opaque value. NULL = absent. Borrowed through the current call.
-enum { CT_ABI_VERSION = 46 };
+enum { CT_ABI_VERSION = 49 };
 typedef struct CT CT;
 enum { CT_ACCESS_SINGLE = 0, CT_ACCESS_SEQUENCE = 1, CT_ACCESS_PREDICTED = 2 };
 // Pending workers can copy the ticket, dedicated output and call memory pointer. Exactly
@@ -18,6 +18,8 @@ typedef struct CTCompletion {
     void (*finish)(void *,const char *error); // NULL = success
 } CTCompletion;
 enum { CT_NONE, CT_BOOL, CT_NUMBER, CT_STRING, CT_OBJECT, CT_ARRAY, CT_BYTES, CT_RESOURCE };
+enum { CT_INSTANCE_OK = 0, CT_INSTANCE_BUDGET = 1, CT_INSTANCE_CANCELLED = 2,
+       CT_INSTANCE_FAILED = 3, CT_INSTANCE_INVALID = 4, CT_INSTANCE_UNAVAILABLE = 5 };
 enum { CT_SHARED = 0, CT_EXCLUSIVE = 1 };
 // An owner-scoped, thread-safe allocator. Alignment is a power of two in bytes.
 // A suballocator forwards only backing allocations. Release each pointer or ticket once.
@@ -32,6 +34,8 @@ typedef struct CTMemory {
     void (*free)(void *context,void *token);
     void *(*external)(void *context,size_t bytes,uint32_t kind);
     CTStorage *(*retain)(void *context, void *token); // Hold a backing after its owner is gone.
+    // A snapshot of an instance-owned external pool. Does not allocate a ticket.
+    void (*reportPool)(struct CTMemory*,uint64_t active,uint64_t idle,uint64_t reclaimable,uint32_t idleDelayMs);
 } CTMemory;
 typedef void *(*CTCreateInstance)(void *arg, CTMemory *memory);
 typedef void (*CTDropInstance)(void *object, CTMemory *memory);
@@ -63,7 +67,8 @@ struct CT {
     CTV (*read)(CT*,uint64_t id,CTV request); // NULL request forwards current request
     CTV (*asset)(CT*,uint64_t id);
     uint64_t (*store)(CT*,const char *title,CTV bytes);
-    void *(*symbol)(CT*,const char *package,const char *entry);
+    // A dynamic call must pass the returned *bound to the entry point.
+    void *(*symbol)(CT*,const char *package,const char *entry,CT **bound);
     CTV (*fail)(CT*,const char *message); // return this immediately
     int (*progress)(CT*,double fraction,const char *message); // 0 if cancelled
     CTV (*resource)(CT*,const char *type,void *handle,size_t cost,void (*release)(void*),void (*wait)(void*));
@@ -106,13 +111,18 @@ struct CT {
     // Returns a lease token and sets *object, or NULL if unavailable.
     void *(*acquireInstance)(CT*,const char *provider,const char *kind,const void *key,
         size_t keyLen,uint32_t mode,size_t hintBytes,
-        void *arg,CTCreateInstance create,CTDropInstance destroy,CTShrinkInstance shrink,void **object);
+        void *arg,CTCreateInstance create,CTDropInstance destroy,CTShrinkInstance shrink,void **object,uint32_t *status);
     void (*releaseInstance)(CT*,void *token);
     // Same access and dependency tracking as asset/file. Borrowed lowercase SHA-256.
     const char *(*assetDigest)(CT*,uint64_t id);
     const char *(*fileDigest)(CT*,const char *package,const char *path); // package digest
     int (*cancelled)(CT*); // check without changing progress, only on the calling thread
     CTMemory *memory; // scratch through synchronous return or pending join; never store in an instance
+    // Only non-NULL during a file export. Return the original values from
+    // ct_action. Do not store assets. See docs/Output.md for lifetimes.
+    int (*outputWrite)(CT*,const char *name,uint64_t offset,const void *data,size_t length);
+    int (*outputReset)(CT*); // End one chunk. Invalidates temporary values and leases.
+    CT *(*linked)(CT*,const char *package); // Context for a direct link edge.
 };
 // Returns the actual index (-1 if absent). Use byKey to ignore unrelated reordering.
 static inline ptrdiff_t ct_index(CT *c, CTV rows, CTV local) {

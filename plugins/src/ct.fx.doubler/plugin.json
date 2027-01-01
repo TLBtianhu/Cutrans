@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.doubler",
   "title": "叠唱",
   "description": "复制两份略微走音的声音放在两边。",

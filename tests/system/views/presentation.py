@@ -108,11 +108,11 @@ def packages(sdk, work, env):
                  length=dict(type="number", title="跨度", default=8, min=.01),
                  tag=dict(type="string", title="标记"))
     fmt = dict(present="value", request=obj(t=dict(type="number")))
-    trace = dict(abi=46, name=TRACE, title="分段观察", requires=["ct.timeline"], editors=editors,
+    trace = dict(abi=49, name=TRACE, title="分段观察", requires=["ct.timeline"], editors=editors,
                  presentation=dict(transport=True),
                  formats={"lab.trace": fmt}, schema=obj(), projection="lab.trace", viewTypes=dict(window=window))
     screen = obj(shape=dict(type="integer", default=-1), channel=dict(type="string"), tag=dict(type="string"))
-    desk = dict(abi=46, name=DESK, title="取景台", services=["gui"], uses=["canvas"],
+    desk = dict(abi=49, name=DESK, title="取景台", services=["gui"], uses=["canvas"],
                 requires=[TRACE], viewTypes=dict(screen=screen))
     for manifest, code in [(trace, DRAW), (desk, GUI)]:
         folder = work / manifest["name"]

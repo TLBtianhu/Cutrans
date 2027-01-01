@@ -16,6 +16,31 @@ pub const Memory = extern struct {
     free: *const fn (?*anyopaque, ?*anyopaque) callconv(.c) void,
     external: *const fn (?*anyopaque, usize, u32) callconv(.c) ?*anyopaque,
     retain: *const fn (?*anyopaque, ?*anyopaque) callconv(.c) ?*Storage,
+    reportPool: *const fn (*Memory, u64, u64, u64, u32) callconv(.c) void = report,
+
+    // Observing the provider's view must never claim or refund a charge.
+    // Unknown is distinct from measured zero. Reject the entire bad sample.
+    fn report(m: *Memory, active: u64, idle: u64, reclaimable: u64, delay: u32) callconv(.c) void {
+        const owner: *Owner = @ptrCast(@alignCast(m.context orelse return));
+        if (m != &owner.table) return;
+        const hooks = owner.hooks orelse return;
+        const publish = hooks.report orelse return;
+        if (reclaimable > idle or @max(active, idle) > std.math.maxInt(i64)) return;
+        publish(hooks.context, .{
+            .activeBytes = active,
+            .idleBytes = idle,
+            .reclaimableBytes = reclaimable,
+            .idleDelayMs = delay,
+        });
+    }
+};
+
+pub const PoolSample = struct {
+    activeBytes: u64,
+    idleBytes: u64,
+    reclaimableBytes: u64,
+    idleDelayMs: u32,
+    reports: usize = 0,
 };
 
 /// Reservations can outlive the table which first charged them. Atomics
@@ -79,6 +104,7 @@ pub const Hooks = struct {
     context: *anyopaque,
     claim: *const fn (*anyopaque, usize) bool,
     refund: *const fn (*anyopaque, usize) void,
+    report: ?*const fn (*anyopaque, PoolSample) void = null,
 };
 
 const Charge = struct {
@@ -152,17 +178,17 @@ var current: Budget = .{};
 
 pub const Snapshot = struct { scratch: Stats, detached: Stats };
 
-/// The pool supplies unique instance owners in pool order while holding
-/// its lock. Freeze the sources before reading detached so no transfer can
-/// appear on both sides, or on neither, of a single diagnostic report.
-pub fn snapshot(owners: []const *Owner, rows: []Stats) Snapshot {
-    std.debug.assert(owners.len == rows.len);
-    for (owners) |owner| {
-        std.debug.assert(owner.hooks != null);
-        owner.mutex.lockUncancelable(io);
-    }
-    defer for (owners) |owner| owner.mutex.unlock(io);
-    for (owners, rows) |owner, *row| row.* = owner.totals;
+/// The instance registry uses this mutex for state changes, reports and
+/// the publication of actual allocations. Budget reservations alone never
+/// become live bytes. Each instance still owns its own allocation index.
+pub const Ledger = struct {
+    mutex: std.Io.Mutex = .init,
+    totals: Stats = .{},
+};
+
+/// The registry holds its ledger lock across this read. Freeze the call
+/// stripes before detached so that a transfer cannot appear on both sides.
+pub fn snapshot() Snapshot {
     for (&scratch) |*s| s.mutex.lockUncancelable(io);
     defer for (&scratch) |*s| s.mutex.unlock(io);
     var result: Stats = .{};
@@ -176,7 +202,7 @@ pub fn snapshot(owners: []const *Owner, rows: []Stats) Snapshot {
 }
 
 pub fn summary() Stats {
-    return snapshot(&.{}, &.{}).scratch;
+    return snapshot().scratch;
 }
 
 // A retained allocation can move to detached at any time. Check that
@@ -242,6 +268,10 @@ const Shared = struct {
 
 pub const Owner = struct {
     hooks: ?Hooks = null,
+    ledger: ?*Ledger = null,
+    // Current instance state's byte counter. Only read or changed with
+    // the ledger locked, including when an idle worker grows a buffer.
+    state_bytes: *usize = undefined,
     table: Memory = .{ .context = null, .alloc = allocate, .free = release, .external = external, .retain = retain },
     // A foreign or already returned token is never dereferenced. The same
     // index lets us retire any outstanding blocks after a failed build.
@@ -275,6 +305,13 @@ pub const Owner = struct {
     fn deny(self: *Owner) ?*anyopaque {
         const mutex = self.lock();
         defer mutex.unlock(io);
+        if (self.ledger) |l| {
+            l.mutex.lockUncancelable(io);
+            defer l.mutex.unlock(io);
+            l.totals.denied +|= 1;
+            self.totals.denied +|= 1;
+            return null;
+        }
         self.totals.denied +|= 1;
         if (self.hooks == null) self.stripe().totals.denied +|= 1;
         return null;
@@ -324,6 +361,16 @@ pub const Owner = struct {
             }
             self.stripe().totals.add(c);
         }
+        // Always owner -> registry. Readers holding the registry can read
+        // totals directly and must never wait for an owner lock.
+        if (self.ledger) |l| {
+            l.mutex.lockUncancelable(io);
+            defer l.mutex.unlock(io);
+            l.totals.add(c);
+            self.state_bytes.* += c.bytes;
+            self.totals.add(c);
+            return true;
+        }
         self.totals.add(c);
         return true;
     }
@@ -359,8 +406,17 @@ pub const Owner = struct {
 
     fn disposeLocked(self: *Owner, mutex: *std.Io.Mutex, token: *anyopaque, block: Block, leaked: bool) void {
         const c = block.cost;
-        if (block.shared) |s| s.detach() else c.dispose(token);
+        // Return private backing outside the registry. A shared allocation's
+        // transfer to detached and debit from its owner must be indivisible.
+        if (block.shared == null) c.dispose(token);
+        if (self.ledger) |l| {
+            l.mutex.lockUncancelable(io);
+            l.totals.remove(c, leaked);
+            self.state_bytes.* -= c.bytes;
+        }
+        if (block.shared) |s| s.detach();
         self.totals.remove(c, leaked);
+        if (self.ledger) |l| l.mutex.unlock(io);
         if (self.hooks == null) {
             self.stripe().totals.remove(c, leaked);
             current.refund(c.bytes);
@@ -592,9 +648,11 @@ test "concurrent owner transfers and final releases count each backing exactly o
         }
     };
     const n = 1024;
-    const initial = snapshot(&.{}, &.{});
+    const initial = snapshot();
     var items: [2 * n]Record = undefined;
-    var instance: Owner = .{};
+    var ledger: Ledger = .{};
+    var active_bytes: usize = 0;
+    var instance: Owner = .{ .ledger = &ledger, .state_bytes = &active_bytes };
     var pool: Pool = .{ .limit = n * 24, .owner = &instance };
     instance.hooks = pool.hooks();
     defer instance.deinit();
@@ -606,7 +664,6 @@ test "concurrent owner transfers and final releases count each backing exactly o
         item.* = .{ .data = @ptrCast(token), .first = m.retain(m.context, token).?, .second = m.retain(m.context, token).? };
         @memset(item.data, @truncate(i));
     }
-    var rows: [1]Stats = undefined;
     var gate: std.Io.Event = .unset;
     {
         const a = try std.Thread.spawn(.{}, Record.drop, .{ instance.api(), &gate, items[0..n] });
@@ -618,8 +675,12 @@ test "concurrent owner transfers and final releases count each backing exactly o
         defer b.join();
         gate.set(t.io);
         for (0..256) |_| {
-            const s = snapshot(&.{&instance}, &rows);
-            try t.expectEqual(initial.scratch.bytes + initial.detached.bytes + items.len * 24, rows[0].managedBytes + s.scratch.bytes + s.detached.bytes);
+            ledger.mutex.lockUncancelable(io);
+            defer ledger.mutex.unlock(io);
+            const s = snapshot();
+            try t.expectEqual(active_bytes, instance.totals.managedBytes);
+            try t.expectEqual(active_bytes, ledger.totals.managedBytes);
+            try t.expectEqual(initial.scratch.bytes + initial.detached.bytes + items.len * 24, active_bytes + s.scratch.bytes + s.detached.bytes);
         }
     }
     try t.expectEqual(0, pool.budget.bytes());

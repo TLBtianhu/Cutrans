@@ -2,7 +2,7 @@
 
 把声源拖近墙面，看看回声和直达声相隔多久。再把拾音器横移到声源的另一侧，比较左右两路谁先收到脉冲。可在同一份合成里把两件事分给两个视图做。
 
-本例只使用 0.46 的公开 SDK。插件只依赖 `ct.media`，只交付一个 `ct.av` 投影，也就是同一次求值既可返回画面和双声道样本，也可按请求只返回其中一项。窗口、MCP、编码器和主题都由运行时选择。应用和 Plugins 目录只用于打包后的黑盒验收。
+本例只使用 0.49 的公开 SDK。插件只依赖 `ct.media`，只交付一个 `ct.av` 投影，也就是同一次求值既可返回画面和双声道样本，也可按请求只返回其中一项。窗口、MCP、编码器和主题都由运行时选择。应用和 Plugins 目录只用于打包后的黑盒验收。
 
 ## 在窗口里操作
 
@@ -21,7 +21,7 @@
 python3 -B tools/dev_task.py list
 python3 -B tools/dev_task.py space
 python3 -B tools/dev_task.py start echo-recheck
-python3 -B tools/dev_task.py run echo-recheck -- python3 -B examples/services/hybrid/verify.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run echo-recheck -- python3 -B examples/services/hybrid/verify.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 `verify.py` 用发行 SDK 的 pack.py 和 media 声明从本目录打包。它在任务临时目录内创建两个空配置，使用签名程序和离屏窗口，结束时回收测试配置、CTI、导出副本和缓存。任务的 proof 目录里保留 report.json、布局、深色拖动、舞台、窄窗口和投影截图。平台验收后由主工程统一回收任务。

@@ -105,7 +105,7 @@ def receipt(folder):
 def exercise(release, packages, work, replacements=None, gui=False):
     sys.path.insert(0, str(release / "SDK"))
     from client import Client, install_services
-    host = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     home = work / "profile"
     plugins = release / "Plugins"
     env = dict(os.environ, HOME=str(work), CFFIXED_USER_HOME=str(work), TMPDIR=str(work) + "/",

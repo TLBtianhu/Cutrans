@@ -1,6 +1,6 @@
 # 月升时分 · 独立图片插件
 
-两个 C11 包使用 Cutrans 0.46 公开 SDK，分别处理作品需要的素材和客户端需要的文件。
+两个 C11 包使用 Cutrans 0.49 公开 SDK，分别处理作品需要的素材和客户端需要的文件。
 
 - `packets.qoi` 将 QOI 素材解码成 `ct.image`，需先安装 `ct.media`。用 `asset.import` 导入原件，再将素材号传给新合成的 `values.source`。像素从左上角开始，按目标像素中心映射到原图，最近邻取样，铺满指定的画幅。原图和交付图宽高比不同时会拉伸。
 - `packets.png` 提供 `encode.png`，无其他包依赖。只装这一个 PNG 编码器即可给 MCP 交付图片。多个提供者共存时在运行进程启动前指定 `CUTRANS_PROVIDERS='{"encode.png":"packets.png"}'`。GUI 的预览和 MCP 的 `delivery.encoding="rgba"` 无需 PNG 编码器。
@@ -33,7 +33,7 @@ with Path("sample.png").open("xb") as out:
 `verify.py` 的唯一参数是包含 SDK、Plugins 和签名应用的发行目录。测试逐次新建临时用户和作品，使用 Python 标准库和 SDK 的 client.py。以仓库根目录和一个已注册的新任务为例，运行以下命令。
 
 ```sh
-python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/services/packets/verify.py "out/releases/Cutrans 0.46 · 构建 109"
+python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/services/packets/verify.py "out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 1. 先只安装 GUI、MCP 和它们的声明依赖，再装媒体格式和解码器。生成一张含透明、半透明和不透明像素的 321×181 QOI 图片。测试涵盖六类 QOI 指令、跨行重复像素、截断、重复数过多、错误结束标记及过大画幅。

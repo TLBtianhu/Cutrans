@@ -3,6 +3,7 @@ const t = std.testing;
 const bridge = @import("../bridge.zig");
 const instances = @import("../instances.zig");
 const Memory = @import("../memory.zig").Memory;
+const Scope = @import("leases.zig").Scope;
 const Provider = @import("leases.zig").Provider;
 const CT = @import("abi.zig").CT;
 const CTV = @import("frame.zig").CTV;
@@ -60,12 +61,13 @@ const Probe = struct {
         std.debug.assert(table.storage == storage and table.owner.pins != 0);
         table.owner.shrinks += 1;
     }
-    fn lookup(ptr: *const anyopaque, caller: S, name: ?S) ?Provider {
+    fn lookup(scope: Scope, name: ?S) ?Provider {
+        const caller = scope.caller;
         if (name) |n| if (!std.mem.eql(u8, n, caller)) return null;
         return .{
             .name = caller,
             .digest = @splat('a'),
-            .pin = .{ .context = @constCast(ptr), .retain = retain, .release = release },
+            .pin = .{ .context = scope.registry, .retain = retain, .release = release },
         };
     }
     fn noRead(_: *anyopaque, _: i64, _: V) anyerror!V {
@@ -75,22 +77,23 @@ const Probe = struct {
         return .{
             .user = self,
             .read = noRead,
-            .instances = .{ .registry = self, .caller = "probe", .lookup = lookup },
+            .scope = .{ .registry = self, .caller = "probe", .image = "probe", .lookup = lookup },
         };
     }
     fn render(ct: *CT, input: CTV) callconv(.c) CTV {
-        const p = from(ct.user.ctx.user);
+        const p = from(ct.user.frame.ctx.user);
         var object: ?*anyopaque = p;
-        if (ct.acquireInstance(ct, "other", "table", null, 0, 0, 8, p, create, destroy, null, &object) != null or object != null)
-            return ct.fail(ct, "unknown provider");
+        var status: u32 = 999;
         if (ct.cancelled(ct) != 0) return ct.fail(ct, "refusal reported as cancellation");
-        if (ct.acquireInstance(ct, null, "table", null, 1, 0, 8, p, create, destroy, null, &object) != null or
-            ct.acquireInstance(ct, null, "table", "a", 4097, 0, 8, p, create, destroy, null, &object) != null or
-            ct.acquireInstance(ct, null, "table", null, 0, 0, 8, p, null, destroy, null, &object) != null)
+        if (ct.acquireInstance(ct, null, "table", null, 1, 0, 8, p, create, destroy, null, &object, &status) != null or
+            status != @backingInt(instances.Status.invalid) or object != null or
+            ct.acquireInstance(ct, null, "table", "a", 4097, 0, 8, p, create, destroy, null, &object, null) != null or
+            ct.acquireInstance(ct, null, "table", null, 0, 0, 8, p, null, destroy, null, &object, null) != null)
             return ct.fail(ct, "invalid arguments");
-        const first = ct.acquireInstance(ct, null, "table", "a\x00b", 3, 0, 8, p, create, destroy, shrink, &object) orelse return ct.fail(ct, "first");
+        const first = ct.acquireInstance(ct, null, "table", "a\x00b", 3, 0, 8, p, create, destroy, shrink, &object, &status) orelse return ct.fail(ct, "first");
+        if (status != @backingInt(instances.Status.ok)) return ct.fail(ct, "stale status");
         const original = object;
-        const second = ct.acquireInstance(ct, "probe", "table", "a\x00b", 3, 0, 0, p, create, destroy, shrink, &object) orelse return ct.fail(ct, "second");
+        const second = ct.acquireInstance(ct, "probe", "table", "a\x00b", 3, 0, 0, p, create, destroy, shrink, &object, null) orelse return ct.fail(ct, "second");
         if (first == second or original != object or object == null) return ct.fail(ct, "lease alias");
         if (Table.fromObject(object).storage == ct.memory) return ct.fail(ct, "instance used call storage");
         ct.releaseInstance(ct, p.previous);
@@ -107,9 +110,9 @@ const Probe = struct {
         from(ptr.?).joined_live = instances.stats().leases == 1 and instances.trim() == 0;
     }
     fn pending(ct: *CT, input: CTV) callconv(.c) CTV {
-        const ptr = ct.user.ctx.user;
+        const ptr = ct.user.frame.ctx.user;
         var object: ?*anyopaque = null;
-        _ = ct.acquireInstance(ct, null, "table", null, 0, 1, 8, ptr, create, destroy, null, &object) orelse return ct.fail(ct, "lease");
+        _ = ct.acquireInstance(ct, null, "table", null, 0, 1, 8, ptr, create, destroy, null, &object, null) orelse return ct.fail(ct, "lease");
         if (ct.get(input, "reject") != null) return ct.fail(ct, "failed synchronously");
         return ct.pending(ct, input, ptr, start, join);
     }
@@ -117,10 +120,11 @@ const Probe = struct {
         return from(ptr).left.load(.acquire);
     }
     fn use(ct: *CT, input: CTV) callconv(.c) CTV {
-        const ptr = ct.user.ctx.user;
+        const ptr = ct.user.frame.ctx.user;
         var object: ?*anyopaque = null;
-        const token = ct.acquireInstance(ct, null, "shared", null, 0, 0, 8, ptr, create, destroy, null, &object) orelse {
-            if (ct.cancelled(ct) != 0) {
+        var status: u32 = 999;
+        const token = ct.acquireInstance(ct, null, "shared", null, 0, 0, 8, ptr, create, destroy, null, &object, &status) orelse {
+            if (ct.cancelled(ct) != 0 and status == @backingInt(instances.Status.cancelled)) {
                 _ = from(ptr).observed_cancel.fetchAdd(1, .monotonic);
                 return null;
             }
@@ -231,5 +235,66 @@ test "instance requests honour cancellation before work and independently during
     try t.expectEqual(0, instances.stats().leases);
     try t.expectEqual(1, instances.trim());
     try t.expectEqual(1, probe.drops);
+    try t.expectEqual(0, probe.pins);
+}
+
+test "bound calls through two static links survive output resets, leases and temporary data do not" {
+    const Export = struct {
+        chunk: std.heap.ArenaAllocator,
+        resets: usize = 0,
+
+        fn link(scope: Scope, name: S) !Scope {
+            const child: S = if (std.mem.eql(u8, scope.caller, "probe")) "library" else if (std.mem.eql(u8, scope.caller, "library")) "pool" else return error.UndeclaredDependency;
+            if (!std.mem.eql(u8, child, name)) return error.UndeclaredDependency;
+            var next = scope;
+            next.caller = child;
+            return next;
+        }
+        fn write(_: *anyopaque, _: S, _: u64, _: S) anyerror!void {
+            return error.UnexpectedWrite;
+        }
+        fn reset(raw: *anyopaque) void {
+            const self: *@This() = @ptrCast(@alignCast(raw));
+            _ = self.chunk.reset(.free_all);
+            self.resets += 1;
+        }
+        fn action(ct: *CT, _: @import("context.zig").CString, input: CTV, _: CTV) callconv(.c) CTV {
+            const library = ct.linked(ct, "library") orelse return null;
+            const pool = library.linked(library, "pool") orelse return null;
+            const owner = pool.user.scope.?;
+            if (!std.mem.eql(u8, owner.caller, "pool") or !std.mem.eql(u8, owner.image, "probe"))
+                return ct.fail(ct, "wrong linked scope");
+            for ([_]*CT{ ct, library, pool }) |cursor| {
+                var object: ?*anyopaque = null;
+                _ = pool.acquireInstance(pool, "pool", "work", null, 0, 0, 8, owner.registry, Probe.create, Probe.destroy, null, &object, null) orelse return null;
+                pool.put(pool, pool.state, "test", pool.num(pool, 23));
+                if (ct.number(ct.get(ct.state, "test")) != 23 or instances.stats().leases != 1)
+                    return ct.fail(ct, "different invocation");
+                if (cursor.outputReset.?(cursor) == 0) return null;
+                if (ct.state != library.state or ct.state != pool.state or ct.get(ct.state, "test") != null or
+                    ct.linked(ct, "library") != library or library.linked(library, "pool") != pool or
+                    instances.stats().leases != 0) return ct.fail(ct, "stale chunk");
+            }
+            return input;
+        }
+    };
+    var probe = Probe{};
+    var exporter = Export{ .chunk = .init(t.allocator) };
+    defer exporter.chunk.deinit();
+    var a = std.heap.ArenaAllocator.init(t.allocator);
+    defer a.deinit();
+    var pool: bridge.Pool = .{};
+    defer pool.deinit();
+    instances.open();
+    defer instances.close();
+    var ctx = probe.context();
+    ctx.user = &exporter;
+    ctx.scope.?.link = Export.link;
+    ctx.pool = &pool;
+    ctx.output = .{ .write = Export.write, .reset = Export.reset };
+    try bridge.invokeOutput(a.allocator(), exporter.chunk.allocator(), ctx, @ptrCast(&Export.action), empty, empty, "save", empty);
+    try t.expectEqual(3, exporter.resets);
+    try t.expectEqual(1, probe.builds);
+    try t.expectEqual(1, instances.trim());
     try t.expectEqual(0, probe.pins);
 }

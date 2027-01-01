@@ -1,0 +1,22 @@
+{
+  "abi": 49,
+  "name": "guest.wedge",
+  "title": "灰阶测试条",
+  "formats": {"guest.settings": {"present": "value"}},
+  "projection": "guest.settings",
+  "schema": {"type": "object", "fields": {
+    "phase": {"type": "integer", "min": 0, "max": 255, "default": 17, "title": "起始灰度"},
+    "proof": {"type": "asset", "title": "首条样片"}
+  }},
+  "actions": {
+    "proof": {"background": true, "title": "生成首条样片", "args": {"type": "object", "fields": {}}},
+    "print": {"background": true, "output": true, "title": "交付灰阶图或生成首条样片",
+      "args": {"type": "object", "fields": {
+        "strips": {"type": "integer", "min": 1, "max": 960, "default": 2, "title": "每图条数"},
+        "copies": {"type": "integer", "min": 1, "max": 32, "default": 1, "title": "图数"},
+        "reuse": {"type": "integer", "min": 0, "max": 1, "default": 0, "title": "复用调用分配器的缓冲"},
+        "fault": {"type": "integer", "min": 0, "max": 2, "default": 0, "title": "故障试验"}
+      }}
+    }
+  }
+}

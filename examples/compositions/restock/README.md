@@ -8,4 +8,4 @@
 
 ## 复验
 
-在已登记的开发任务中运行 `python3 -B examples/compositions/restock/verify.py "out/releases/Cutrans 0.46 · 构建 109"`。脚本从参数所指的发行目录读取 SDK 并启动配套的两个程序。测试在临时用户目录内打包、安装、创建两份同名合成和重开作品。任务记录中保留 result.json 及三张窗口截图。
+在已登记的开发任务中运行 `python3 -B examples/compositions/restock/verify.py "out/releases/Cutrans 0.49 · 构建 116"`。脚本从参数所指的发行目录读取 SDK 并启动配套的两个程序。测试在临时用户目录内打包、安装、创建两份同名合成和重开作品。任务记录中保留 result.json 及三张窗口截图。

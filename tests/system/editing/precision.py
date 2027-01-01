@@ -17,7 +17,7 @@ def pack(sdk, tmp):
     src = tmp / NAME
     src.mkdir()
     rows = dict(type="array", identity=True, items=dict(type="object", fields={"pitch":dict(type="number")}))
-    manifest = dict(abi=46, name=NAME, title="定位刻度",
+    manifest = dict(abi=49, name=NAME, title="定位刻度",
                     formats={"test.level":dict(present="value", request=dict(type="object", fields=dict(t=dict(type="number"))), collections={"a":dict(title="甲"),"b":dict(title="乙")})},
                     publish={"a":dict(path="/a"), "b":dict(path="/b")}, projection="test.level",
                     schema=dict(type="object", fields=dict(

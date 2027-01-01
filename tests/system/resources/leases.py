@@ -101,7 +101,7 @@ CTV ct_action(CT *c, const char *action, CTV values, CTV args) {
 
 def fixtures(tmp):
     mode = dict(type="integer")
-    hold = pack(tmp, dict(abi=46, name="test.hold", title="读取中", schema=obj(mode=mode, first=mode),
+    hold = pack(tmp, dict(abi=49, name="test.hold", title="读取中", schema=obj(mode=mode, first=mode),
                           data=["test.ground"], actions={"take": dict(title="读取", background=True,
                           args=obj(read=dict(type="boolean")))},
                           formats={"test.hold": dict(present="value")}, projection="test.hold"), code=SOURCE)
@@ -110,7 +110,7 @@ def fixtures(tmp):
     payload = other / "data"
     payload.mkdir()
     (payload / "model.bin").write_bytes(b"xy")
-    changed = pack(other, dict(abi=46, name="test.ground", title="另一版"), payload=payload)
+    changed = pack(other, dict(abi=49, name="test.ground", title="另一版"), payload=payload)
     receipt = Path(changed) / "package.json"
     receipt.write_text(json.dumps(dict(json.loads(receipt.read_text()), release=2)))
     return hold, changed

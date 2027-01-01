@@ -16,7 +16,7 @@
 
 ```sh
 python3 -B tools/dev_task.py start loom81again
-python3 -B tools/dev_task.py run loom81again -- python3 -B examples/dependencies/notation/verify.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run loom81again -- python3 -B examples/dependencies/notation/verify.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 脚本只在临时目录构建和安装，准备了作者、收件人和坏数据测试三个独立配置。结束时删除临时现场，留下六张桌面截图和一份 result.json。照片均来自 840 × 600 点窗口，屏幕倍率为 2。

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.mixer.matrix",
   "title": "路由矩阵",
   "description": "用矩阵把每条输入轨接到指定的输出声道。",

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "studio.folio",
   "title": "分册用纸",
   "formats": {"studio.paper": {"present": "value"}},

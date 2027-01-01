@@ -8,7 +8,7 @@
 
 ```sh
 python3 -B tools/dev_task.py start moss80
-python3 -B tools/dev_task.py run moss80 -- python3 -B examples/concurrent_edits/moss/check.py 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run moss80 -- python3 -B examples/concurrent_edits/moss/check.py 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 桌面运行 22 秒，为三次投影及客户端启动留时间。机器慢时通过 `MOSS_SEASONS` 调整第一轮季数，使单轮约 5 秒。首轮需足够长，让检查器约 2 秒后能在渲染完成前触发复位。验收记录在任务 proof 目录的 `moss.json` 和 `moss.png`。核对 JSON 时，`begin` 到 `end` 是插件渲染区间。`send` 到 `ack` 是乙提交耗时，`verified` 是丙读回的时间，纳秒差值除以一百万得到毫秒。截图只用于查看桌面最终状态。

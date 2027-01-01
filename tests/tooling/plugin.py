@@ -105,9 +105,9 @@ class PluginTest(unittest.TestCase):
     def test_sample_assets_are_not_installed_packages(self):
         script = ROOT / "tools/plugins/speech_resources.py"
         samples = ROOT / "plugins/assets/ct.speech.samples"
-        api = self.root / "Schemas/ct.speech"
+        api = self.root / "Schemas/ct.speech.assets"
         api.mkdir(parents=True)
-        spec = factory.read(ROOT / "plugins/src/ct.speech/plugin.json")
+        spec = factory.read(ROOT / "plugins/src/ct.speech.assets/plugin.json")
         (api / "plugin.json").write_bytes(factory.encoded({k: spec[k] for k in factory.PUBLIC if k in spec}))
         dist = self.root / "dist"
         private = self.root / "private"
@@ -124,7 +124,7 @@ class PluginTest(unittest.TestCase):
         self.call(*inputs, "--dist", dist, script=script)
         path = dist / "ct.speech.samples/any"
         record = factory.read(path / "build.json")
-        self.assertEqual(record["requires"], ["ct.speech"])
+        self.assertEqual(record["requires"], ["ct.speech.assets"])
         self.assertEqual(record["target"], "any")
         self.assertEqual(record["sha256"], digest(installed / "ct.speech.samples.cti"))
         self.assertEqual(factory.tree(path / "files"), factory.tree(samples))

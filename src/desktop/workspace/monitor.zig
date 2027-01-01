@@ -23,6 +23,20 @@ const transport = @import("transport.zig");
 const ratios = [_]f32{ 0, 16.0 / 9.0, 9.0 / 16.0, 1, 4.0 / 3.0 };
 const ratio_names = [_]S{ "自由", "16:9", "9:16", "1:1", "4:3" };
 
+/// An automatic fit is local to this presentation. Do not write a resolved
+/// ratio back into the view or apply projection hints to an editor's canvas.
+fn automaticAspect(manifest: j.V, spec: j.V, present: S) f32 {
+    const hint = named.State.scalar(j.get(manifest, "presentation") orelse .null, "aspect", 0);
+    if (hint > 0 and @as(f32, @floatCast(hint)) > 0) return @floatCast(hint);
+    const fallback: f32 = if (eq(present, "av")) ratios[1] else 0;
+    const fields = j.get(j.get(spec, "request") orelse .null, "fields") orelse return fallback;
+    const clock = j.str(j.get(fields, "t") orelse .null, "type") catch "";
+    if (!eq(present, "av") and !eq(clock, "number") and !eq(clock, "integer")) return fallback;
+    const w = named.State.scalar(j.get(fields, "width") orelse .null, "default", 0);
+    const h = named.State.scalar(j.get(fields, "height") orelse .null, "default", 0);
+    return if (w > 0 and h > 0) @floatCast(w / h) else fallback;
+}
+
 /// The view settings an editor declared, next to the picture they act on.
 fn toolStrip(d: *Desk, c: *ui.Context, comp: j.V, manifest: j.V, name: S, revision: i64, width: f32) !void {
     const a = c.alloc();
@@ -183,8 +197,9 @@ pub fn draw(d: *Desk, c: *ui.Context, mods: []const j.V, stage_width: f32) !void
         if (eq(selected.present, "av") or eq(selected.present, "image"))
             d.backdrop.button(c, stage_width < 480, ctl.target("stage", "backdrop"));
         if (selected.editor == null and (eq(selected.present, "av") or eq(selected.present, "image"))) {
-            const index = d.framing orelse @as(usize, if (eq(selected.present, "av")) 1 else 0);
-            if (button(c, ratio_names[index], .{ .width = 60, .target = ctl.target("stage", "aspect") })) d.framing = (index + 1) % ratios.len;
+            const title = if (d.framing) |index| ratio_names[index] else "自动";
+            if (button(c, title, .{ .width = 60, .target = ctl.target("stage", "aspect") }))
+                d.framing = if (d.framing) |index| (if (index == 0) null else (index + 1) % ratios.len) else 1;
         }
     }
     const source = sources.items[mode];
@@ -237,7 +252,7 @@ pub fn draw(d: *Desk, c: *ui.Context, mods: []const j.V, stage_width: f32) !void
             }
             // A display-only layer beneath the fitted image. It never
             // enters the observed pixels, pointer geometry or playback.
-            const aspect = if (source.editor != null) 0 else ratios[d.framing orelse @as(usize, if (eq(source.present, "av")) 1 else 0)];
+            const aspect = if (source.editor != null) 0 else if (d.framing) |index| ratios[index] else automaticAspect(m, spec, source.present);
             const under = ui.canvas(c, .{ .absolute = true, .width = .fill, .height = .fill });
             d.backdrop.paint(under, Canvas.fit(.{ .w = under.size.w, .h = under.size.h }, aspect), 12);
             const editing = d.stage.active();

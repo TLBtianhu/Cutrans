@@ -1,0 +1,23 @@
+{
+  "abi": 49,
+  "name": "solo.mandarin",
+  "title": "小词表普通话",
+  "description": "用声母、韵母和声调合成普通话。可试“你好，妈妈爱我”。仅支持词表内的字。",
+  "requires": ["ct.speech"],
+  "implements": {
+    "ct.speech.synthesis": {
+      "args": {
+        "type": "object",
+        "fields": {
+          "pace": {
+            "type": "string",
+            "title": "语速",
+            "enum": ["normal", "quick"],
+            "labels": {"normal": "常速", "quick": "快读"},
+            "default": "normal"
+          }
+        }
+      }
+    }
+  }
+}

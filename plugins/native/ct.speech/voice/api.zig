@@ -118,8 +118,10 @@ fn speak(e: *Engine, job: *Memory, q: *const Request) ![]f32 {
     var arena = std.heap.ArenaAllocator.init(heap);
     defer arena.deinit();
     const a = arena.allocator();
-    const said = try e.text.phonemes(a, std.mem.span(q.said), std.mem.span(q.said_language));
-    const line = try e.text.phonemes(a, std.mem.span(q.text), std.mem.span(q.language));
+    const poll = @import("text/root.zig").Poll{ .notify = q.notify, .user = q.user };
+    const said = try e.text.phonemes(a, std.mem.span(q.said), std.mem.span(q.said_language), poll);
+    const line = try e.text.phonemes(a, std.mem.span(q.text), std.mem.span(q.language), poll);
+    try poll.check();
     const variant: []const u8 = if (q.fine != 0) "dev" else "turbo";
     var first = Watch{ .call = q.notify, .user = q.user, .from = 0, .to = 0.55 };
     var plan = try e.semantic.infer(job, q.voice[0..q.frames], said, line, .{ .seed = q.seed, .variant = variant, .progress = .{ .ptr = &first, .notify = Watch.step } });

@@ -1,0 +1,32 @@
+{
+  "abi": 49,
+  "name": "textile.swatch",
+  "title": "双色织样",
+  "requires": ["textile.contract"],
+  "formats": {"textile.image":{"present":"image","request":{"type":"object","fields":{
+    "width":{"type":"integer","min":1,"default":480},
+    "height":{"type":"integer","min":1,"default":480}
+  }}}},
+  "projection": "textile.image",
+  "schema": {"type":"object","fields":{
+    "reverse":{"type":"boolean","title":"交换经纬颜色","default":false},
+    "source":{"type":"string","title":"生成器"},
+    "setting":{"type":"integer","title":"生成参数"},
+    "offset":{"type":"integer","title":"起织位置"},
+    "grid":{"type":"string","title":"交织点"}
+  }},
+  "actions": {
+    "weave": {
+      "title":"生成织样",
+      "capability":"textile.grid",
+      "background":true,
+      "args":{"type":"object","fields":{
+        "offset":{"type":"integer","title":"起织位置","min":0,"max":23,"default":11}
+      }}
+    }
+  },
+  "ui":{"kind":"column","children":[
+    {"kind":"action","name":"weave"},
+    {"kind":"field","path":"/reverse"}
+  ]}
+}

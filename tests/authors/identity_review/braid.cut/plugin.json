@@ -1,0 +1,13 @@
+{
+  "abi": 49,
+  "name": "braid.cut",
+  "title": "织带裁段单",
+  "requires": ["braid.format"],
+  "formats": {"braid.order": {"present": "value"}},
+  "projection": "braid.order",
+  "schema": {"type": "object", "fields": {
+    "input": {"type": "ref", "title": "带卷来源", "format": "braid.rolls", "required": true, "locate": "origin"},
+    "roll": {"type": "member", "title": "选用带卷", "source": "/input", "collection": "rolls"},
+    "piece": {"type": "integer", "title": "每段长度", "min": 1, "max": 10000000, "unit": "mm", "default": 100}
+  }}
+}

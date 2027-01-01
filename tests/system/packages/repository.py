@@ -65,10 +65,18 @@ def main(repo):
             # An empty profile gets the two recommended GUI components. The
             # drawing plugin ct.canvas is a separate authoring tool.
             groups = {}
-            for name in ("ct.gui", "ct.mcp", "ct.wav", "ct.png"):
+            dependencies = {
+                "ct.gui": {"ct.timeline", "ct.ui.schema", "ct.ui.canvas"},
+                "ct.mcp": set(), "ct.wav": set(), "ct.png": set(),
+                "ct.tts": {"ct.media", "ct.speech"},
+                "ct.speech.apple": {"ct.speech"},
+                "ct.speech.samples": {"ct.speech.assets"},
+                "ct.speech.gsv5": {"ct.speech", "ct.speech.assets", "ct.speech.asr", "ct.mlx"},
+            }
+            for name, deps in dependencies.items():
                 home = work / name
                 order = r.Manager(home, [str(repo)]).install([name])
-                needed = {name, "ct.timeline", "ct.ui.schema", "ct.ui.canvas"} if name == "ct.gui" else {name}
+                needed = {name, *deps}
                 check(set(order) == needed and order[-1] == name, f"{name} 安装顺序或依赖不符 {order}")
                 check({p.name for p in (home / "Packages").iterdir()} == needed and whole(home),
                       f"{name} 出现无关包或损坏的包")
@@ -103,13 +111,50 @@ def main(repo):
             check(whole(home) and not list((home / "Downloads").iterdir()), "内容不对或留下了临时文件")
             check(m.install(["ct.edit"]) == [], "已装的包又装了一次")
 
-            # The connection breaks again and again. Every byte is asked for once.
-            home, shaky = work / "b", start(repo, drop=.6)
+            # Interrupt both mutable JSON documents and immutable objects. A fresh
+            # copy of each document must arrive before it is parsed. Objects resume.
+            offsets = {}
+
+            def cut_first(path, start):
+                attempts = offsets.setdefault(path, [])
+                attempts.append(start)
+                if len(attempts) == 1:
+                    return min(65536, (repo / path).stat().st_size - 1) if path.endswith(".json") else 65536
+
+            home, shaky = work / "b", start(repo, cutoff=cut_first)
             m = r.Manager(home, [shaky])
-            m.install(["ct.subtitle"])
-            check(whole(home), "掉线后的内容不对")
+            order = m.install(["ct.subtitle"])
+            check(set(order) == {"ct.media", "ct.speech.asr", "ct.mlx", "ct.subtitle"} and whole(home),
+                  f"掉线后字幕安装的依赖或内容不对 {order}")
             need = sum(rows[n.parent.parent.name]["bytes"] for n in (home / "Packages").glob("*/*/package.json"))
             check(m.fetched <= need * 1.1, f"续传重复下载了 {m.fetched - need} 字节")
+            documents = {path: starts for path, starts in offsets.items() if path.endswith(".json")}
+            check(set(documents) == {"index.json", *(f"packages/{name}.json" for name in order)}
+                  and all(starts == [0, 0] for starts in documents.values()), f"元数据没有从头重取 {documents}")
+            resumed = [starts for path, starts in offsets.items() if path.startswith("objects/") and len(starts) > 1]
+            check(resumed and all(starts == [0, 65536] for starts in resumed), f"对象续传位置不符 {resumed}")
+
+            # A complete malformed catalogue is a data error, not a connection failure.
+            attempts = {}
+            invalid = work / "invalid"
+            for case, raw, limit, message in (
+                ("interrupted", b'{"format":"cutrans.repository/2","serial":1,"packages":[]}'.ljust(70000),
+                 65536, "传输连续中断 3 次"),
+                ("malformed", b'{"format":', None, "索引 JSON 格式错误"),
+                ("invalid", r.encode(dict(index, serial=False)), None, "仓库格式不符"),
+            ):
+                attempts[case] = []
+
+                def cutoff(path, start, case=case, limit=limit):
+                    attempts[case].append(start)
+                    return limit
+
+                r.write(invalid / case / "index.json", raw)
+                source = start(invalid / case, cutoff=cutoff)
+                broken_home = work / ("refused-" + case)
+                refused(case, lambda: r.Manager(broken_home, [source]).install(["ct.media"]), message)
+                check(attempts[case] == ([0] * 3 if limit else [0]) and not broken_home.exists(),
+                      f"{case} 重试次数或安装状态不符 {attempts[case]}")
 
             # One source holds a damaged object. The other one helps out.
             victim = json.loads((repo / "packages/ct.mixer.json").read_bytes())["releases"][0]["files"][0]["parts"][0]["object"]
@@ -122,35 +167,39 @@ def main(repo):
             r.Manager(work / "d", ["http://127.0.0.1:9", good]).install(["ct.media"])
             check(installed(work / "d", "ct.media"), "第一个源连不上时没有用第二个")
 
-            # A new release. The old one stays, big files are not sent again.
+            # The speech package now obtains the large MLX files from its
+            # dependency. Update only that dependency, keeping both versions.
             newer = clone("newer")
-            samples = work / "files"
-            samples.mkdir()
-            for f in r.load(newer)["packages"]:
-                if f["name"] == "ct.speech":
-                    r.Manager(work / "seed", [str(repo)]).install(["ct.speech"])
-            old = installed(work / "seed", "ct.speech")[0].parent
-            shutil.copytree(old / "files", samples, dirs_exist_ok=True)
-            archive = json.loads((old / "ct.speech.cti").read_bytes())
+            seed = work / "seed"
+            order = r.Manager(seed, [str(repo)]).install(["ct.speech.asr"])
+            check(order == ["ct.mlx", "ct.speech.asr"], f"语音包安装顺序不符 {order}")
+            speech = installed(seed, "ct.speech.asr")
+            old = installed(seed, "ct.mlx")[0].parent
+            files = work / "files"
+            shutil.copytree(old / "files", files)
+            attached = sum(p.stat().st_size for p in files.rglob("*") if p.is_file())
+            archive = json.loads((old / "ct.mlx.cti").read_bytes())
             manifest = json.loads(archive["manifest"])
             manifest["description"] += "第二版。"
             text = json.dumps(manifest, ensure_ascii=False)
             import base64
             archive.update(manifest=text, sha256=r.sha(text.encode() + b"\0" + base64.b64decode(archive["bitcode"])))
             (work / "p").mkdir()
-            (work / "p/ct.speech.cti").write_text(json.dumps(archive))
-            changed = publish_archives(newer, [work / "p/ct.speech.cti"], attachments={"ct.speech": samples})
-            check(changed == ["ct.speech"], f"只应发布新版语音包 {changed}")
+            (work / "p/ct.mlx.cti").write_text(json.dumps(archive))
+            changed = publish_archives(newer, [work / "p/ct.mlx.cti"], attachments={"ct.mlx": files})
+            check(changed == ["ct.mlx"], f"只应发布新版计算库 {changed}")
             check(r.load(newer)["serial"] == index["serial"] + 1, "目录序号没有前进")
-            m = r.Manager(work / "seed", [start(newer)])
-            m.install(["ct.speech"])
-            check(len(installed(work / "seed", "ct.speech")) == 2 and whole(work / "seed"), "新旧两版应当并存")
-            check(m.fetched < 1 << 20 and m.reused > 200 << 20, f"大文件又下载了一遍：{m.fetched}")
+            m = r.Manager(seed, [start(newer)])
+            check(m.install(["ct.speech.asr"]) == ["ct.mlx"] and installed(seed, "ct.speech.asr") == speech,
+                  "语音包不应随依赖重新安装")
+            check(len(installed(seed, "ct.mlx")) == 2 and whole(seed), "新旧两版应当并存")
+            check(m.fetched < 1 << 20 and m.reused == attached > 200 << 20,
+                  f"下载 {m.fetched} 字节，复用 {m.reused} 字节，应复用 {attached} 字节")
             # A work that names the old release still gets exactly that one.
             m = r.Manager(work / "e", [start(newer)])
-            m.install(["ct.speech@" + rows["ct.speech"]["digest"]])
-            note = json.loads(installed(work / "e", "ct.speech")[0].read_bytes())
-            check(note["release"] == 1 and note["digest"] == rows["ct.speech"]["digest"], "没有取到作品锁定的那一版")
+            m.install(["ct.mlx@" + rows["ct.mlx"]["digest"]])
+            note = json.loads(installed(work / "e", "ct.mlx")[0].read_bytes())
+            check(note["release"] == 1 and note["digest"] == rows["ct.mlx"]["digest"], "没有取到作品锁定的那一版")
             # A mirror that lags behind does not hide the new catalogue.
             check(r.Manager(work / "e", [good, str(newer)]).index()["serial"] == index["serial"] + 1, "过期的镜像占了上风")
 
@@ -185,7 +234,8 @@ def main(repo):
                 s.shutdown()
     if "CUTRANS_PROOF_DIR" in os.environ:
         result = dict(checks=checks, installed=len(receipts), entries=groups,
-                      index=r.sha((repo / "index.json").read_bytes()), verifiedAllReceipts=True)
+                      index=r.sha((repo / "index.json").read_bytes()), verifiedAllReceipts=True,
+                      metadataOffsets=documents, rejectedOffsets=attempts, resumedObjects=len(resumed))
         r.write(Path(os.environ["CUTRANS_PROOF_DIR"]) / "repository.json", r.encode(result))
     print(f"插件仓库通过，共 {checks} 项")
 

@@ -30,15 +30,16 @@ def make_dist(sdk, author, archives, assets):
     plan = plugin.Plan(sdk, author, None)
     for name, (folder, spec) in plan.packages.items():
         archive = archives / (name + ".cti")
-        files = assets / name if name == "ct.speech" else folder / "files"
+        native = name in factory.NATIVE_PACKAGES
+        files = assets / name if native else folder / "files"
         record = plan.record(name, archive, plugin.attachments(plan.pack, files))
-        if name == "ct.speech":
-            factory.require(record["files"], "缺少本机语音引擎附件")
+        if native:
+            factory.require(record["files"], f"缺少 {name} 本机库附件")
         plugin.save(plan.pack, spec, plan.location(name), archive, record, files)
         plan.check(name)
     run("tools/plugins/speech_resources.py", "--sdk", sdk, "--dist", author / "dist",
         "--samples", assets / "ct.speech.samples", "--speech-api",
-        archives / "Schemas/ct.speech", sdk=sdk)
+        archives / "Schemas/ct.speech.assets", sdk=sdk)
     return plan
 
 

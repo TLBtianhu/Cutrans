@@ -1,6 +1,6 @@
 # 山口日落
 
-场景 7 使用构建 109 的 SDK 和发行应用。项目根目录下登记独立任务后执行
+场景 7 使用构建 116 的 SDK 和发行应用。项目根目录下登记独立任务后执行
 
 ```sh
 python3 -B tools/dev_task.py run pass89 -- python3 -B examples/workspaces/pass/verify.py

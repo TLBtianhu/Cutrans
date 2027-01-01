@@ -41,6 +41,10 @@ def check(host, runtime, root):
         spec = json.loads(manifest.read_bytes())
         if src.name == "demo.rows":
             spec["actions"]["copy"]["background"] = True
+        if src.name == "jobs.demo":
+            bake = spec["actions"]["bake"]
+            bake["output"] = True
+            bake["args"]["fields"]["mode"]["enum"].extend(["name", "offset", "store", "logic", "empty"])
         manifest.write_text(json.dumps(spec, ensure_ascii=False))
         packages.append(pkg)
     archives = []
@@ -125,6 +129,58 @@ def check(host, runtime, root):
         target = create("demo.jobs", source=source)
         base = call("state")["revision"]
         bake = dict(id=target, name="bake", args={"steps": 5})
+        # A file job can sample a historical snapshot, including repeated
+        # reads after chunk resets, without submitting any edit.
+        output = root / "delivery"
+        output.mkdir()
+        dest = output / "proof"
+        fail("job.start", "ExpectedAbsolutePath", **bake, output="relative")
+        fail("job.start", "PathAlreadyExists", **bake, output=str(output))
+        fail("job.start", "OutputNotSupported", id=target, name="append", args={}, output=str(dest))
+        call("env.flush")
+        untouched = call("state"), disk.files(file)
+        export = start(target, "bake", {"steps": 5}, output=str(dest), request={"t": 42})
+        done = wait(export, "exported")
+        usage = c.call("runtime.resources")
+        assert not usage["scratch"]["leaks"] and not usage["scratch"]["bytes"], usage["scratch"]
+        assert not usage["cache"]["outputBytes"] and usage["cache"]["outputPeakBytes"] == 2 << 20, usage["cache"]
+        assert done["files"] == [dict(name="校样.bin", bytes=6), dict(name="steps.bin", bytes=5)]
+        assert done == call("job.list")["jobs"][-1] and not done["stale"] and not done["stagedCount"]
+        assert done["output"] == str(dest) and done["baseRevision"] == done["revision"] == base
+        assert (dest / "校样.bin").read_bytes() == b"\x05" * 6
+        assert (dest / "steps.bin").read_bytes() == b"\x05" * 5
+        fail("job.commit", "JobNotReady", job=export)
+        fail("job.observe", "JobNotReady", job=export)
+        assert call("job.cancel", job=export)["status"] == "exported"
+        call("job.discard", job=export)
+        fail("job.start", "PathAlreadyExists", **bake, output=str(dest))
+        failures = {}
+        for mode, expected in (("name", "InvalidOutputName"), ("offset", "InvalidOutputOffset"),
+                               ("empty", "MissingOutput"), ("logic", "InvalidOutputResult"),
+                               ("store", "UnsupportedPluginCallback"), ("fail", "模拟导出失败")):
+            ref = start(target, "bake", {"mode": mode}, output=str(output / mode))
+            error = wait(ref, "failed")["error"]
+            assert expected in error and list(output.iterdir()) == [dest], error
+            failures[mode] = error
+        race = output / "race"
+        ref = start(target, "bake", {"steps": 8}, output=str(race))
+        wait(ref, "running")
+        assert not race.exists()
+        race.mkdir()
+        assert "PathAlreadyExists" in wait(ref, "failed")["error"]
+        assert not list(race.iterdir())
+        stopped = start(target, "bake", {"mode": "ignore", "steps": 6}, output=str(output / "stop"))
+        wait(stopped, "running")
+        assert call("job.cancel", job=stopped)["status"] == "cancelled"
+        # A job on the same target cannot start until the cancelled worker
+        # has actually unwound and cleared its hidden staging directory.
+        wait(start(target, "bake", {"mode": "empty"}, output=str(output / "barrier")), "failed")
+        assert set(output.iterdir()) == {dest, race} and (dest / "校样.bin").read_bytes() == b"\x05" * 6
+        assert untouched == (call("state"), disk.files(file))
+        report["fileExport"] = dict(files=done["files"], revision=base, failures=failures,
+                                    raceRejected=True, cancelledAndClean=True,
+                                    outputPeakBytes=usage["cache"]["outputPeakBytes"],
+                                    outputBytes=usage["cache"]["outputBytes"])
         fail("action", "RequiresBackgroundJob", **bake)
         fail("job.start", "NotBackgroundAction", id=target, name="reset", args={})
         fail("job.start", "TargetMismatch", **bake, plugin="example.sum")
@@ -156,6 +212,9 @@ def check(host, runtime, root):
         assert done["message"] == "原始刻度" and done["stagedCount"] == 2, done
         stale(running, f"#{source}")
         assert call("job.discard", job=running)["status"] == "discarded"
+        past = start(target, "bake", {"steps": 3}, revision=base, output=str(output / "past"))
+        assert wait(past, "exported")["baseRevision"] == base
+        assert (output / "past/校样.bin").read_bytes() == bytes([3, 5, 5, 5])
         fail("job.status", "MissingJob", job=running)
         call("env.flush")
         before = call("state"), disk.files(file)
@@ -296,7 +355,7 @@ def check(host, runtime, root):
         wait(late, "running")
         assert call("job.discard", job=late)["status"] == "discarded"
         fail("job.status", "MissingJob", job=late)
-        closing = start(target, "bake", {"steps": 25, "mode": "ignore"})
+        closing = start(target, "bake", {"steps": 25, "mode": "ignore"}, output=str(output / "closing"))
         wait(closing, "running")
         call("env.flush")
         final_bytes = disk.files(file)
@@ -313,6 +372,8 @@ def check(host, runtime, root):
         assert call("observe", id=target)["value"]["result"] == 9.125
         report.update(final_revision=call("state")["revision"], packages=len(archives))
     assert final_bytes == disk.files(file)
+    assert set(output.iterdir()) == {dest, race, output / "past"}
+    report["fileExport"]["cleanAfterClose"] = True
     return report
 
 

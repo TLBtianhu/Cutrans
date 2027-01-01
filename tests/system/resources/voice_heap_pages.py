@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
     assert(feof(in) && frames > 144000);
     fclose(in);
     struct Request r = {pcm, frames, argv[3], "zh", argv[8], "zh", 1, 42, 0, NULL, NULL};
-    CTMemory pool = {&engine,take,give,ticket,NULL}, scratch = {&job,take,give,ticket,NULL};
+    CTMemory pool = {&engine,take,give,ticket,NULL,NULL}, scratch = {&job,take,give,ticket,NULL,NULL};
     void *lib = dlopen(argv[4],RTLD_LOCAL|RTLD_NOW);
     assert(lib);
     void *(*openEngine)(char *, char *, CTMemory *, bool *) = dlsym(lib,"ct_voice_open");
@@ -143,7 +143,7 @@ def main():
     args = parser.parse_args()
     d = args.release.resolve()
     root, = (d / "Packages/ct.speech.samples").glob("*/files/AISHELL-3/aishell3_0011")
-    lib, = (d / "Packages/ct.speech").glob("*/files/libcutrans-voice.dylib")
+    lib, = (d / "Packages/ct.speech.gsv5").glob("*/files/libcutrans-voice.dylib")
     if args.library:
         lib = args.library.resolve()
     if args.repeat < 1 or min(args.kib) < 0 or not args.line.strip():

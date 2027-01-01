@@ -29,15 +29,15 @@ export fn ct_render(raw: *ct.CT, v: V) V {
     const c = Call{ .raw = raw };
     const w = ct.audio.window(c, c.request()) orelse return c.fail("音频采样范围无效");
     const pcm = c.buffer(ct.audio.size(w.frames, 1)) orelse return c.fail("分配歌声采样缓冲失败");
-    const sing = voice.entry(c, voice.Render, "render") orelse return c.fail(missing);
-    if (sing(raw, v, w.first, w.frames, f(w.rate), @ptrCast(@alignCast(pcm.bytes.ptr))) == 0) return c.fail("歌声合成失败");
+    const sing = voice.entry(c, "render") orelse return c.fail(missing);
+    if (sing.invoke(voice.Render, .{ v, w.first, w.frames, f(w.rate), @as([*]f32, @ptrCast(@alignCast(pcm.bytes.ptr))) }) == 0) return c.fail("歌声合成失败");
     return ct.audio.value(c, pcm.value, 1, 0);
 }
 fn importBank(c: Call, v: V, args: V) V {
-    const build = voice.entry(c, voice.Import, "import") orelse return c.fail(missing);
+    const build = voice.entry(c, "import") orelse return c.fail(missing);
     const zip = c.data(c.asset(@intFromFloat(c.number(args, "file")))) orelse return c.fail("读不到选中的压缩包");
     var counts: [5]usize = @splat(0);
-    const bank = build(c.raw, zip.ptr, zip.len, &counts) orelse return null;
+    const bank = build.invoke(voice.Import, .{ zip.ptr, zip.len, &counts }) orelse return null;
     const id = c.store("声库.ctdata", bank);
     if (id == 0) return null;
     const next = c.clone(v) orelse return null;
@@ -122,13 +122,13 @@ fn simplify(cents: []const f32, keep: *[64]usize) []const usize {
     return keep[0..used];
 }
 fn follow(c: Call, v: V, args: V) !V {
-    const when = voice.entry(c, voice.Notes, "notes") orelse return c.fail(missing);
+    const when = voice.entry(c, "notes") orelse return c.fail(missing);
     const measure = hearing.pitch(c) orelse return c.fail("缺少歌声或听音引擎");
     const notes = c.get(v, "notes");
     if (c.count(notes) == 0) return c.fail("先写好音符，再跟着人声调");
     const sung = try c.allocator().alloc(voice.Sung, c.count(notes));
     defer c.allocator().free(sung);
-    if (when(c.raw, v, sung.ptr, sung.len) == 0) return c.fail("读不到音符时间");
+    if (when.invoke(voice.Notes, .{ v, sung.ptr, sung.len }) == 0) return c.fail("读不到音符时间");
     var end: f64 = 0;
     for (sung) |note| end = @max(end, note.end);
     var sound: hearing.Samples = .{};

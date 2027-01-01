@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.canvas",
   "title": "分层画布",
   "description": "按笔画编辑，图层从下往上叠加。木偶按图层键绑定。",

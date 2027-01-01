@@ -62,6 +62,21 @@ pub const Stream = struct {
     listening: ?Listening = null,
     preview: bool = false,
 
+    // The producer already closes the port at the content boundary, even
+    // without commands. Reclaim the remaining queue and graph on the owner
+    // thread, keeping just the source identity and final receipt.
+    fn collect(s: *Stream) bool {
+        if (!s.sound.completed()) return false;
+        s.sound.stop();
+        return true;
+    }
+
+    fn invalidate(s: *Stream, err: anyerror) void {
+        s.sound.stop();
+        // The last callback may have completed during source validation.
+        if (!s.sound.completed()) s.failure = err;
+    }
+
     fn release(stream: *Stream) void {
         stream.sound.deinit();
         if (stream.listening) |link| link.deinit();
@@ -172,21 +187,17 @@ pub const Hub = struct {
     // Inspect their closure only on replacement, never on a device callback.
     pub fn replaced(self: *Hub, space: S, modules: anytype, name: S) void {
         for (self.streams.values()) |s| {
-            if (s.failure != null or !j.eq(s.space, space)) continue;
+            if (s.failure != null or !j.eq(s.space, space) or s.collect()) continue;
             const link = s.listening orelse continue;
             const pkg = std.mem.sliceTo(link.source.editor, '/');
             var temp = std.heap.ArenaAllocator.init(heap);
             defer temp.deinit();
             var pins = j.empty;
             modules.include(temp.allocator(), &pins, pkg, 0) catch |err| {
-                s.failure = err;
-                s.sound.stop();
+                s.invalidate(err);
                 continue;
             };
-            if (j.get(pins, name) != null) {
-                s.failure = error.MonitorSourceChanged;
-                s.sound.stop();
-            }
+            if (j.get(pins, name) != null) s.invalidate(error.MonitorSourceChanged);
         }
     }
 
@@ -194,28 +205,26 @@ pub const Hub = struct {
     /// edits. Never let a rendering error change the outcome of a transaction.
     pub fn publish(self: *Hub, host: anytype) void {
         for (self.streams.values()) |s| {
+            if (s.failure != null or s.collect()) continue;
             const owner = host.spaces.get(s.space) orelse continue;
             const rev = (j.get(owner.store.current(), "revision") orelse continue).integer;
-            if (s.failure != null) continue;
-            s.refresh(host, rev) catch |err| {
-                s.failure = err;
-                s.sound.stop();
-            };
+            s.refresh(host, rev) catch |err| s.invalidate(err);
         }
     }
 
-    pub fn start(self: *Hub, host: anytype, a: A, name: S, space: S, id: i64, t: f64, player: ?S, silence: bool, async_start: bool) !*Stream {
-        return self.open(host, a, name, space, id, t, player, null, silence, async_start);
-    }
+    pub const Options = struct {
+        player: ?S = null,
+        source: ?Source = null,
+        silence: bool,
+        async_start: bool,
+        length_frames: ?u32 = null,
+    };
 
-    pub fn startMonitored(self: *Hub, host: anytype, a: A, name: S, space: S, id: i64, t: f64, source: Source, silence: bool, async_start: bool) !*Stream {
-        return self.open(host, a, name, space, id, t, null, source, silence, async_start);
-    }
-
-    fn open(self: *Hub, host: anytype, a: A, name: S, space: S, id: i64, t: f64, player: ?S, source: ?Source, silence: bool, async_start: bool) !*Stream {
+    pub fn start(self: *Hub, host: anytype, a: A, name: S, space: S, id: i64, t: f64, options: Options) !*Stream {
         const e = host.spaces.getEntry(space) orelse return error.MissingSpace;
         if (name.len == 0 or name.len > 256) return error.InvalidPlaybackName;
         if (self.find(name) != null) return error.PlaybackExists;
+        for (self.streams.values()) |other| _ = other.collect();
         const rev = (try j.field(e.value_ptr.*.store.current(), "revision")).integer;
         const key = try heap.dupe(u8, name);
         errdefer heap.free(key);
@@ -223,13 +232,14 @@ pub const Hub = struct {
         errdefer heap.destroy(s);
         self.serial += 1;
         s.* = .{ .generation = self.serial, .name = key, .space = e.key_ptr.*, .id = id, .observed_revision = rev };
-        s.sound.silent = silence or self.mute_output;
+        s.sound.silent = options.silence or self.mute_output;
         s.sound.meter = true;
-        s.sound.async_start = async_start;
-        if (source) |src| s.listening = try Listening.init(src, try src.stamp(host, s));
+        s.sound.async_start = options.async_start;
+        s.sound.length_frames = options.length_frames;
+        if (options.source) |src| s.listening = try Listening.init(src, try src.stamp(host, s));
         errdefer if (s.listening) |link| link.deinit();
         errdefer s.sound.deinit();
-        try s.sound.startWithMonitor(host, a, s.space, id, rev, t, player, if (source) |src| try src.snapshot(host, a, s) else null);
+        try s.sound.startWithMonitor(host, a, s.space, id, rev, t, options.player, if (options.source) |src| try src.snapshot(host, a, s) else null);
         try self.streams.put(heap, key, s);
         return s;
     }
@@ -270,7 +280,14 @@ pub const Hub = struct {
             const silence = j.get(args, "silent") orelse V{ .bool = false };
             const wait = j.get(args, "waitReady") orelse V{ .bool = true };
             if (silence != .bool or wait != .bool) return error.ExpectedBoolean;
-            var s = try self.open(host, a, name, try j.str(args, "space"), try j.id(try j.field(args, "id")), if (j.get(args, "t") != null) try seconds(args) else 0, if (j.get(args, "player")) |v| try j.text(v) else null, try Source.parse(args), silence.bool, gate != null or !wait.bool);
+            const t = if (j.get(args, "t") != null) try seconds(args) else 0;
+            var s = try self.start(host, a, name, try j.str(args, "space"), try j.id(try j.field(args, "id")), t, .{
+                .player = if (j.get(args, "player")) |v| try j.text(v) else null,
+                .source = try Source.parse(args),
+                .silence = silence.bool,
+                .async_start = gate != null or !wait.bool,
+                .length_frames = if (j.get(args, "lengthFrames")) |n| try audio.lengthFrames(try j.number(n)) else null,
+            });
             if (!wait.bool) {
                 errdefer self.remove(name);
                 return s.describe(a);

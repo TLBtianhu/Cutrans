@@ -11,7 +11,7 @@ import time
 
 root = Path(sys.argv[1]).resolve()
 sdk = root / "SDK"
-app = root / "Cutrans 0.46.app/Contents/MacOS"
+app = root / "Cutrans 0.49.app/Contents/MacOS"
 host = app / "cutrans-headless"
 sys.path.insert(0, str(sdk))
 from client import Client, install_services

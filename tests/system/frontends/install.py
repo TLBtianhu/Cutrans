@@ -96,7 +96,7 @@ def platform_checks(o, work, env, publisher):
     author = work / "consumer"
     author.mkdir()
     user = "author.consumer"
-    (author / "plugin.json").write_text(json.dumps(dict(name=user, abi=46, title="依赖示例", requires=[name])))
+    (author / "plugin.json").write_text(json.dumps(dict(name=user, abi=49, title="依赖示例", requires=[name])))
     library = o.sdk / "example" / name
     tools = [sys.executable, "-B", o.sdk / "pack.py"]
     subprocess.run([*tools, author, work / f"{user}.cti", "--lib", library],
@@ -172,7 +172,7 @@ def run(o, work, proof):
     (author / "plugin.zig").write_text(LEFT_CANVAS)
 
     def package(name, title, service, **fields):
-        spec = dict(name=name, title=title, abi=46, services=[service], **fields)
+        spec = dict(name=name, title=title, abi=49, services=[service], **fields)
         (author / "plugin.json").write_text(json.dumps(spec))
         archive = plugins / (name + ".cti")
         subprocess.run([sys.executable, "-B", o.sdk / "pack.py", author, archive, "--target", "aarch64-macos"],

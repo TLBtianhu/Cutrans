@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "field.meter", "title": "电导率记录",
+  "abi": 49, "name": "field.meter", "title": "电导率记录",
   "formats": {"field.conductivity": {"present": "value", "request": {"type":"object","fields":{"t":{"type":"number","default":0,"unit":"s"}}}}},
   "projection": "field.conductivity",
   "schema": {"type":"object","fields":{

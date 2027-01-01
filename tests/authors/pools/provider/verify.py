@@ -15,7 +15,7 @@ import time
 HERE = Path(__file__).resolve().parent
 RELEASE = Path(sys.argv[1]).resolve()
 SDK = RELEASE / "SDK"
-APP = RELEASE / "Cutrans 0.46.app" / "Contents" / "MacOS"
+APP = RELEASE / "Cutrans 0.49.app" / "Contents" / "MacOS"
 GUI = APP / "cutrans"
 HOST = APP / "cutrans-headless"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
@@ -118,9 +118,9 @@ def serving(home):
 
 
 def inspect(c, op="runtime.resources"):
-    r = c.call(op)
+    r = c.call(op, instances="all")
     return {key:r[key] for key in (
-        "requests", "creates", "hits", "destroys", "rejected", "failures", "trimmed", "bytes",
+        "requests", "creates", "hits", "destroys", "rejected", "failures", "allocationDenied", "trimmed", "bytes",
         "activeBytes", "idleBytes", "budgetBytes", "managedBytes", "leases", "entries",
         "scratch", "detached", "cache",
     ) if key in r}
@@ -359,6 +359,7 @@ def exercise(root, home, packages, report):
             # A zero budget blocks borrowing altogether. One byte short reaches the constructor.
             counter = "rejected" if budget == 0 else "failures"
             assert done[counter] == done["requests"] == 4 and done["creates"] == 0
+            assert done["allocationDenied"] == (0 if budget == 0 else 4)
             mcp[f"budget{budget}"] = denied
     os.environ["CUTRANS_INSTANCE_BYTES"] = str(SIZE*8)
     original, = instance_digests(cold)

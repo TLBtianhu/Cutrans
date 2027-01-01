@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.decode.video",
   "title": "视频解码",
   "description": "按观察时间提取影片帧，或将图片用作静帧。",

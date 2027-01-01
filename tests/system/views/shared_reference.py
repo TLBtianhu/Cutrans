@@ -27,7 +27,7 @@ def verify_views(args, work, proof):
         "name": dict(type="string", title="轨道名称"),
         "source": dict(type="ref", title="来源", format="views.stage", locate="identity"),
         "level": dict(type="integer", title="增益")}))
-    spec = dict(abi=46, name=PLUGIN, title="左右试听", formats={"views.stage": {"present": "value"}},
+    spec = dict(abi=49, name=PLUGIN, title="左右试听", formats={"views.stage": {"present": "value"}},
                 schema=dict(type="object", fields=dict(tracks=tracks, gain=dict(type="integer", title="公共增益"))),
                 projection="views.stage")
     (src / "plugin.json").write_text(json.dumps(spec))

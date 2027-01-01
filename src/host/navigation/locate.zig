@@ -8,6 +8,7 @@ const schema = @import("../validator/schema.zig");
 const bridge = @import("../execution/bridge.zig");
 const protocol = @import("../protocol.zig");
 const Reads = @import("../editing/reads.zig").Reads;
+const catalog = @import("../registry/catalog.zig");
 const V = j.V;
 const A = j.A;
 const S = j.S;
@@ -45,29 +46,41 @@ fn checkMember(value: V) !void {
         !schema.validKey(j.str(value, "key") catch "")) return error.InvalidLocationMember;
 }
 
-/// A locator never receives a private path. The host derives it from the
-/// declared collection, for membership evidence and editor focus only.
-pub fn memberPath(a: A, manifest: V, member: V) !S {
-    const bindings = j.get(manifest, "publish") orelse return error.MissingLocationMember;
-    const binding = j.get(bindings, try j.str(member, "collection")) orelse return error.MissingLocationMember;
-    return a.print("{s}/@{s}", .{ try j.str(binding, "path"), try j.str(member, "key") });
+/// A shared member requires an explicit directory declaration on this ref.
+/// Never infer it from an equal target ID, collection or row key.
+pub fn forwards(manifest: V, path: S, member: V) bool {
+    const bindings = j.get(manifest, "publish") orelse return false;
+    const binding = j.get(bindings, j.str(member, "collection") catch return false) orelse return false;
+    return j.eq(j.str(binding, "source") catch return false, path);
 }
 
-const Endpoint = struct {
-    id: i64,
-    manifest: V,
-    values: V,
-
-    fn verify(self: Endpoint, a: A, pos: V, reads: ?*Reads) !void {
-        const member = j.get(pos, "member") orelse return;
-        const path = try memberPath(a, self.manifest, member);
-        _ = merge.at(a, self.values, path) catch |err| switch (err) {
-            error.PathNotFound => return error.MissingLocationMember,
-            else => return err,
-        };
-        if (reads) |evidence| try evidence.observe(self.id, try a.print("{s}/$id", .{path}), .field);
+pub fn identity(a: A, manifest: V, path: S, q: V) !V {
+    var hit = try j.obj(a, .{ .position = try j.field(q, "position") });
+    if (j.get(q, "member")) |member| {
+        if (forwards(manifest, path, member)) try hit.object.put(a, "member", member);
     }
-};
+    return hit;
+}
+
+/// Only the terminal publisher owns a local row. The intervening refs
+/// identify the occurrence even when a new publisher reuses the same key.
+pub fn verifyMember(reads: *Reads, id: i64, pos: V) !void {
+    const member = j.get(pos, "member") orelse return;
+    const a = reads.a;
+    const resolved = catalog.resolve(a, reads.base, reads.modules, id, try j.str(member, "collection")) catch |err| switch (err) {
+        error.MissingCollection, error.UnpublishedCollection => return error.MissingLocationMember,
+        else => return err,
+    };
+    const key = try j.str(member, "key");
+    const path = try a.print("{s}/@{s}/$id", .{ resolved.path, key });
+    const values = try j.field(try j.comp(a, reads.base, resolved.id), "values");
+    _ = merge.atIndexed(a, values, path, if (reads.pinned) |pin| pin.rowIndexById(resolved.id) else null) catch |err| switch (err) {
+        error.PathNotFound => return error.MissingLocationMember,
+        else => return err,
+    };
+    try reads.resolvedOrigin(resolved);
+    try reads.observe(resolved.id, path, .field);
+}
 
 fn knownFields(object: V, fields: []const S) bool {
     if (object != .object) return false;
@@ -155,32 +168,32 @@ pub fn resolveAt(reads: *Reads, path: S, expected: ?i64, input: V, detail: *?S, 
 
     const mode = try j.text(j.get(spec, "locate") orelse j.string("unknown"));
     const q = try request(a, path, input);
-    const parent = Endpoint{ .id = id, .manifest = manifest, .values = logic };
-    const child = Endpoint{ .id = source, .manifest = producer, .values = try j.field(target, "values") };
     const reverse = try schema.flag(q, "reverse");
     const custom = positions_requested and j.eq(mode, "custom");
     try reads.owner(id);
     try reads.observe(id, path, .field);
     try reads.owner(source);
-    try (if (reverse) child else parent).verify(a, q, reads);
+    try verifyMember(reads, if (reverse) source else id, q);
     var positions: V = .{ .array = std.json.Array.init(a) };
     // Identity has a single, unnamed occurrence. A named branch cannot
     // silently fall back to this occurrence.
     if (positions_requested and j.eq(mode, "identity") and j.get(q, "branch") == null) {
-        try positions.array.append(try j.obj(a, .{ .position = try j.field(q, "position") }));
+        const hit = try identity(a, manifest, path, q);
+        try verifyMember(reads, if (reverse) id else source, hit);
+        try positions.array.append(hit);
     } else if (custom) {
         const fnptr = try modules.symbol(name, "ct_locate");
         errdefer detail.* = a.print("{s} ct_locate {s} {s}", .{ name, path, detail.* orelse "" }) catch null;
         positions = try bridge.invoke(a, .{
             .user = reads,
             .read = noRead,
-            .instances = modules.instanceScope(name),
+            .scope = modules.callScope(name),
             .trace = Reads.capture,
             .rows = rows,
             .message = detail,
         }, fnptr, "ct_locate", logic, q, null, j.empty);
         try checkPositions(positions, q);
-        for (positions.array.items) |pos| try (if (reverse) parent else child).verify(a, pos, reads);
+        for (positions.array.items) |pos| try verifyMember(reads, if (reverse) id else source, pos);
     }
     return j.obj(a, .{
         .revision = try j.field(snap, "revision"),

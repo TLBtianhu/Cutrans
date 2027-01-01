@@ -12,6 +12,7 @@ const Value = std.json.Value;
 const j = @import("../values.zig");
 const eq = @import("../values.zig").eq;
 const contains = manifest_data.contains;
+const validSymbol = manifest_data.validSymbol;
 const heap = std.heap.c_allocator;
 const Visit = enum { unseen, active, done };
 
@@ -41,9 +42,6 @@ pub const Compiler = struct {
         heap.destroy(self);
     }
 };
-// LLVM/LLD and cache publication share a process. No plugin invocation holds
-// this mutex, so concurrent renders and jobs can call through to dependencies.
-var compilation: std.c.pthread_mutex_t = .{};
 
 /// Says which package failed and where, after its own memory is gone.
 pub const Why = struct {
@@ -76,6 +74,7 @@ pub const Installed = struct {
     files: []const Str = &.{},
     size: u64 = 0,
     inspected: std.atomic.Value(bool) = .init(false),
+    inspection: std.Io.Mutex = .init,
 
     /// The declaration is checked here, the code only when someone needs it.
     pub fn read(archive: Str, why: *Why) !*Installed {
@@ -138,17 +137,21 @@ pub const Installed = struct {
     /// Lists the entry points. Several sets may ask for them at once.
     fn inspect(self: *Installed, compiler: *Compiler) !void {
         if (self.inspected.load(.acquire)) return;
-        _ = std.c.pthread_mutex_lock(&compilation);
-        defer _ = std.c.pthread_mutex_unlock(&compilation);
+        // Only this installation's symbol map and arena need protection.
+        const io = std.Io.Threaded.global_single_threaded.io();
+        self.inspection.lockUncancelable(io);
+        defer self.inspection.unlock(io);
         if (self.inspected.load(.monotonic)) return;
         const a = self.arena.allocator();
         const symbols = try compiler.value.inspect(a, self.pkg.source);
         self.pkg.symbols = .empty;
         var it = std.mem.tokenizeScalar(u8, symbols, '\n');
-        while (it.next()) |sym| {
+        while (it.next()) |line| {
+            const capability = line[0] == '@';
+            const sym = if (capability) line[1..] else line;
             if (!validSymbol(sym)) return error.InvalidSymbol;
             const key = try a.dupeSentinel(u8, sym, 0);
-            try self.pkg.symbols.put(a, key, key);
+            try self.pkg.symbols.put(a, key, .{ .name = key, .capability = capability });
         }
         self.inspected.store(true, .release);
     }
@@ -522,6 +525,11 @@ pub const Modules = struct {
             self.note(item.pkg.name, missing);
             return error.MissingSymbol;
         }
+        var location: Str = "implements";
+        item.pkg.checkEntries(self.owners, &location) catch |err| {
+            self.note(item.pkg.name, location);
+            return err;
+        };
     }
 
     /// In memory only. Returns the name.
@@ -662,6 +670,9 @@ pub const Modules = struct {
             self.note(p.name, location);
             return err;
         };
+        // A new or replaced format may change the required entry even
+        // when the installed implementation's bitcode is unchanged.
+        if (p.manifest.object.contains("implements")) try self.examine(e.origin);
         if (!partial) {
             try self.checkEditors(p);
             // Use receipt digests, which include attachments as well as the
@@ -705,8 +716,38 @@ pub const Modules = struct {
         _ = try self.resolve(name);
     }
 
-    pub fn instanceScope(self: *const Modules, package: Str) leases.Scope {
-        return .{ .registry = self, .caller = package, .lookup = instanceProvider };
+    pub fn callScope(self: *Modules, package: Str) leases.Scope {
+        return .{
+            .registry = self,
+            .caller = package,
+            .image = package,
+            .lookup = instanceProvider,
+            .link = linkedScope,
+            .symbol = importedSymbol,
+        };
+    }
+
+    fn linkedScope(scope: leases.Scope, name: Str) !leases.Scope {
+        const self: *const Modules = @ptrCast(@alignCast(scope.registry));
+        const owner = self.packages.get(scope.caller) orelse return error.MissingPackage;
+        if (!contains(owner.pkg.links, name)) return error.UndeclaredDependency;
+        const dep = self.packages.get(name) orelse return error.MissingPackage;
+        var child = scope;
+        child.selected = null;
+        child.caller = dep.pkg.name;
+        return child;
+    }
+
+    /// Data advertised by a direct library may be consumed alongside its API.
+    /// Deeper implementation dependencies belong to the library's own calls.
+    pub fn declaresFile(self: *const Modules, caller: Str, name: Str) bool {
+        const owner = self.packages.get(caller) orelse return false;
+        if (eq(caller, name) or contains(owner.pkg.data, name)) return true;
+        for (owner.pkg.deps) |dep| {
+            const direct = self.packages.get(dep) orelse continue;
+            if (eq(dep, name) or contains(direct.pkg.data, name)) return true;
+        }
+        return false;
     }
 
     fn retainCode(raw: *anyopaque) void {
@@ -731,19 +772,20 @@ pub const Modules = struct {
 
     // Entry resolution has already checked the entire hard dependency graph.
     // Stay read-only here: a loaded service binding may have concurrent clients.
-    fn instanceProvider(raw: *const anyopaque, caller: Str, requested: ?Str) ?leases.Provider {
-        const self: *const Modules = @ptrCast(@alignCast(raw));
-        const owner = self.packages.get(caller) orelse return null;
-        const name = requested orelse caller;
-        if (!eq(caller, name) and !contains(owner.pkg.deps, name)) return null;
+    fn instanceProvider(scope: leases.Scope, requested: ?Str) ?leases.Provider {
+        const self: *const Modules = @ptrCast(@alignCast(scope.registry));
+        const owner = self.packages.get(scope.caller) orelse return null;
+        const name = requested orelse scope.caller;
+        if (!eq(scope.caller, name) and !contains(owner.pkg.deps, name)) return null;
         const provider = self.packages.get(name) orelse return null;
+        const code = self.packages.get(scope.image) orelse return null;
         if (!owner.ready or !provider.ready) return null;
         return .{
             .name = provider.pkg.name,
             .digest = provider.closure,
             .packages = provider.digests(),
             .pin = .{
-                .context = owner.image orelse return null,
+                .context = code.image orelse return null,
                 .retain = retainCode,
                 .release = releaseCode,
                 .source = provider,
@@ -783,14 +825,12 @@ pub const Modules = struct {
             var order: std.ArrayList(native.Source) = .empty;
             defer order.deinit(heap);
             try self.linkOrder(e, &order);
-            _ = std.c.pthread_mutex_lock(&compilation);
-            defer _ = std.c.pthread_mutex_unlock(&compilation);
             e.image = self.runtime.value.load(self.cache_dir, order.items) catch |err| {
                 self.note(name, self.runtime.value.detail(err));
                 return err;
             };
         }
-        return e.image.?.symbol(key) catch |err| {
+        return e.image.?.symbol(key.name) catch |err| {
             self.note(name, entry);
             return err;
         };
@@ -806,21 +846,31 @@ pub const Modules = struct {
     /// ct.symbol may supply a native callback to an instance constructor.
     /// Linked code already lives in the caller's image. Retain late-bound
     /// dependencies as well, before giving the pointer to the caller.
-    pub fn importedSymbol(self: *Modules, caller: Str, name: Str, entry: Str) !*const anyopaque {
-        const owner = self.packages.get(caller) orelse return error.MissingPackage;
-        if (!eq(caller, name) and !contains(owner.pkg.deps, name)) return error.UndeclaredDependency;
-        const caller_image = owner.image orelse return error.MissingSymbol;
+    fn importedSymbol(scope: leases.Scope, requested: Str, entry: Str) !leases.Symbol {
+        const self: *Modules = @ptrCast(@alignCast(scope.registry));
+        const owner = self.packages.get(scope.caller) orelse return error.MissingPackage;
+        const selected = requested.len != 0 and requested[0] == '@';
+        const name = if (selected) blk: {
+            const choice = scope.selected orelse return error.UndeclaredCapability;
+            if (!eq(requested[1..], choice.format)) return error.UndeclaredCapability;
+            if (!eq(entry, choice.entry)) return error.InvalidCapabilityEntry;
+            break :blk choice.package;
+        } else requested;
+        if (!selected and !eq(scope.caller, name) and !contains(owner.pkg.deps, name)) return error.UndeclaredDependency;
+        const code = self.packages.get(scope.image) orelse return error.MissingPackage;
+        const caller_image = code.image orelse return error.MissingSymbol;
         const ptr = try self.symbol(name, entry);
-        try caller_image.bind(self.packages.get(name).?.image.?);
-        return ptr;
+        const target = self.packages.get(name).?;
+        // A per-action binding is held by this snapshot only. Retaining it
+        // from the static caller would pin all past choices, or form cycles.
+        if (!selected) try caller_image.bind(target.image.?);
+        var child = scope;
+        child.selected = null;
+        child.caller = target.pkg.name;
+        child.image = target.pkg.name;
+        return .{ .address = ptr, .scope = child };
     }
 };
-
-fn validSymbol(s: Str) bool {
-    if (s.len == 0 or (!std.ascii.isAlphabetic(s[0]) and s[0] != '_')) return false;
-    for (s[1..]) |ch| if (!std.ascii.isAlphanumeric(ch) and ch != '_') return false;
-    return true;
-}
 
 test {
     _ = @import("modules_test.zig");

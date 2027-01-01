@@ -87,6 +87,10 @@ pub const Field = struct {
         return f.scope.target(c.print("{s}import{s}", .{ f.scope.prefix, f.path }), "importFile");
     }
 
+    pub fn filter(f: Field, c: *Ctx) Target {
+        return f.scope.target(c.print("{s}filter{s}", .{ f.scope.prefix, f.path }), "filter");
+    }
+
     // A dependent choice like /cue/stand can point to different lists
     // containing the same keys. Include its resolved source while open.
     pub fn option(f: Field, c: *Ctx, source: Str, value: Str) !Target {

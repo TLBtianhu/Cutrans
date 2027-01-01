@@ -1,12 +1,15 @@
-//! Per-space background actions. Ready results outlive their queue when
+//! Per-space background actions and read-only preparation. Ready results outlive their queue when
 //! someone is evaluating a preview. Only the owner publishes an adoption.
 const std = @import("std");
 const j = @import("../values.zig");
 const Modules = @import("../registry/modules.zig").Modules;
 const schema = @import("../editing/schema.zig");
 const Graph = @import("../evaluation/evaluate.zig").Graph;
+const projections = @import("../evaluation/projection_cache.zig");
+const equal = @import("../editing/merge.zig").equal;
 const Snapshot = @import("../environment/store.zig").Snapshot;
 const Assets = @import("../environment/assets.zig");
+const Files = @import("output.zig").Files;
 const A = j.A;
 const V = j.V;
 const S = j.S;
@@ -15,7 +18,47 @@ const heap = std.heap.c_allocator;
 pub const Reads = @import("../editing/reads.zig").Reads;
 pub const Output = struct { id: i64, title: S, bytes: S, sha: ?[64]u8 = null };
 
-const Status = enum { queued, running, ready, failed, cancelled, committed, discarded };
+const Status = enum { queued, running, ready, prepared, exported, failed, cancelled, committed, discarded };
+
+const Preparation = struct {
+    library: u64,
+    cancel: std.atomic.Value(bool) = .init(false),
+    timing: Timing = .{},
+
+    const Timing = struct { code: u64 = 0, sample: u64 = 0 };
+    const Receipt = struct {
+        phase: enum { code, sample },
+        merged: bool = false,
+        timing: Timing = .{},
+    };
+    const pressure_message = "内存压力退让期间，已跳过提前准备";
+
+    fn check(p: *const Preparation) !void {
+        if (p.cancel.load(.acquire)) return error.Cancelled;
+        if (!projections.predictionsAllowed()) return error.PressureBackoff;
+    }
+
+    /// A real evaluation warms exactly the instances the plugin borrows.
+    /// Do not run an action, give it a view, encode media, or detach a copy.
+    fn run(p: *Preparation, graph: *Graph, c: V, player: ?S, request: V) !void {
+        try p.check();
+        graph.cancel = &p.cancel;
+        const start = projections.clock();
+        try graph.prepareCode(c, player);
+        p.timing.code = projections.clock() -| start;
+        if (request == .null) return;
+        try p.check();
+        var raw = @import("../delivery/media.zig").Raw{};
+        graph.raw = &raw;
+        defer graph.raw = null;
+        graph.borrow_raw = true;
+        graph.access = .predicted;
+        const id = try j.id(try j.field(c, "id"));
+        const begin = projections.clock();
+        _ = if (player) |name| try graph.play(id, request, name) else try graph.observation(id, request);
+        p.timing.sample = projections.clock() -| begin;
+    }
+};
 
 // Only the worker touches Work until it publishes ready under the queue lock.
 // Its pinned snapshot can outlive history eviction and even space closure.
@@ -29,13 +72,16 @@ const Work = struct {
     // Only used to report progress while running. Drop this back pointer
     // before publishing, so a preview can outlive both the job and its queue.
     job: ?*Job,
+    preparation: ?Preparation = null,
     args: V,
     request: V,
     values: V = .null,
     outputs: std.ArrayList(Output) = .empty,
     detail: ?S = null,
 
-    fn create(job: *Job, modules: *Modules, pinned: *Snapshot, args: V, request: V, packages: V) !*Work {
+    const Kind = union(enum) { action: V, prepare: u64 };
+
+    fn create(job: *Job, modules: *Modules, pinned: *Snapshot, args: V, request: V, kind: Kind) !*Work {
         const w = try heap.create(Work);
         errdefer heap.destroy(w);
         w.* = .{ .pinned = pinned.retain(), .job = job, .modules = undefined, .reads = undefined, .args = undefined, .request = undefined, .owner = undefined };
@@ -46,14 +92,24 @@ const Work = struct {
         w.args = try j.clone(a, args);
         w.request = try j.clone(a, request);
         w.reads = .{ .a = a, .id = job.id, .base = pinned.value, .pinned = pinned, .modules = &w.modules };
-        w.modules = try modules.snapshot(a, packages);
+        w.modules = switch (kind) {
+            .action => |packages| try modules.snapshot(a, packages),
+            .prepare => |generation| blk: {
+                // Subscribers own separate receipts and can go away in any
+                // order. No worker callback may depend on the first one.
+                w.job = null;
+                w.preparation = .{ .library = generation };
+                break :blk try modules.fork(a);
+            },
+        };
         return w;
     }
     fn runs(w: *const Work, name: S, digest: S) bool {
         // Keep the action provider. Its snapshot also contains every other
         // composition and optional data package, including those never read.
         // Other code is retained in memory. OpenFiles protects actual paths.
-        return eq(w.owner, name) and eq(w.modules.digest(name) orelse return false, digest);
+        const player = w.preparation != null and w.args == .string and eq(w.args.string, name);
+        return (eq(w.owner, name) or player) and eq(w.modules.digest(name) orelse return false, digest);
     }
     fn retain(w: *Work) *Work {
         _ = w.refs.fetchAdd(1, .monotonic);
@@ -111,11 +167,32 @@ const Work = struct {
             .snapshot = w.reads.base,
             .pinned = w.pinned,
             .detail = &diagnostic,
-            .scope = .{ .user = w, .background = true, .store = store, .progress = progress, .stopped = stopped, .reads = &w.reads },
         };
         defer graph.deinit();
         const comp = try j.comp(a, w.reads.base, w.reads.id);
-        const proposed = try graph.action(comp, w.job.?.name, w.args, w.request);
+        if (w.preparation) |*p| return p.run(&graph, comp, if (w.args == .string) w.args.string else null, w.request);
+        graph.scope = .{ .user = w, .background = true, .store = store, .progress = progress, .stopped = stopped, .reads = &w.reads };
+        const job = w.job.?;
+        if (job.output) |*files| {
+            defer files.close();
+            try files.begin();
+            // This result is never merged. Each sample uses the pinned
+            // snapshot, without accumulating a proposal's edit evidence.
+            graph.scope.?.reads = null;
+            graph.scope.?.store = null;
+            graph.scope.?.output = files;
+            _ = try graph.action(comp, job.name, w.args, w.request);
+            if (stopped(w)) return error.Cancelled;
+            try files.seal();
+            job.queue.lock();
+            defer job.queue.unlock();
+            if (job.status != .running) return error.Cancelled;
+            try files.publish();
+            job.fraction = 1;
+            job.status = .exported;
+            return;
+        }
+        const proposed = try graph.action(comp, job.name, w.args, w.request);
         // Generate identity keys once. Every subsequent preview and adoption
         // must refer to exactly the same objects created by this action.
         const manifest = w.modules.manifest(try j.str(comp, "plugin")) orelse return error.MissingPackage;
@@ -152,12 +229,16 @@ const Job = struct {
     fraction: f64 = 0,
     message: S = "",
     failure: S = "",
+    file_storage: std.heap.ArenaAllocator = .init(heap),
+    output: ?Files = null,
     work: ?*Work = null,
+    preparation: ?Preparation.Receipt = null,
     checked: ?i64 = null,
     checked_library: u64 = 0,
     conflict: S = "",
 
     fn clear(job: *Job) void {
+        if (job.output) |*files| files.close();
         if (job.work) |w| w.release();
         job.work = null;
         job.checked = null;
@@ -166,6 +247,7 @@ const Job = struct {
     }
     fn destroy(job: *Job) void {
         job.clear();
+        job.file_storage.deinit();
         heap.free(job.name);
         heap.free(job.key);
         heap.free(job.message);
@@ -196,6 +278,10 @@ const Job = struct {
     fn report(job: *Job, session: anytype, a: A, snap: V, final: ?Status) !V {
         job.queue.lock();
         const status = final orelse job.status;
+        if (job.preparation != null) {
+            defer job.queue.unlock();
+            return job.describe(a, try j.field(snap, "revision"), status, job.fraction, try a.dupe(u8, job.message));
+        }
         const fraction = job.fraction;
         const msg = a.dupe(u8, job.message);
         job.queue.unlock();
@@ -222,6 +308,17 @@ const Job = struct {
         });
         if (stale) try out.object.put(a, "staleReason", j.string(try a.dupe(u8, job.conflict)));
         if (status == .failed) try out.object.put(a, "error", j.string(try a.dupe(u8, job.failure)));
+        if (job.preparation) |prep| {
+            try out.object.put(a, "kind", j.string("prepare"));
+            try out.object.put(a, "phase", j.string(@tagName(prep.phase)));
+            try out.object.put(a, "merged", .{ .bool = prep.merged });
+            try out.object.put(a, "codeNs", j.int(@intCast(prep.timing.code)));
+            try out.object.put(a, "sampleNs", j.int(@intCast(prep.timing.sample)));
+        }
+        if (job.output) |*files| {
+            try out.object.put(a, "output", j.string(try a.dupe(u8, files.path)));
+            if (status == .exported) try out.object.put(a, "files", try files.describe(a));
+        }
         return out;
     }
 };
@@ -254,9 +351,65 @@ const Queue = struct {
 
     fn busy(q: *Queue, target: i64) bool {
         for (q.active) |slot| if (slot) |job| {
-            if (job.id == target) return true;
+            if (job.preparation == null and job.id == target) return true;
         };
         return false;
+    }
+
+    /// Actions keep per-target order. Speculation has only one lane and
+    /// never occupies the last worker or blocks an action on the same id.
+    fn pick(q: *Queue) ?*Job {
+        var tentative: ?*Job = null;
+        for (q.jobs.values()) |job| {
+            if (job.status != .queued) continue;
+            if (job.preparation != null) {
+                if (tentative == null) tentative = job;
+            } else if (!q.busy(job.id)) return job;
+        }
+        const job = tentative orelse return null;
+        for (q.active) |slot| if (slot) |other| {
+            if (other.preparation != null) return null;
+        };
+        for (q.jobs.values()) |other| {
+            if (other.work == job.work and other.status == .queued) other.status = .running;
+        }
+        return job;
+    }
+
+    /// Called with the queue locked after this subscriber has left.
+    fn withdraw(q: *Queue, job: *Job) void {
+        if (job.preparation == null) return;
+        const w = job.work orelse return;
+        for (q.jobs.values()) |other| {
+            if (other.work == w and (other.status == .running or other.status == .queued)) return;
+        }
+        w.preparation.?.cancel.store(true, .release);
+    }
+
+    fn finishPreparation(q: *Queue, primary: *Job, outcome: anyerror!void) void {
+        const w = primary.work.?.retain();
+        if (!q.closed) for (q.jobs.values()) |job| {
+            if (job.work != w or job.status != .running) continue;
+            job.preparation.?.timing = w.preparation.?.timing;
+            if (outcome) |_| {
+                job.fraction = 1;
+                job.status = .prepared;
+            } else |err| {
+                if (err == error.PressureBackoff) {
+                    job.status = .cancelled;
+                    job.message = heap.dupe(u8, Preparation.pressure_message) catch "";
+                } else {
+                    job.status = .failed;
+                    job.failure = heap.print("{s} {s}", .{ @errorName(err), w.detail orelse "" }) catch "";
+                }
+            }
+            job.clear();
+        };
+        if (primary.status == .discarded) primary.destroy() else if (primary.status == .cancelled) primary.clear();
+        q.unlock();
+        // Discard the snapshot and code even while the receipt stays visible.
+        w.release();
+        q.lock();
     }
 
     fn worker(q: *Queue, index: usize) void {
@@ -264,9 +417,7 @@ const Queue = struct {
         q.lock();
         defer q.unlock();
         while (!q.closed) {
-            const job = for (q.jobs.values()) |item| {
-                if (item.status == .queued and !q.busy(item.id)) break item;
-            } else {
+            const job = q.pick() orelse {
                 q.condition.waitUncancelable(q.io, &q.mutex);
                 continue;
             };
@@ -276,13 +427,17 @@ const Queue = struct {
             q.unlock();
             const outcome = work.run();
             q.lock();
-            work.job = null;
             q.active[index] = null;
+            if (job.preparation != null) {
+                q.finishPreparation(job, outcome);
+                continue;
+            }
+            work.job = null;
             // A plugin can ignore progress returning zero. Cancellation is
             // final even when the invocation later returns a valid proposal.
             if (job.status == .discarded) {
                 job.destroy();
-            } else if (job.status == .cancelled) {
+            } else if (job.status == .cancelled or job.status == .exported) {
                 job.clear();
             } else if (outcome) |_| {
                 job.fraction = 1;
@@ -300,6 +455,7 @@ const Queue = struct {
         defer q.unlock();
         q.closed = true;
         for (q.jobs.values()) |job| {
+            if (job.preparation != null) if (job.work) |w| w.preparation.?.cancel.store(true, .release);
             if (q.running(job)) job.status = .discarded else job.destroy();
         }
         q.jobs.deinit(heap);
@@ -474,21 +630,84 @@ pub const Jobs = struct {
         }
         var graph = Graph{ .a = a, .modules = session.modulesOf(space), .snapshot = base, .pinned = pinned, .detail = detail, .scope = .{ .user = self, .background = true } };
         defer graph.deinit();
-        const packages = try graph.checkAction(comp, name, params, request);
-
         const q = try self.ensure(session.io, space);
         var token: [16]u8 = undefined;
         session.io.random(&token);
         const job = try heap.create(Job);
         job.* = .{ .queue = q, .id = id, .key = "", .name = "", .base_revision = try j.number(try j.field(base, "revision")) };
         errdefer job.destroy();
+        if (j.get(args, "output")) |path| {
+            job.output = try Files.init(session.io, job.file_storage.allocator(), try j.text(path));
+            graph.scope.?.output = &job.output.?;
+        }
+        const packages = try graph.checkAction(comp, name, params, request);
         job.key = try heap.print("j{x}", .{token});
         job.name = try heap.dupe(u8, name);
-        job.work = try Work.create(job, session.modulesOf(space), pinned, params, request, packages);
+        job.work = try Work.create(job, session.modulesOf(space), pinned, params, request, .{ .action = packages });
         const out = try job.report(session, a, snap, null);
         q.lock();
         defer q.unlock();
         if (q.jobs.contains(job.key)) return error.DuplicateJob;
+        try q.jobs.put(heap, job.key, job);
+        q.condition.signal(q.io);
+        return out;
+    }
+
+    fn prepare(self: *Jobs, session: anytype, a: A, space: S, pinned: *Snapshot, snap: V, args: V) !V {
+        const id = try j.id(try j.field(args, "id"));
+        _ = try j.comp(a, pinned.value, id);
+        const request = j.get(args, "request");
+        if (request) |v| if (v != .object) return error.ExpectedRequest;
+        const player = j.get(args, "player");
+        if (player) |v| _ = try j.text(v);
+        const generation = session.library.changes;
+        const revision = try j.field(snap, "revision");
+        const base = try j.number(try j.field(pinned.value, "revision"));
+        const q = try self.ensure(session.io, space);
+        var token: [16]u8 = undefined;
+        session.io.random(&token);
+        const job = try heap.create(Job);
+        job.* = .{
+            .queue = q,
+            .id = id,
+            .key = "",
+            .name = "",
+            .base_revision = base,
+            .preparation = .{ .phase = if (request == null) .code else .sample },
+        };
+        errdefer job.destroy();
+        job.key = try heap.print("j{x}", .{token});
+        job.name = try heap.dupe(u8, "runtime.prepare");
+        {
+            q.lock();
+            defer q.unlock();
+            if (q.jobs.contains(job.key)) return error.DuplicateJob;
+            if (!projections.predictionsAllowed()) {
+                job.status = .cancelled;
+                job.message = try heap.dupe(u8, Preparation.pressure_message);
+            } else for (q.jobs.values()) |other| {
+                if (other.id != id or other.preparation == null) continue;
+                if (other.status != .queued and other.status != .running) continue;
+                const w = other.work.?;
+                if (pinned != w.pinned or w.preparation.?.library != generation) continue;
+                if (!equal(player orelse .null, w.args) or !equal(request orelse .null, w.request)) continue;
+                job.preparation.?.merged = true;
+                job.status = other.status;
+                job.work = w.retain();
+                break;
+            }
+            if (job.status == .cancelled or job.work != null) {
+                const out = try job.describe(a, revision, job.status, 0, try a.dupe(u8, job.message));
+                try q.jobs.put(heap, job.key, job);
+                return out;
+            }
+        }
+        // No compilation while the session is held. Only retain the immutable
+        // snapshot and the installed versions selected at submission.
+        job.work = try Work.create(job, session.modulesOf(space), pinned, player orelse .null, request orelse .null, .{ .prepare = generation });
+        const out = try job.report(session, a, snap, null);
+        q.lock();
+        defer q.unlock();
         try q.jobs.put(heap, job.key, job);
         q.condition.signal(q.io);
         return out;
@@ -516,9 +735,11 @@ pub const Jobs = struct {
             self.mergeResult(&local);
             return answer;
         }
-        if (eq(op, "job.start")) {
+        if (eq(op, "job.start") or eq(op, "runtime.prepare")) {
             const rev = try j.number(j.get(args, "revision") orelse try j.field(snap, "revision"));
-            return self.start(session, a, space, try store.snapshotAt(rev), snap, args, detail);
+            const pinned = try store.snapshotAt(rev);
+            if (eq(op, "runtime.prepare")) return self.prepare(session, a, space, pinned, snap, args);
+            return self.start(session, a, space, pinned, snap, args, detail);
         }
         const q = self.queue(space);
         if (eq(op, "job.list")) {
@@ -537,6 +758,7 @@ pub const Jobs = struct {
             owner.lock();
             defer owner.unlock();
             _ = owner.jobs.orderedRemove(key);
+            owner.withdraw(job);
             if (owner.running(job)) job.status = .discarded else job.destroy();
             return reply;
         }
@@ -544,6 +766,7 @@ pub const Jobs = struct {
             owner.lock();
             if (job.status == .queued or job.status == .running or job.status == .ready) {
                 job.status = .cancelled;
+                owner.withdraw(job);
                 if (!owner.running(job)) job.clear();
             }
             owner.unlock();

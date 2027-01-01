@@ -9,6 +9,13 @@ const ctl = @import("../controls.zig");
 const Binding = @import("inspector_canvas.zig").Binding;
 const Arena = std.heap.ArenaAllocator;
 
+fn actionSchema(raw: *anyopaque, a: std.mem.Allocator, action: j.V, args: j.V) !inspector.bindings.ActionSchema {
+    const lookup: *const host.choices.Lookup = @ptrCast(@alignCast(raw));
+    const schema = try host.capabilities.expand(a, lookup.modules, action, args);
+    const provider = j.str(args, "provider") catch "";
+    return .{ .schema = schema, .provider_digest = lookup.modules.digest(provider) orelse "" };
+}
+
 /// Inspector fields and monitor tools resolve local references against the
 /// same composition. The lookup and its snapshot outlive this layout pass.
 pub fn localSource(lookup: *host.choices.Lookup, manifest: j.V, comp: j.V) !inspector.bindings.Logic {
@@ -18,7 +25,12 @@ pub fn localSource(lookup: *host.choices.Lookup, manifest: j.V, comp: j.V) !insp
         .index = if (lookup.pinned) |snapshot| inspector.bindings.Index.borrow(snapshot.rowIndexById(lookup.id)) else null,
         .connections = .{
             .ptr = lookup,
+            .actionSchema = actionSchema,
             .entries = host.choices.Lookup.entries,
+            .local = host.choices.Lookup.local,
+            .watchLocal = host.choices.Lookup.watchLocal,
+            .watch = host.choices.Lookup.watch,
+            .route = host.choices.Lookup.route,
             .newRow = host.choices.newRow,
             .decoration = host.choices.Lookup.decoration,
             .constraint = host.constraint,

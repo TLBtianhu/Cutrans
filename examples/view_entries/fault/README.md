@@ -1,9 +1,9 @@
 # 断层剖面
 
-推荐用 0.46 构建 109 复验。脚本需要完整发行目录里的 SDK、应用和预编译的 GUI 与 MCP 服务。在仓库根目录把 `task` 设为本次已登记的任务名，运行以下命令。
+推荐用 0.49 构建 116 复验。脚本需要完整发行目录里的 SDK、应用和预编译的 GUI 与 MCP 服务。在仓库根目录把 `task` 设为本次已登记的任务名，运行以下命令。
 
 ```sh
-release="out/releases/Cutrans 0.46 · 构建 109"
+release="out/releases/Cutrans 0.49 · 构建 116"
 python3 -B tools/dev_task.py run "$task" -- python3 -B examples/view_entries/fault/check.py "$release"
 ```
 

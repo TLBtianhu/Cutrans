@@ -98,14 +98,17 @@ static BOOL setup(CT *c, NSString *shader, AtelierDevice *kit) {
     AtelierBuild build = {device, shader, nil};
     void *object = NULL;
     kit->owner = c;
-    if (key.length <= 4096) {
+    const BOOL cacheable = key.length <= 4096;
+    uint32_t status = CT_INSTANCE_UNAVAILABLE;
+    if (cacheable) {
         kit->lease = c->acquireInstance(c, NULL, "atelier.metal/1", key.bytes, key.length,
-                                        CT_SHARED, 0, &build, createDevice, dropDevice, NULL, &object);
+                                        CT_SHARED, 0, &build, createDevice, dropDevice, NULL, &object, &status);
     }
     // Never build a private replacement for a cancelled waiter. A refusal
     // for budget reasons may still use the allocator of this call.
-    if (c->cancelled(c)) return NO;
-    if (!kit->lease && !build.failure) object = createDevice(&build, c->memory);
+    if (status == CT_INSTANCE_CANCELLED || c->cancelled(c)) return NO;
+    if (!kit->lease && !build.failure && (!cacheable || status == CT_INSTANCE_BUDGET))
+        object = createDevice(&build, c->memory);
     AtelierState *state = kit->state = object;
     if (!state) {
         c->fail(c, build.failure.UTF8String ?: "Metal setup failed");

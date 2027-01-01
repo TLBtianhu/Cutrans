@@ -10,10 +10,10 @@
 
 **一起测。** [联合脚本](../../tests/system/authors/slow_authors.py)用同一套公开 SDK 重编三人的四个包，从空配置安装。五个独立的附着客户端进入同一窗口所在的空间。前三个分别启动单核运算、画布绘制和定位。收到三个真实入口的时间标记后，第四个修改作品，第五个逐笔读回。与此同时窗口修改显色参数。所有读回应早于三个回调的退出时间。最后重开磁盘环境核对修订和四份合成。
 
-**复测。** 按[开发任务规则](../../AGENTS.md)先登记一个新任务。在仓库根运行下列命令，将任务名换成自己的。三个子目录的 README 记录了首次盲开发条件。下列命令统一使用构建 109 的 SDK 和程序。
+**复测。** 按[开发任务规则](../../AGENTS.md)先登记一个新任务。在仓库根运行下列命令，将任务名换成自己的。三个子目录的 README 记录了首次盲开发条件。下列命令统一使用构建 116 的 SDK 和程序。
 
 ```sh
-sdk="$PWD/out/releases/Cutrans 0.46 · 构建 109/SDK"
+sdk="$PWD/out/releases/Cutrans 0.49 · 构建 116/SDK"
 python3 -B tools/dev_task.py run 任务名 -- python3 -B tests/system/authors/slow_authors.py "$sdk"
 python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/slow_callbacks/amber/check.py "$sdk" --theme dark
 python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/slow_callbacks/amber/check.py "$sdk" --theme light

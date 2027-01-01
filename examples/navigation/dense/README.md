@@ -15,7 +15,7 @@
 [verify.py](verify.py) 只使用同批应用、公开 SDK 和 Plugins 中的成品服务包。在项目根目录、已登记的开发任务里运行。以下 `task` 换成当前任务名，`d` 指向对应冻结目录。需 Python 3.9 以上和 Zig 0.17.1。
 
 ```sh
-d='out/releases/Cutrans 0.46 · 构建 109'
+d='out/releases/Cutrans 0.49 · 构建 116'
 python3 -B tools/dev_task.py run "$task" -- python3 -B examples/navigation/dense/verify.py "$d"
 ```
 

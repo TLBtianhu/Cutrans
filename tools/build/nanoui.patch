@@ -496,7 +496,7 @@ index 51adfc2..a8395c8 100644
  
      /// Runs the real event loop for `seconds` (replies, timers, work posted
 diff --git a/src/ui/tester_script.zig b/src/ui/tester_script.zig
-index cf7dc55..f7832a8 100644
+index cf7dc55..bb8285d 100644
 --- a/src/ui/tester_script.zig
 +++ b/src/ui/tester_script.zig
 @@ -1,7 +1,8 @@
@@ -509,15 +509,18 @@ index cf7dc55..f7832a8 100644
  //! - `at:X,Y` and `hover:X,Y`: a click, or the pointer, at points.
  //! - `down:X,Y`, `move:X,Y`, `up`: the pointer held down, moved and let
  //!   go (a drag step by step), with the keys `mods:` holds.
-@@ -13,6 +14,7 @@
+@@ -12,7 +13,10 @@
+ //! - `scroll:DY` (at the pointer), `wait:SECONDS` (simulated time),
  //!   `live:SECONDS` (the real event loop: replies, processes, timers),
  //!   `resize:WxH`, `snap:PNG` (the frame so far, written).
++//! - `sync:SECONDS,PATH`: create a fresh rendezvous directory, pump the
++//!   event loop until a peer creates PATH/resume or the deadline expires.
  //! - Anything else goes to `Tester.app_verbs`, if the app has some.
 +const targets = @import("targets.zig");
  const std = @import("std");
  const ctx_mod = @import("context.zig");
  const Tester = @import("tester.zig").Tester;
-@@ -26,7 +28,13 @@ pub fn run(t: *Tester, script: []const u8) !void {
+@@ -26,7 +30,13 @@ pub fn run(t: *Tester, script: []const u8) !void {
          const colon = std.mem.indexOfScalar(u8, step, ':') orelse step.len;
          const op = step[0..colon];
          const arg = if (colon < step.len) step[colon + 1 ..] else "";
@@ -532,7 +535,7 @@ index cf7dc55..f7832a8 100644
      }
  }
  
-@@ -46,9 +54,14 @@ pub fn point(arg: []const u8) ?[2]f32 {
+@@ -46,9 +56,14 @@ pub fn point(arg: []const u8) ?[2]f32 {
  fn one(t: *Tester, op: []const u8, arg: []const u8) !bool {
      if (eq(op, "click")) {
          try t.clickText(arg);
@@ -549,7 +552,7 @@ index cf7dc55..f7832a8 100644
      } else if (eq(op, "rat")) {
          const p = point(arg) orelse return error.BadPoint;
          t.rightClick(p[0], p[1]);
-@@ -56,8 +69,8 @@ fn one(t: *Tester, op: []const u8, arg: []const u8) !bool {
+@@ -56,8 +71,8 @@ fn one(t: *Tester, op: []const u8, arg: []const u8) !bool {
          if (point(arg)) |p| {
              t.move(p[0], p[1]);
          } else {
@@ -560,7 +563,40 @@ index cf7dc55..f7832a8 100644
          }
      } else if (eq(op, "down")) {
          const p = point(arg) orelse return error.BadPoint;
-@@ -97,7 +110,12 @@ fn one(t: *Tester, op: []const u8, arg: []const u8) !bool {
+@@ -85,6 +100,32 @@ fn one(t: *Tester, op: []const u8, arg: []const u8) !bool {
+         t.scroll(t.ctx.input.mouse.x, t.ctx.input.mouse.y, try std.fmt.parseFloat(f32, arg));
+     } else if (eq(op, "wait")) {
+         t.advance(try std.fmt.parseFloat(f32, arg));
++    } else if (eq(op, "sync")) {
++        const comma = std.mem.indexOfScalar(u8, arg, ',') orelse return error.BadSync;
++        const seconds = try std.fmt.parseFloat(f64, arg[0..comma]);
++        const path = arg[comma + 1 ..];
++        if (!std.math.isFinite(seconds) or seconds <= 0 or !std.fs.path.isAbsolute(path))
++            return error.BadSync;
++        const io = std.Io.Threaded.global_single_threaded.io();
++        const clock = @import("clock.zig");
++        const resume_path = try std.fs.path.join(t.ctx.gpa, &.{ path, "resume" });
++        defer t.ctx.gpa.free(resume_path);
++        // Exclusive creation rejects stale signals from an earlier script.
++        try std.Io.Dir.createDirAbsolute(io, path, .default_dir);
++        const start = clock.now();
++        while (true) {
++            const left = seconds - (clock.now() - start);
++            if (left <= 0) return error.SyncTimeout;
++            std.Io.Dir.accessAbsolute(io, resume_path, .{}) catch |err| switch (err) {
++                error.FileNotFound => {
++                    runFor(@min(0.01, left));
++                    t.frame();
++                    continue;
++                },
++                else => return err,
++            };
++            break;
++        }
+     } else if (eq(op, "live")) {
+         const seconds = try std.fmt.parseFloat(f64, arg);
+         var waited: f64 = 0;
+@@ -97,7 +138,12 @@ fn one(t: *Tester, op: []const u8, arg: []const u8) !bool {
          if (op[0] == 'a') t.click(p[0], p[1]) else t.moveTo(p[0], p[1]);
      } else if (eq(op, "chord")) {
          const s = ctx_mod.Shortcut.parse(arg) orelse return error.UnknownKey;

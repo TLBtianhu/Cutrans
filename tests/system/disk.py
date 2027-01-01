@@ -10,7 +10,7 @@ def read(folder):
     for number in table["compositions"]:
         c = json.loads((folder / f"Compositions/{number}.cut").read_bytes())
         comps[number] = dict(plugin=c["plugin"], id=int(number), title=c["title"], values=c["values"])
-    return dict(format="cutrans/46", revision=table["revision"], next=int((folder / "next").read_bytes()), comps=comps,
+    return dict(format="cutrans/49", revision=table["revision"], next=int((folder / "next").read_bytes()), comps=comps,
                 assets={n: dict(id=int(n), title=a["title"], size=a["size"], sha=a["sha256"]) for n, a in table["assets"].items()},
                 folders=table["folders"], packages=table["plugins"])
 

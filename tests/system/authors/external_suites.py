@@ -30,7 +30,7 @@ def replay(name, work, proof, signed):
     author = shutil.copytree(source, work / name)
     assert files(author) == original
     for manifest in author.rglob("plugin.json"):
-        assert json.loads(manifest.read_bytes())["abi"] == 46, manifest
+        assert json.loads(manifest.read_bytes())["abi"] == 49, manifest
     # Stage the output in an empty location so an old report cannot pass a rerun.
     stage = work / "proof"
     stage.mkdir()

@@ -239,7 +239,7 @@ def main():
         file, = (source / "Packages" / name).glob("*/*.cti")
         require(file.read_bytes() == (release / "Plugins" / file.name).read_bytes(), f"{name} 与出厂包不同")
         manifest = json.loads(load(file)["manifest"])
-        require(type(manifest["abi"]) is int and manifest["abi"] == 46, f"{name} 的 ABI 不符")
+        require(type(manifest["abi"]) is int and manifest["abi"] == 49, f"{name} 的 ABI 不符")
         require(digest(file.read_bytes()) == factory[name]["sha256"], f"{name} 与出厂索引摘要不符")
         targets[name] = factory[name]["target"]
         require(load(file.with_name("package.json"))["digest"] == pinned, f"{name} 引用摘要不符")
@@ -271,7 +271,7 @@ def main():
             c.call("env.import", environment="实片复测", path=str(source))
             space = c.call("open", environment="实片复测")["space"]
             state = c.call("state", space=space)
-            require(state["format"] == "cutrans/46", "导入未产生当前版本的内存快照")
+            require(state["format"] == "cutrans/49", "导入未产生当前版本的内存快照")
             require(state["packages"] == env["plugins"] and not set(state["packages"]).intersection(report["externalServices"]),
                     "操作入口或编码器不应成为作品依赖")
             require(state["revision"] == report["revision"], "导入修订变化")

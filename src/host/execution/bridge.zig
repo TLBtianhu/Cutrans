@@ -1,10 +1,11 @@
-//! ABI 46 bridge for projections, players, editors, actions and validation.
+//! ABI 49 bridge for projections, players, editors, actions and validation.
 //! The caller provides normalized values/requests and resolves actual refs.
 //! CT, CTV, borrowed strings and instance tokens belong to one invocation.
 const std = @import("std");
 const context = @import("bridge/context.zig");
 const frame = @import("bridge/frame.zig");
-const CT = @import("bridge/abi.zig").CT;
+const abi = @import("bridge/abi.zig");
+const CT = abi.CT;
 const Entry = context.Entry;
 const CString = context.CString;
 const CTV = frame.CTV;
@@ -17,6 +18,34 @@ pub const Pool = @import("bridge_pool.zig").Pool;
 pub const Observation = context.Observation;
 pub const Access = context.Access;
 pub const Context = context.Context;
+
+/// Only the immutable inputs and CTMemory survive a chunk boundary. Keep
+/// their handles outside the allocator reset by the graph. The result is
+/// always the original input, so no draft or state needs to be copied out.
+pub fn invokeOutput(a: Allocator, chunk: Allocator, ctx: Context, function: *const anyopaque, values: V, request: V, action: []const u8, args: V) !void {
+    std.debug.assert(ctx.output != null and ctx.store == null and ctx.trace == null);
+    if (ctx.message) |slot| slot.* = null;
+    var inputs: Frame = .{ .temp = a, .out = a, .ctx = ctx, .entry = .ct_action, .pool = ctx.pool.? };
+    defer inputs.deinit();
+    var f: Frame = .{ .temp = chunk, .out = chunk, .ctx = ctx, .entry = .ct_action, .pool = ctx.pool.? };
+    defer f.deinit();
+    var binding = abi.Binding.init(&f, a);
+    const ct = &binding.api;
+    ct.* = .{
+        .user = &binding,
+        .memory = f.scratch.api(),
+        .request = try inputs.borrow(request),
+        .state = try f.state(),
+        .outputWrite = abi.outputWrite,
+        .outputReset = abi.outputReset,
+    };
+    const input = try inputs.borrow(values);
+    const act: *const fn (*CT, CString, CTV, CTV) callconv(.c) CTV = @ptrCast(@alignCast(function));
+    const result = act(ct, (try cString(a, action)).ptr, input, try inputs.borrow(args));
+    if (inputs.failure) |err| return err;
+    if (f.failure) |err| return err;
+    if (result != input) return error.InvalidOutputResult;
+}
 
 /// a is the caller's operation arena. The returned value, diagnostics and
 /// snapshots delivered to host callbacks are valid until it is reset. Host
@@ -38,8 +67,10 @@ pub fn invoke(a: Allocator, ctx: Context, function: *const anyopaque, entry: []c
     const state = if (validating or editing or operation == .ct_locate or operation == .ct_service) null else try f.state();
     const editor_name = ctx.editor orelse "";
     if (editing and editor_name.len == 0) return error.MissingEditor;
-    var ct: CT = .{
-        .user = &f,
+    var binding = abi.Binding.init(&f, f.temp);
+    const ct = &binding.api;
+    ct.* = .{
+        .user = &binding,
         .memory = f.scratch.api(),
         .accessHint = if (operation == .ct_render) @backingInt(ctx.access) else 0,
         .request = if (validating) null else try f.borrow(request),
@@ -54,19 +85,19 @@ pub fn invoke(a: Allocator, ctx: Context, function: *const anyopaque, entry: []c
         .ct_action => call: {
             const act: *const fn (*CT, CString, CTV, CTV) callconv(.c) CTV = @ptrCast(@alignCast(function));
             const name = try cString(f.temp, action orelse return error.MissingActionName);
-            break :call act(&ct, name.ptr, input, try f.borrow(args));
+            break :call act(ct, name.ptr, input, try f.borrow(args));
         },
         .ct_draw => call: {
             const draw: *const fn (*CT, CTV, CTV) callconv(.c) CTV = @ptrCast(@alignCast(function));
-            break :call draw(&ct, input, try f.borrow(ctx.view));
+            break :call draw(ct, input, try f.borrow(ctx.view));
         },
         .ct_interact => call: {
             const interact: *const fn (*CT, CTV, CTV, CTV, CTV) callconv(.c) CTV = @ptrCast(@alignCast(function));
-            break :call interact(&ct, input, try f.borrow(ctx.view), try f.borrow(args), try f.borrow(ctx.gesture));
+            break :call interact(ct, input, try f.borrow(ctx.view), try f.borrow(args), try f.borrow(ctx.gesture));
         },
         .ct_service, .ct_validate, .ct_locate, .ct_render, .ct_play => call: {
             const evaluate: *const fn (*CT, CTV) callconv(.c) CTV = @ptrCast(@alignCast(function));
-            break :call evaluate(&ct, input);
+            break :call evaluate(ct, input);
         },
     };
     // Nothing asynchronous is allocated or waited on for direct returns.

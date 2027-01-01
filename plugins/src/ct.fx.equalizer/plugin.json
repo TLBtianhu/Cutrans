@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.equalizer",
   "title": "参数均衡",
   "description": "调节六个均衡频段、高低切和高低搁架。",

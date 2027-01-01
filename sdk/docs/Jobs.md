@@ -10,7 +10,7 @@
 
 ```json
 {
-  "abi": 46, "name":"example.sum", "title":"累加器",
+  "abi": 49, "name":"example.sum", "title":"累加器",
   "formats":{"example.amount":{"present":"value"}},
   "projection":"example.amount",
   "schema":{"type":"object","fields":{"total":{"type":"integer"}}},
@@ -56,7 +56,9 @@ CTV ct_action(CT *c, const char *name, CTV values, CTV args) {
 
 `progress` 的第一个业务参数是 0 到 1 的完成比例，第二个是 UTF-8 文本。返回 0 时尽快释放自己创建的资源并返回。宿主不会中断正在执行的机器指令，耗时调用之间要主动检查取消状态。即使插件忽略了取消，宿主也会丢弃迟到的结果。
 
-需要生成文件时用 `c->buffer` 填好字节，再调用 `c->store` 并把返回的临时编号写进新逻辑的 `asset` 字段。暂存编号只有采纳后才生效。取消、丢弃和失败均不消耗环境编号。插件自行写入外部文件等副作用无法跟随环境撤销。
+需要生成素材时用 `c->buffer` 填好字节，再调用 `c->store` 并把返回的临时编号写进新逻辑的 `asset` 字段。暂存编号只有采纳后才生效。取消、丢弃和失败均不消耗环境编号。
+
+只想[导出文件](Output.md)时，动作还要声明 `output:true`，调用者在 `job.start` 顶层给出 `output` 新目录绝对路径。成功后状态为 `exported`，无需也不能采纳。下文的预览、过期和采纳流程适用于未指定 `output` 的任务。
 
 ## 在桌面查看结果
 
@@ -97,7 +99,8 @@ elif status["status"] == "failed":
 
 | MCP 命令 | 必填字段 | 可选字段 | 结果 |
 |---|---|---|---|
-| `job.start` | space、id、name、args | revision、plugin、request | 参数和动作声明通过检查后入队，返回字符串任务号 job |
+| `job.start` | space、id、name、args | revision、plugin、request、output | 参数和动作声明通过检查后入队，返回字符串任务号 job |
+| [`runtime.prepare`](Preparation.md) | space、id | revision、player、request | 提前准备计算入口。显式传 request 时还会取样，返回独立任务号 |
 | `job.list` | space | | 按发起顺序返回当前空间的 jobs |
 | `job.status` | space、job | | 返回当前状态和进度，无需等待执行完成 |
 | `job.observe` | space、job | request、player | 在当前环境的临时副本上观察合并结果，返回 preview=true |
@@ -107,7 +110,11 @@ elif status["status"] == "failed":
 
 `job.start` 只接受声明了 `background: true` 的动作。同步 `action` 和编辑器返回的动作只接受普通动作。即使没有参数也要传入 `args={}`。开始时传 `revision` 会读取该修订，超出可读取的历史范围会返回 `StaleRevision`。任务入队后持有独立快照，即使后续历史轮换也能完成。开始和观察可以指定不同的取样请求。前者决定动作如何计算，后者决定如何观察待采纳结果。
 
-同一编辑空间可以同时运行两个不同目标的任务。同一目标合成的任务按发起顺序计算。采纳时才在环境中分配实际素材编号，任务完成的顺序不影响分配。任务状态从 `queued` 变为 `running`，成功后是 `ready`。其余状态有 `failed`、`cancelled`、`committed`、`discarded`。状态对象含 `job`、`id`、`name`、`status`、`progress`、`message`、`stagedCount`、`baseRevision`、`revision`、`stale`，失败时另有 `error`。`stagedCount` 只统计已就绪、尚未采纳的素材。任务和未采纳结果保存在内存中。关闭空间会取消任务并清空记录。
+同一编辑空间可以同时运行两个不同目标的后台动作。`job.start` 对同一目标合成的动作按发起顺序计算。采纳时才在环境中分配实际素材编号，任务完成的顺序不影响分配。动作从 `queued` 变为 `running`，成功后有待采纳结果的为 `ready`，直接交付文件的为 `exported`。其余状态有 `failed`、`cancelled`、`committed`、`discarded`。
+
+同一份列表中还可能有 `kind` 为 `prepare` 的准备记录。准备的排队优先级低于后台动作，最多占用一个工作线程，可以和同一合成的动作并行。每次提交都有独立的任务号。相同准备可以共用一次计算，成功后状态为 `prepared`，没有待采纳结果。准备的计时、合并和取消见[代码准备和按需预热](Preparation.md)。
+
+状态对象含 `job`、`id`、`name`、`status`、`progress`、`message`、`stagedCount`、`baseRevision`、`revision`、`stale`，失败时另有 `error`。`stagedCount` 只统计已就绪、尚未采纳的素材。任务和未采纳结果保存在内存中。关闭空间会取消任务并清空记录。
 
 ## 过期和重试
 

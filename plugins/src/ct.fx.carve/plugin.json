@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.carve",
   "title": "频谱避让",
   "description": "只在侧链占用的频率上让开，比整体压低更自然。",

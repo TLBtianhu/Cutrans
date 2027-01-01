@@ -22,7 +22,7 @@ import time
 src = Path(__file__).resolve().parent
 bundle, services = [Path(p).resolve() for p in sys.argv[1:]]
 sdk = bundle / "SDK"
-bin_dir = bundle / "Cutrans 0.46.app/Contents/MacOS"
+bin_dir = bundle / "Cutrans 0.49.app/Contents/MacOS"
 host, desktop = bin_dir / "cutrans-headless", bin_dir / "cutrans"
 sys.path.insert(0, str(sdk))
 from client import Client, install_services
@@ -346,7 +346,7 @@ def detach(tmp, report):
 
 with tempfile.TemporaryDirectory(dir=os.environ["CUTRANS_SCRATCH_DIR"]) as root:
     tmp = Path(root).resolve()
-    report = dict(host=digest(host), desktop=digest(desktop), sdk=digest(bundle / "Cutrans-SDK-0.46.zip"))
+    report = dict(host=digest(host), desktop=digest(desktop), sdk=digest(bundle / "Cutrans-SDK-0.49.zip"))
     install(tmp, report)
     probe(tmp, report)
     edit(tmp, report)

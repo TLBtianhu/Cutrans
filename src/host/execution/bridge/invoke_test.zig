@@ -20,17 +20,21 @@ const Test = struct {
         return error.UnexpectedRead;
     }
     fn echo(ct: *CT, value: CTV) callconv(.c) CTV {
-        if (ct.abi != 46) return ct.fail(ct, "wrong ABI version");
+        if (ct.abi != 49) return ct.fail(ct, "wrong ABI version");
         const out = ct.clone(ct, value);
         ct.put(ct, out, "abc", ct.str(ct, "abc"));
         return out;
     }
 };
 
-test "ABI 46 layout and basic projection" {
-    try testing.expectEqual(424, @sizeOf(CT));
+test "ABI 49 layout and basic projection" {
+    try testing.expectEqual(448, @sizeOf(CT));
+    try testing.expectEqual(440, @offsetOf(CT, "linked"));
+    try testing.expectEqual(432, @offsetOf(CT, "outputReset"));
+    try testing.expectEqual(424, @offsetOf(CT, "outputWrite"));
     try testing.expectEqual(416, @offsetOf(CT, "memory"));
-    try testing.expectEqual(40, @sizeOf(memory.Memory));
+    try testing.expectEqual(48, @sizeOf(memory.Memory));
+    try testing.expectEqual(40, @offsetOf(memory.Memory, "reportPool"));
     try testing.expectEqual(0, @offsetOf(memory.Memory, "context"));
     try testing.expectEqual(8, @offsetOf(memory.Memory, "alloc"));
     try testing.expectEqual(16, @offsetOf(memory.Memory, "free"));
@@ -223,7 +227,7 @@ test "nested reads and player forward binary leaves without copying or exposing 
             return invoke(self.a, self.ctx(), @ptrCast(&produce), "ct_render", empty, request, null, .null);
         }
         fn produce(ct: *CT, _: CTV) callconv(.c) CTV {
-            const self: *@This() = @ptrCast(@alignCast(ct.user.ctx.user));
+            const self: *@This() = @ptrCast(@alignCast(ct.user.frame.ctx.user));
             const out = ct.object(ct);
             const blob = ct.buffer(ct, 4096, &self.ptr);
             const bytes: [*]u8 = @ptrCast(self.ptr orelse return null);
@@ -278,14 +282,14 @@ test "instance state is isolated, wait runs once on demand and every resource is
         }
         fn render(ct: *CT, _: CTV) callconv(.c) CTV {
             if (ct.get(ct.state, "cache")) |cached| return cached;
-            const obj = ct.resource(ct, "test.handle", ct.user.ctx.user, 32, release, wait);
+            const obj = ct.resource(ct, "test.handle", ct.user.frame.ctx.user, 32, release, wait);
             ct.put(ct, ct.state, "cache", obj);
             return obj;
         }
         fn consume(ct: *CT, projection: CTV) callconv(.c) CTV {
             if (ct.kind(projection) != .resource) return ct.fail(ct, "lost handle");
             const ptr = ct.handle(ct, projection, "test.handle") orelse return null;
-            if (ptr != ct.user.ctx.user) return ct.fail(ct, "wrong pointer");
+            if (ptr != ct.user.frame.ctx.user) return ct.fail(ct, "wrong pointer");
             return ct.boolean(ct, 1);
         }
         fn wrong(ct: *CT, projection: CTV) callconv(.c) CTV {
@@ -293,7 +297,7 @@ test "instance state is isolated, wait runs once on demand and every resource is
             return projection;
         }
         fn failing(ct: *CT, _: CTV) callconv(.c) CTV {
-            _ = ct.resource(ct, "unused", ct.user.ctx.user, 8, release, wait);
+            _ = ct.resource(ct, "unused", ct.user.frame.ctx.user, 8, release, wait);
             return ct.fail(ct, "aborted");
         }
     };
@@ -348,7 +352,7 @@ test "a retained backing survives the producing call and follows its output reso
             const raw = api.alloc(api.context, @sizeOf(@This()), @alignOf(@This())) orelse return ct.fail(ct, "page");
             defer api.free(api.context, raw);
             const hold = api.retain(api.context, raw) orelse return ct.fail(ct, "retain");
-            from(raw).* = .{ .hold = hold, .released = @ptrCast(@alignCast(ct.user.ctx.user)), .sample = 617 };
+            from(raw).* = .{ .hold = hold, .released = @ptrCast(@alignCast(ct.user.frame.ctx.user)), .sample = 617 };
             return ct.resource(ct, "page", raw, @sizeOf(@This()), release, null) orelse {
                 hold.release(hold.context);
                 return null;
@@ -387,7 +391,7 @@ test "scratch cleanup covers direct returns, failures and cancellation" {
         mode: Mode,
 
         fn render(ct: *CT, _: CTV) callconv(.c) CTV {
-            const self: *@This() = @ptrCast(@alignCast(ct.user.ctx.user));
+            const self: *@This() = @ptrCast(@alignCast(ct.user.frame.ctx.user));
             const api = ct.memory;
             const bytes = api.alloc(api.context, 31, 64) orelse return ct.fail(ct, "allocation failed");
             if (@intFromPtr(bytes) % 64 != 0) return ct.fail(ct, "misaligned");
@@ -449,7 +453,7 @@ test "pending renders join before unused resources are released, even on cancell
             from(raw).record(.waiting);
         }
         fn render(ct: *CT, input: CTV) callconv(.c) CTV {
-            const self = from(ct.user.ctx.user);
+            const self = from(ct.user.frame.ctx.user);
             self.scratch = ct.memory;
             const ptr = ct.memory.alloc(ct.memory.context, @sizeOf(u32), @alignOf(u32)) orelse return ct.fail(ct, "scratch");
             self.marker = @ptrCast(@alignCast(ptr));
@@ -539,16 +543,22 @@ test "actions resolve symbols and stage bytes only until cancelled" {
             try testing.expectEqualStrings("处理中", message);
             return !self.cancelled;
         }
-        fn library(_: *anyopaque, package: S, entry: S) anyerror!*const anyopaque {
+        fn library(scope: @import("leases.zig").Scope, package: S, entry: S) anyerror!@import("leases.zig").Symbol {
+            try testing.expectEqualStrings("demo.client", scope.caller);
             try testing.expectEqualStrings("demo.math", package);
             try testing.expectEqualStrings("twice", entry);
-            return @ptrCast(&twice);
+            var child = scope;
+            child.caller = "demo.math";
+            child.image = child.caller;
+            return .{ .address = @ptrCast(&twice), .scope = child };
         }
         fn twice(n: f64) callconv(.c) f64 {
             return n * 2;
         }
         fn action(ct: *CT, _: CString, value: CTV, _: CTV) callconv(.c) CTV {
-            const twiceFn: *const fn (f64) callconv(.c) f64 = @ptrCast(@alignCast(ct.symbol(ct, "demo.math", "twice") orelse return null));
+            var bound: ?*CT = null;
+            const twiceFn: *const fn (f64) callconv(.c) f64 = @ptrCast(@alignCast(ct.symbol(ct, "demo.math", "twice", &bound) orelse return null));
+            if (bound == null or bound.? == ct or bound.?.user.frame != ct.user.frame) return ct.fail(ct, "unbound symbol");
             const input = ct.asset(ct, 7);
             var n: usize = 0;
             const bytes: [*]const u8 = @ptrCast(ct.data(input, &n) orelse return null);
@@ -569,7 +579,7 @@ test "actions resolve symbols and stage bytes only until cancelled" {
     defer arena.deinit();
     const a = arena.allocator();
     var p = Plugin{};
-    const ctx = Context{ .user = &p, .read = Test.noRead, .asset = Plugin.resolve, .store = Plugin.stageAsset, .progress = Plugin.report, .symbol = Plugin.library };
+    const ctx = Context{ .user = &p, .read = Test.noRead, .asset = Plugin.resolve, .store = Plugin.stageAsset, .progress = Plugin.report, .scope = .{ .caller = "demo.client", .image = "demo.client", .registry = &p, .symbol = Plugin.library } };
     const result = try invoke(a, ctx, @ptrCast(&Plugin.action), "ct_action", empty, empty, "run", empty);
     try testing.expectEqual(31, result.object.get("output").?.float);
     try testing.expectEqualStrings("配音", p.title);

@@ -1,0 +1,13 @@
+{
+  "abi": 49,
+  "name": "textile.twill",
+  "title": "人字斜纹",
+  "requires": ["textile.contract"],
+  "implements": {
+    "textile.grid": {
+      "args": {"type":"object","fields":{
+        "floatLength":{"type":"integer","title":"浮长","min":1,"max":6,"default":3}
+      }}
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "abi": 49,
+  "name": "ct.speech.apple",
+  "title": "Mac 系统音色",
+  "description": "用这台 Mac 已安装的音色朗读台词。",
+  "icon": "voice",
+  "requires": [
+    "ct.speech"
+  ],
+  "frameworks": [
+    "Foundation",
+    "CoreFoundation",
+    "AVFoundation",
+    "ApplicationServices",
+    "AudioToolbox"
+  ],
+  "implements": {
+    "ct.speech.synthesis": {
+      "args": {
+        "type": "object",
+        "title": "发声",
+        "fields": {
+          "voice": {
+            "type": "string",
+            "title": "本机音色",
+            "description": "填写名称或标识符。留空使用符合台词语言的系统音色。"
+          },
+          "speed": {
+            "type": "number",
+            "title": "语速",
+            "min": 0.5,
+            "max": 1.8,
+            "default": 1,
+            "unit": "×",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.01
+            }
+          },
+          "pitch": {
+            "type": "number",
+            "title": "音高",
+            "min": 0.5,
+            "max": 2,
+            "default": 1,
+            "unit": "×",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      }
+    }
+  }
+}

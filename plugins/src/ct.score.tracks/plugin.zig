@@ -13,6 +13,7 @@ export fn ct_locate(raw: *ct.CT, values: ct.Value) ct.Value {
 export fn ct_render(raw: *ct.CT, values: ct.Value) ct.Value {
     const c: ct.Call = .{ .raw = raw };
     const w = audio.window(c, c.request()) orelse return c.fail("音频采样范围无效");
+    const voice = c.linked("ct.score.voice") orelse return null;
     const rows = c.get(values, "tracks");
     const ids = audio.tracksSelect(c, "/tracks", rows, c.get(c.request(), "trackKeys")) orelse
         return c.fail("trackKeys 必须是已存在、非空且不重复的演奏轨键");
@@ -20,7 +21,7 @@ export fn ct_render(raw: *ct.CT, values: ct.Value) ct.Value {
     for (0..c.count(ids)) |i| {
         const id = c.text(c.at(ids, i)) orelse return c.fail("演奏轨缺少编号");
         const row = c.byKey(rows, id);
-        const sound = ct_score_voice(raw, row, w) orelse return null;
+        const sound = ct_score_voice(voice.raw, row, w) orelse return null;
         const track = audio.trackValue(c, row, sound, "stereo") orelse return c.fail("无法创建立体声演奏轨");
         c.append(tracks, track);
     }

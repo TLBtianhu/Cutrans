@@ -11,6 +11,8 @@ const Assets = @import("../environment/assets.zig");
 const Links = @import("../editing/link_index.zig");
 const Reads = @import("../editing/reads.zig");
 const Modules = @import("../registry/modules.zig").Modules;
+const capabilities = @import("../registry/capabilities.zig");
+const Selection = @import("../execution/bridge/leases.zig").Selection;
 const Lane = @import("../playback/warm.zig").Lane;
 const merge = @import("../editing/merge.zig");
 const Results = @import("projection_cache.zig");
@@ -24,6 +26,7 @@ const S = j.S;
 pub const Scope = struct {
     user: *anyopaque,
     store: ?*const fn (*anyopaque, S, S) anyerror!i64 = null,
+    output: ?*@import("../execution/output.zig").Files = null,
     progress: ?*const fn (*anyopaque, f64, S) anyerror!bool = null,
     reads: ?*Reads.Reads = null,
     background: bool = false,
@@ -45,6 +48,9 @@ pub const Graph = struct {
     // reuse its indexes for arrays with identical immutable storage.
     pinned: ?*const @import("../environment/store.zig").Snapshot = null,
     detail: *?S,
+    // A caller validating stored documents can format the same error with
+    // its own filename. In-memory edits only have a composition number.
+    invalid_document: ?*i64 = null,
     scope: ?Scope = null,
     draft: ?*V = null,
     appearance: ?S = null,
@@ -161,6 +167,15 @@ pub const Graph = struct {
         self.detail.* = self.a.print("{s} {s} {s}", .{ package, entry, message }) catch return;
     }
 
+    fn invalid(self: *Graph, c: V) void {
+        const id = j.id(j.get(c, "id") orelse return) catch return;
+        if (self.invalid_document) |out| {
+            out.* = id;
+        } else {
+            self.detail.* = self.a.print("#{d} {s}", .{ id, self.detail.* orelse self.modules.diagnostic }) catch return;
+        }
+    }
+
     fn declaration(self: *Graph, c: V) !V {
         return self.modules.manifest(try j.str(c, "plugin")) orelse error.MissingPackage;
     }
@@ -199,6 +214,7 @@ pub const Graph = struct {
         if (comps != .object) return error.ExpectedCompositions;
         var changed: std.ArrayList(V) = .empty;
         for (comps.object.keys(), comps.object.values()) |key, c| {
+            errdefer self.invalid(c);
             const name = try j.str(c, "plugin");
             try self.modules.include(self.a, &pack, name, 0);
             const old = if (previous) |base| j.get(base, key) else null;
@@ -233,8 +249,15 @@ pub const Graph = struct {
         if (depth > 256) return error.ReferenceDepth;
         try marks.put(self.a, n, .visiting);
         const schema = try self.verifyConnections(c);
-        for (try Schema.references(self.a, schema, try j.field(c, "values"))) |ref| {
-            try self.walk(marks, try j.comp(self.a, self.snapshot, ref.id), depth + 1);
+        const values = try j.field(c, "values");
+        for (try Schema.references(self.a, schema, values)) |ref| {
+            self.walk(marks, try j.comp(self.a, self.snapshot, ref.id), depth + 1) catch |err| {
+                if (self.detail.* == null and (err == error.ReferenceCycle or err == error.ReferenceDepth)) {
+                    self.detail.* = Schema.describeReference(self.a, schema, values, n, ref.id) catch "/";
+                    self.invalid(c);
+                }
+                return err;
+            };
         }
         marks.getPtr(n).?.* = .complete;
     }
@@ -267,6 +290,13 @@ pub const Graph = struct {
             for (l, r) |left, right| if (left.id != right.id) return self.verifyChange(previous);
             if (j.get(m, "publish")) |published| {
                 for (published.object.values()) |entry| {
+                    // The list of nonzero edges above can remain identical
+                    // when two optional slots move around a required ref.
+                    if (j.get(entry, "source")) |path| {
+                        const field = (try j.text(path))[1..];
+                        if (!merge.equal(try j.field(old, field), try j.field(new, field))) return self.verifyChange(previous);
+                        continue;
+                    }
                     const name = (try j.str(entry, "path"))[1..];
                     const original = try j.list(try j.field(old, name));
                     const proposed = try j.list(try j.field(new, name));
@@ -280,7 +310,10 @@ pub const Graph = struct {
         for (changed.items) |c| {
             const before = try j.comp(self.a, previous, try j.id(try j.field(c, "id")));
             const verified = if (j.eq(try j.str(before, "plugin"), try j.str(c, "plugin"))) try j.field(before, "values") else null;
-            try self.verifyLocal(c, verified);
+            self.verifyLocal(c, verified) catch |err| {
+                self.invalid(c);
+                return err;
+            };
             _ = try self.verifyConnections(c);
         }
         for (changed.items) |c| try self.validate(c, true);
@@ -295,11 +328,15 @@ pub const Graph = struct {
             try Schema.normalizeEditAt(self.a, schema, values, old, self.detail)
         else
             try Schema.normalizeAt(self.a, schema, values, null, self.detail);
-        if (!merge.equal(values, normalized)) return error.IncompleteValues;
-        try Schema.verifyTrees(self.a, m, values);
+        if (!merge.equal(values, normalized)) {
+            self.detail.* = Schema.incompletePath(self.a, values, normalized);
+            return error.IncompleteValues;
+        }
+        try Schema.verifyTrees(self.a, m, values, self.detail);
     }
 
     fn verifyConnections(self: *Graph, c: V) !V {
+        errdefer self.invalid(c);
         const schema = try j.field(try self.declaration(c), "schema");
         const values = try j.field(c, "values");
         try Schema.verifyLinksAt(self.a, schema, values, values, self.snapshot, self.modules, self.detail);
@@ -307,6 +344,7 @@ pub const Graph = struct {
     }
 
     fn validate(self: *Graph, c: V, reuse: bool) !void {
+        errdefer self.invalid(c);
         const name = try j.str(c, "plugin");
         const fnptr = try self.modules.optional(name, "ct_validate") orelse return;
         // The validator observes the *merged candidate*, never the original
@@ -385,7 +423,9 @@ pub const Graph = struct {
         assets: Links.Assets = .{},
         args_assets: []const i64 = &.{},
         args_resources: []const Schema.Resource = &.{},
+        selected: ?Selection = null,
         editing: bool = false,
+        chunk: ?*std.heap.ArenaAllocator = null,
         state_key: ?S = null,
         flight: Results.Flight = .{},
 
@@ -415,6 +455,8 @@ pub const Graph = struct {
 
         fn context(self: *Edge) Bridge.Context {
             const g = self.graph;
+            var call_scope = g.modules.callScope(self.package);
+            call_scope.selected = self.selected;
             return .{
                 .user = self,
                 .rows = self.rows(),
@@ -425,11 +467,11 @@ pub const Graph = struct {
                 .asset = asset,
                 .asset_digest = assetDigest,
                 .file_digest = fileDigest,
-                .store = if (self.editing) store else null,
+                .store = if (self.editing and self.chunk == null) store else null,
+                .output = if (self.chunk != null) .{ .write = writeOutput, .reset = resetOutput } else null,
                 .progress = if (g.scope != null and g.scope.?.progress != null) progress else null,
                 .trace = if (self.c != .null and g.recorder() != null) observed else null,
-                .symbol = symbol,
-                .instances = g.modules.instanceScope(self.package),
+                .scope = call_scope,
                 .file = file,
                 .message = g.detail,
                 .state_key = self.state_key,
@@ -534,10 +576,13 @@ pub const Graph = struct {
             const e: *Edge = @ptrCast(@alignCast(raw));
             const g = e.graph;
             _ = try e.upstream(n);
-            const directory = if (g.pinned) |s| s.rowIndexById(n) else null;
-            const result = try Catalog.items(g.a, g.snapshot, g.modules, n, name, query, directory);
-            if (g.recorder()) |reads| try reads.query(n, name, query, true);
-            return result;
+            const result = try Catalog.resolve(g.a, g.snapshot, g.modules, n, name);
+            const items = try result.descriptors(g.a, query, g.pinned);
+            if (g.recorder()) |reads| {
+                try reads.resolvedOrigin(result);
+                try reads.query(n, name, query, true);
+            }
+            return items;
         }
         fn selectKeys(raw: *anyopaque, path: S, query: V) anyerror!V {
             const e: *Edge = @ptrCast(@alignCast(raw));
@@ -580,6 +625,24 @@ pub const Graph = struct {
             }
             return Assets.store(g.a, g.draft orelse return error.MissingAssetDraft, title, bytes);
         }
+        fn writeOutput(raw: *anyopaque, name: S, offset: u64, bytes: S) anyerror!void {
+            const e: *Edge = @ptrCast(@alignCast(raw));
+            try e.graph.scope.?.output.?.write(name, offset, bytes);
+        }
+
+        // The frame and its CTMemory remain on the caller's stack. Release
+        // the whole evaluation (including pending reads and device resources)
+        // before recycling this chunk's nodes, evidence and memo tables.
+        fn resetOutput(raw: *anyopaque) void {
+            const e: *Edge = @ptrCast(@alignCast(raw));
+            const g = e.graph;
+            g.deinit();
+            e.refs = .{};
+            e.assets = .{};
+            g.detail.* = null;
+            _ = e.chunk.?.reset(.free_all);
+            g.* = .{ .a = g.a, .modules = g.modules, .snapshot = g.snapshot, .pinned = g.pinned, .detail = g.detail, .scope = g.scope };
+        }
         fn stopped(raw: *anyopaque) bool {
             const e: *Edge = @ptrCast(@alignCast(raw));
             if (e.flight.cache != null) return e.flight.cancelled();
@@ -590,20 +653,6 @@ pub const Graph = struct {
             const e: *Edge = @ptrCast(@alignCast(raw));
             const scope = e.graph.scope.?;
             return scope.progress.?(scope.user, fraction, message);
-        }
-        fn symbol(raw: *anyopaque, package: S, entry: S) anyerror!*const anyopaque {
-            const e: *Edge = @ptrCast(@alignCast(raw));
-            return e.graph.modules.importedSymbol(e.package, package, entry);
-        }
-        /// Whether a plugin may see the files of another package. Its own code
-        /// may run on behalf of a caller, so what a dependency declares counts.
-        fn declares(modules: *Modules, package: S, name: S, depth: usize) bool {
-            const manifest = modules.manifest(package) orelse return false;
-            if (j.eq(package, name) or j.has(j.get(manifest, "data") orelse .null, name)) return true;
-            if (depth == 0) return false;
-            const deps = j.get(manifest, "requires") orelse return false;
-            for (j.list(deps) catch return false) |dep| if (declares(modules, dep.string, name, depth - 1)) return true;
-            return false;
         }
         /// Published resources can be opened only by the selection in the
         /// target logic or the normalized arguments of this particular action.
@@ -621,21 +670,21 @@ pub const Graph = struct {
             return error.UndeclaredResource;
         }
 
-        fn fileDigest(raw: *anyopaque, package: S, path: S) anyerror!?[:0]const u8 {
+        fn fileDigest(raw: *anyopaque, caller: S, package: S, path: S) anyerror!?[:0]const u8 {
             // Resolve through the same selection, dependency trace and file
             // lease as a real file read. Never expose unrelated package IDs.
-            _ = try file(raw, package, path) orelse return null;
+            _ = try file(raw, caller, package, path) orelse return null;
             const e: *Edge = @ptrCast(@alignCast(raw));
-            const name = if (package.len == 0) e.package else package[0 .. std.mem.findScalar(u8, package, '/') orelse package.len];
+            const name = if (package.len == 0) caller else package[0 .. std.mem.findScalar(u8, package, '/') orelse package.len];
             const sha = e.graph.modules.digest(name) orelse return error.MissingPackage;
             return try e.graph.a.dupeSentinel(u8, sha, 0);
         }
 
         /// Own files, declared data packages or a selected resource.
-        fn file(raw: *anyopaque, package: S, path: S) anyerror!?[:0]const u8 {
+        fn file(raw: *anyopaque, caller: S, package: S, path: S) anyerror!?[:0]const u8 {
             const e: *Edge = @ptrCast(@alignCast(raw));
             const modules = e.graph.modules;
-            const name = if (package.len == 0) e.package else package;
+            const name = if (package.len == 0) caller else package;
             if (std.mem.findScalar(u8, name, '/')) |i| {
                 const prefix = name[0..i];
                 const key = name[i + 1 ..];
@@ -647,7 +696,7 @@ pub const Graph = struct {
                 const selected = try Schema.resources(e.graph.a, e.schema, try j.field(e.c, "values"));
                 return e.openSelected(prefix, key, path, selected);
             }
-            if (!declares(modules, e.package, name, 32)) return error.UndeclaredDependency;
+            if (!modules.declaresFile(caller, name)) return error.UndeclaredDependency;
             try e.graph.recordPackage(name);
             return e.graph.files.get(e.graph.a, modules, name, path);
         }
@@ -675,6 +724,10 @@ pub const Graph = struct {
     }
 
     fn sample(self: *Graph, c: V, req: V, nested: bool) !V {
+        errdefer {
+            const id = j.get(c, "id") orelse V.null;
+            if (id == .integer) self.detail.* = self.a.print("#{d} request {s}", .{ id.integer, self.detail.* orelse "/" }) catch self.detail.*;
+        }
         if (req != .object) return error.ExpectedRequest;
         const fmt = self.modules.format(try self.formatFor(c)) orelse return error.MissingFormat;
         const schema = j.get(fmt, "request");
@@ -684,18 +737,28 @@ pub const Graph = struct {
             if (declared.object.contains(key)) {
                 try local.object.put(self.a, key, value);
             } else if (!nested and !format_rules.contains(&format_rules.layoutFields, key)) {
+                self.detail.* = Schema.fieldPath(self.a, key);
                 return error.UnknownRequestField;
             }
         }
         // Normalize once, before memoization, sharing, tracing or invoking code.
         // Layout needed only by a viewer must not split the underlying sample.
-        const norm = try Schema.normalize(self.a, schema orelse return j.empty, local);
+        const norm = try Schema.normalizeAt(self.a, schema orelse return j.empty, local, null, self.detail);
         try requestDepth(norm, 255);
         for (format_rules.layoutFields) |key| {
-            if (j.get(norm, key)) |v| _ = try format_rules.requestSize(v);
+            if (j.get(norm, key)) |v| {
+                errdefer self.detail.* = Schema.fieldPath(self.a, key);
+                _ = try format_rules.requestSize(v);
+            }
         }
-        try format_rules.checkArea(norm);
-        _ = try media.region(fmt, norm);
+        format_rules.checkArea(norm) catch |err| {
+            self.detail.* = "/width × /height";
+            return err;
+        };
+        _ = media.region(fmt, norm) catch |err| {
+            self.detail.* = "/region";
+            return err;
+        };
         return norm;
     }
 
@@ -801,21 +864,43 @@ pub const Graph = struct {
     }
 
     pub fn observation(self: *Graph, n: i64, request: V) !V {
+        return self.observationWithDigest(n, request, null);
+    }
+
+    pub fn observationWithDigest(self: *Graph, n: i64, request: V, digest: ?*S) !V {
         errdefer self.checkpoints.finish(null);
         const c = try j.comp(self.a, self.snapshot, n);
         const req = try self.sample(c, request, false);
-        const result = try self.present(c, req, try self.transportFor(c), try self.render(c, req, 0), .projection);
+        const projection = try self.render(c, req, 0);
+        if (digest) |out| out.* = try @import("projection_digest.zig").digest(self.a, &self.pool, projection);
+        const result = try self.present(c, req, try self.transportFor(c), projection, .projection);
         self.publishHistory();
         return result;
     }
 
-    pub fn play(self: *Graph, n: i64, request: V, player: S) !V {
-        errdefer self.checkpoints.finish(null);
+    fn playerSpec(self: *Graph, c: V, player: S) !V {
         try self.modules.authoring(player);
-        const c = try j.comp(self.a, self.snapshot, n);
         const m = self.modules.manifest(player) orelse return error.MissingPackage;
         const spec = j.get(m, "player") orelse return error.MissingPlayer;
         if (!j.eq(try j.str(spec, "for"), try self.formatFor(c))) return error.PlayerFormatMismatch;
+        return spec;
+    }
+
+    /// Resolve only the selected entry points. Referenced compositions and
+    /// optional providers are discovered by the actual sample, if requested.
+    pub fn prepareCode(self: *Graph, c: V, player: ?S) !void {
+        if (player) |name| _ = try self.playerSpec(c, name);
+        _ = try self.modules.symbol(try j.str(c, "plugin"), "ct_render");
+        if (player) |name| {
+            if (self.cancel) |flag| if (flag.load(.acquire)) return error.Cancelled;
+            _ = try self.modules.symbol(name, "ct_play");
+        }
+    }
+
+    pub fn play(self: *Graph, n: i64, request: V, player: S) !V {
+        errdefer self.checkpoints.finish(null);
+        const c = try j.comp(self.a, self.snapshot, n);
+        const spec = try self.playerSpec(c, player);
         const base = try self.sample(c, request, false);
         const transport = try j.str(spec, "as");
         const req = try media.outputRequest(self.a, base, request, transport);
@@ -990,38 +1075,64 @@ pub const Graph = struct {
         return reply;
     }
 
-    const Prepared = struct { spec: V, args: V, request: V };
+    const Prepared = struct { schema: V, args: V, request: V, selected: ?Selection };
     fn prepareAction(self: *Graph, c: V, name: S, args: V, request: V, background: bool) !Prepared {
         const m = try self.declaration(c);
         const spec = j.get(j.get(m, "actions") orelse .null, name) orelse return error.UnknownAction;
         const bg = j.get(spec, "background") orelse V{ .bool = false };
         if (bg.bool and !background) return error.RequiresBackgroundJob;
         if (!bg.bool and background) return error.NotBackgroundAction;
-        const schema = try j.field(spec, "args");
+        if (self.scope) |scope| if (scope.output != null and !(j.get(spec, "output") orelse V{ .bool = false }).bool)
+            return error.OutputNotSupported;
+        const selected = capabilities.select(self.modules, spec, args) catch |err| {
+            self.detail.* = try self.a.print("{s} /provider ({s})", .{ name, j.str(args, "provider") catch "" });
+            return err;
+        };
+        const schema = try capabilities.forCall(self.a, self.modules, spec, selected);
         const logic = try j.field(c, "values");
         const values = try Schema.normalizeAt(self.a, schema, args, logic, self.detail);
         try Schema.verifyLinksAt(self.a, schema, values, logic, self.assetSnapshot(), self.modules, self.detail);
-        return .{ .spec = spec, .args = values, .request = try self.sample(c, request, false) };
+        return .{ .schema = schema, .selected = selected, .args = values, .request = try self.sample(c, request, false) };
     }
 
     fn runAction(self: *Graph, c: V, name: S, prepared: Prepared) !V {
         const package = try j.str(c, "plugin");
         var edge = try Edge.forTarget(self, c, prepared.request, package, true);
         edge.state_key = try j.key(self.a, try edge.id());
-        const schema = try j.field(prepared.spec, "args");
+        const schema = prepared.schema;
+        edge.selected = prepared.selected;
+        if (prepared.selected) |choice| {
+            try self.modules.require(choice.package);
+            try self.recordPackage(choice.package);
+        }
         edge.args_refs = try Schema.references(self.a, schema, prepared.args);
         edge.args_assets = try Assets.references(self.a, schema, prepared.args);
         edge.args_resources = try Schema.resources(self.a, schema, prepared.args);
         try self.recordOwner(try edge.id());
         const fnptr = try self.modules.symbol(package, "ct_action");
         errdefer self.diagnose(package, "ct_action");
-        return Bridge.invoke(self.a, edge.context(), fnptr, "ct_action", try j.field(c, "values"), prepared.request, name, prepared.args);
+        const values = try j.field(c, "values");
+        if (self.scope) |scope| if (scope.output != null) {
+            var arena = std.heap.ArenaAllocator.init(std.heap.c_allocator);
+            defer arena.deinit();
+            var block = Graph{ .a = arena.allocator(), .modules = self.modules, .snapshot = self.snapshot, .pinned = self.pinned, .detail = self.detail, .scope = scope };
+            defer block.deinit();
+            errdefer if (self.detail.*) |msg| {
+                self.detail.* = self.a.dupe(u8, msg) catch null;
+            };
+            edge.graph = &block;
+            edge.chunk = &arena;
+            try Bridge.invokeOutput(self.a, block.a, edge.context(), fnptr, values, prepared.request, name, prepared.args);
+            return values;
+        };
+        return Bridge.invoke(self.a, edge.context(), fnptr, "ct_action", values, prepared.request, name, prepared.args);
     }
 
     pub fn checkAction(self: *Graph, c: V, name: S, args: V, request: V) !V {
         const prepared = try self.prepareAction(c, name, args, request, self.scope != null and self.scope.?.background);
         var pins = try j.copy(self.a, try j.field(self.snapshot, "packages"));
-        try self.includeResources(&pins, try j.field(prepared.spec, "args"), prepared.args);
+        if (prepared.selected) |choice| try self.modules.include(self.a, &pins, choice.package, 0);
+        try self.includeResources(&pins, prepared.schema, prepared.args);
         return pins;
     }
 
@@ -1033,6 +1144,7 @@ pub const Graph = struct {
 
 test {
     _ = @import("evaluate_test.zig");
+    _ = @import("projection_digest.zig");
 }
 
 test "cancel, draft and non-recurring results discard already staged history" {

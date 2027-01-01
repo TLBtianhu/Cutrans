@@ -11,7 +11,7 @@
 在仓库根目录用已登记的活动任务运行下面的命令。复验时把 echo86 换成新任务名，保留 `--record` 才会将新结果写回本目录。默认仅写该任务的证据目录。临时程序、样本、测试环境、用户目录与诊断输出随验收进程退出清理。
 
 ```sh
-python3 -B tools/dev_task.py run echo86 -- env RELEASE="$PWD/out/releases/Cutrans 0.46 · 构建 109" \
+python3 -B tools/dev_task.py run echo86 -- env RELEASE="$PWD/out/releases/Cutrans 0.49 · 构建 116" \
   /bin/zsh -c 'cd examples/media_kernels/echo && python3 -B verify.py'
 ```
 

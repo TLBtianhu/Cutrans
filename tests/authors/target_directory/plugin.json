@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "hall.seats",
   "title": "礼堂座位",
   "formats": {"hall.capacity": {"present": "value", "request": {"type": "object", "fields": {}}}},

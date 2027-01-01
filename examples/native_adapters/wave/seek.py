@@ -70,7 +70,7 @@ def build(tmp):
         source=dict(type="ref", format="ct.audio", required=True, locate="identity"),
         mode=dict(type="integer", min=0, max=2)))
     (probe/"plugin.json").write_text(json.dumps(dict(
-        abi=46, name="quietspan.seek", title="QuietSpan 取样计时", requires=["ct.media"],
+        abi=49, name="quietspan.seek", title="QuietSpan 取样计时", requires=["ct.media"],
         projection="ct.audio", schema=schema)))
     (probe/"plugin.c").write_text(PROBE)
     packages = {}
@@ -306,7 +306,7 @@ def run(tmp):
     output = reference[58:]
     assert len(raw) == len(output) and v.digest(output[:len(original)]) == it.EXPECTED
     started = datetime.now(timezone.utc).isoformat()
-    return dict(started=started, abi=46, host=it.sha(it.HOST),
+    return dict(started=started, abi=49, host=it.sha(it.HOST),
                 desktop=it.sha(it.DESKTOP) if it.DESKTOP.is_file() else None,
                 baseline_sha256=it.BASE,
                 script_sha256=it.sha(Path(__file__)), packages=packages,

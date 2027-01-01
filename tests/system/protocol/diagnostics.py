@@ -29,8 +29,8 @@ def check(exe, runtime, sdk, root):
     gain = dict(type="number", min=-6, max=6, unit="dB")
     mode = dict(type="string", enum=["peak", "mean"], default="mean", labels={"mean": "均值"})
     manifest = dict(
-        abi=46, name="demo.sensors", title="Sensors", projection="demo.sensors.value",
-        formats={"demo.sensors.value": dict(present="value")},
+        abi=49, name="demo.sensors", title="Sensors", projection="demo.sensors.value",
+        formats={"demo.sensors.value": dict(present="value", request=obj(gain=gain))},
         schema=obj(zones=rows(meters=rows(gain=gain, mode=mode)),
                    samples=dict(type="array", maxItems=2, items=dict(type="integer", min=0)),
                    zone=dict(type="local", target="/zones"),
@@ -93,6 +93,8 @@ CTV ct_draw(CT*c, CTV values, CTV view) {
         hint = path + "/gain · 范围 -6 至 6 dB"
         edit = dict(**target, patches=[replace(path + "/gain", 7)])
         reject("patch", "patch", "AboveMaximum", hint, **edit)
+        reject("request", "observe", "AboveMaximum", f"#{n} request /gain · 范围 -6 至 6 dB",
+               **target, request=dict(gain=13))
         reject("preview", "preview", "AboveMaximum", hint, **edit)
         reject("batch", "batch", "AboveMaximum", f"#{n} " + hint,
                edits=[dict(id=other, values=dict(samples=[2])), edit])

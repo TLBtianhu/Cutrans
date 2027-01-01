@@ -26,7 +26,7 @@ def packages(tmp):
         sample=dict(type="asset"), number=dict(type="integer")))
     logic = dict(type="object", fields=dict(
         amount=dict(type="integer"), rows=dict(type="array", identity=True, items=row)))
-    manifest = dict(abi=46, name=plugin.name, title="合计", requires=["demo.scale"],
+    manifest = dict(abi=49, name=plugin.name, title="合计", requires=["demo.scale"],
                     formats={"test.sum": dict(present="value")}, projection="test.sum", schema=logic)
     (plugin / "plugin.json").write_text(json.dumps(manifest))
     (plugin / "plugin.c").write_text(r"""

@@ -6,7 +6,7 @@
 
 ## 独立复测
 
-准备 Zig 0.17.1、Python 3.9 或更新版本、包含同批 SDK 目录、SDK 压缩包和签名应用的构建 109 目录，以及预编译服务目录。服务目录需提供 gui、mcp 和相应依赖。使用托管的新任务，在仓库根目录运行下面的命令。两个路径变量分别指向构建目录和含 index.json 的本地服务目录。
+准备 Zig 0.17.1、Python 3.9 或更新版本、包含同批 SDK 目录、SDK 压缩包和签名应用的构建 116 目录，以及预编译服务目录。服务目录需提供 gui、mcp 和相应依赖。使用托管的新任务，在仓库根目录运行下面的命令。两个路径变量分别指向构建目录和含 index.json 的本地服务目录。
 
 ```sh
 python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/zig_plugins/petal/verify.py "$RELEASE" "$SERVICES"

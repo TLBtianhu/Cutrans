@@ -109,7 +109,7 @@ const Studio = struct {
         return null;
     }
 
-    fn add(self: *Studio, key: S, id: i64, restored: ?named.Address) !*Desk {
+    fn add(self: *Studio, key: S, id: i64, restored: ?named.Address, initial: ?transport.Preparation.Ticket) !*Desk {
         const a = self.session.permanent;
         const d = try a.create(Desk);
         d.* = .{ .studio = self };
@@ -131,6 +131,7 @@ const Studio = struct {
             defer scratch.deinit();
             try d.mountView(scratch.allocator(), key, address);
         } else if (key.len > 0) try d.enter(key, id);
+        if (initial) |ticket| d.play.preparation.adopt(ticket);
         const name = if (self.windows.items.len == 1) "Cutrans" else try a.print("Cutrans  ·  视图 {d}", .{self.windows.items.len});
         var view = ui.View.init(d, Desk.view);
         view.after_frame = Desk.presented;
@@ -246,7 +247,7 @@ pub const Desk = struct {
     group: ui.TextBuffer = .{},
     group_open: bool = false,
     known: recent.Environments = .{},
-    alert: ui.TextBuffer = .{},
+    alert: @import("diagnostic.zig").Notice = .{},
     confirm: bool = false,
     reveal_active: bool = false,
     list_height: f32 = 0,
@@ -339,18 +340,23 @@ pub const Desk = struct {
         d.usage.reset();
         d.target_serial +%= 1;
         transport.stop(d);
+        d.resetOutput();
         d.pauseViews();
         trail.reset(d);
         if (d.editor) |*ed| ed.deinit();
         d.editor = null;
         d.active = 0;
-        d.sound_prepared = false;
         d.view_key.clear();
         d.framing = null;
         d.ruler = .{};
         d.play.t = 0;
         d.play.seek.clear();
         d.stage.invalidate();
+    }
+    pub fn resetOutput(d: *Desk) void {
+        d.play.preparation.discard(d);
+        d.play.audible = false;
+        d.sound_prepared = false;
     }
     // Ask once per target. A redraw or a view edit must not reopen a unit
     // that has expired or been released through runtime.trim.
@@ -365,7 +371,7 @@ pub const Desk = struct {
         if (id != 0) {
             // Start the default output while the workspace and window are
             // still being built. Do not infer sound from a time axis.
-            d.sound_prepared = prepareTarget(d.session(), d.space, id);
+            d.sound_prepared = prepareTarget(d.session(), d.space, id) != null;
             d.editor = try Editor.init(d.session(), d.space, id);
             d.editor.?.embedded = true;
         }
@@ -399,7 +405,7 @@ pub const Desk = struct {
     pub fn status(d: *Desk, c: *ui.Context, err: anyerror) void {
         const info = d.session().reason(d.space);
         defer d.session().clearReason(d.space);
-        d.alert.set(errors.message(c.alloc(), err, info));
+        d.alert.failure(c.alloc(), err, info);
     }
     pub fn call(d: *Desk, a: j.A, op: S, data: anytype) !j.V {
         var detail: ?S = null;
@@ -449,9 +455,7 @@ pub const Desk = struct {
         if (d.alert.text().len > 0) {
             const foot = T.chrome(ui.div(c).wFull().h(40).px(16).row().itemsCenter().gap(10));
             ui.icon(c, "exclamationmark.triangle.fill", .{ .size = 14, .color = ink.error_text });
-            const text = ui.div(c).grow().clip().tooltip(d.alert.text(), .{});
-            ui.text(c, d.alert.text(), T.tint(ink.body, ink.error_text));
-            text.end();
+            d.alert.show(c, "studio", d.alert.text(), null);
             if (button(c, "知道了", .{})) d.alert.clear();
             foot.end();
         }
@@ -607,7 +611,7 @@ pub const Desk = struct {
             const key = try named.Address.from(record);
             if (d.studio.mounted(space, key)) |other| {
                 other.activate();
-            } else _ = try d.studio.add(space, 0, key);
+            } else _ = try d.studio.add(space, 0, key, null);
         }
         primary.activate();
         if (warning.len != 0) primary.alert.set(warning);
@@ -648,11 +652,29 @@ pub const Desk = struct {
         };
     }
     fn answered(d: *Desk, c: *ui.Context, answer: dialogs.Answer) !void {
+        const scope = answer.scope;
+        const same = eq(scope.space, d.space) and scope.active == d.active and
+            eq(scope.observer, if (d.editor) |*ed| ed.observer else "");
+        if (answer.action == .export_job and answer.values.len == 0 and same) {
+            // A native sheet can outlive the inspector frame and takes
+            // keyboard focus. Cancelling must not lose the entered arguments.
+            if (d.editor) |*ed| if (!ed.panel.editing()) {
+                const job = answer.job.?;
+                _ = ed.panel.arguments.reset(.retain_capacity);
+                const owned = ed.panel.arguments.allocator();
+                ed.panel.output_path.clear();
+                ed.panel.draft = .{
+                    .name = try owned.dupe(u8, try j.str(job, "name")),
+                    .args = try j.clone(owned, try j.field(job, "args")),
+                    .fixed = answer.fixed_args,
+                    .revision = @intCast(scope.revision),
+                };
+            };
+        }
         if (answer.failure) |err| return err;
         if (answer.values.len == 0) return;
         const a = c.alloc();
         const value = answer.values[0];
-        const scope = answer.scope;
         switch (answer.action) {
             .install_files, .install_folder, .repository => return d.library.picked(d.session(), a, answer),
             .import_env => return d.dialog.prompt(.name_env, value, "本机环境名称", std.fs.path.basename(value)),
@@ -666,8 +688,7 @@ pub const Desk = struct {
         }
         // The sheet owns no Session lock. A closed space or a switched
         // observer must never redirect this action to another composition.
-        if (!eq(scope.space, d.space) or scope.active != d.active or
-            !eq(scope.observer, if (d.editor) |*ed| ed.observer else "")) return error.StaleRevision;
+        if (!same) return error.StaleRevision;
         switch (answer.action) {
             .rename => _ = try d.call(a, "rename", .{ .space = j.string(d.space), .id = j.int(d.active), .revision = j.int(scope.revision), .title = j.string(value) }),
             .create => try d.createWith(c, answer.arg, value),
@@ -686,6 +707,13 @@ pub const Desk = struct {
                 d.organize.from_sheet = true;
             },
             .export_asset => d.organize.media_path.set(value),
+            .export_job => {
+                if (scope.revision != d.currentRevision()) return error.StaleRevision;
+                var job = try j.copy(a, answer.job.?);
+                try job.object.put(a, "output", j.string(value));
+                try job.object.put(a, "space", j.string(scope.space));
+                try d.submit(c, "job.start", job);
+            },
             .save_as => d.organize.export_path.set(value),
             else => unreachable,
         }
@@ -763,7 +791,7 @@ pub const Desk = struct {
                 };
             }
             if (button(c, "新窗口", .{ .target = ctl.target("studio", "newWindow"), .icon = if (compact) "" else "plus.rectangle.on.rectangle" })) {
-                const next = try d.studio.add(if (d.zone == .space) d.space else "", d.active, null);
+                const next = try d.studio.add(if (d.zone == .space) d.space else "", d.active, null, null);
                 if (next.active != 0 and next.active == d.active) {
                     next.play.t = d.play.t;
                     // A fresh view has no navigation trail to a different composition.
@@ -844,7 +872,7 @@ pub const Desk = struct {
             if (same and eq(done.op, "view.resume") and err != error.MissingSpace) try d.enter(try j.str(done.args, "space"), 0);
             if (err == error.MissingConnection)
                 d.alert.set(try c.alloc().print("请先准备能接到「{s}」的合成或素材", .{done.detail orelse "输入"}))
-            else if (err != error.MissingSpace) d.alert.set(errors.message(c.alloc(), err, done.detail orelse ""));
+            else if (err != error.MissingSpace) d.alert.failure(c.alloc(), err, done.detail orelse "");
             return;
         };
         // Success belongs to the submitted target, never to a new window or a
@@ -858,7 +886,16 @@ pub const Desk = struct {
         }
         if (eq(done.op, "view.resume")) return d.resumeViews(c, try j.str(done.args, "space"), result);
         if (d.zone != .space or !eq(d.space, j.str(done.args, "space") catch "")) return;
-        if (eq(done.op, "create")) {
+        if (eq(done.op, "job.start")) {
+            if (d.editor) |*ed| ed.queued = true;
+        } else if (eq(done.op, "transaction") and !(try j.field(result, "preview")).bool) {
+            const ids = try j.field(result, "ids");
+            if (ids.object.count() == 1) {
+                d.filter.clear();
+                try d.select(try j.id(ids.object.values()[0]));
+                d.reveal_active = true;
+            }
+        } else if (eq(done.op, "create")) {
             d.filter.clear();
             try d.select(try j.id(try j.field(result, "id")));
             d.reveal_active = true;
@@ -894,6 +931,8 @@ pub const Desk = struct {
             .viewGeneration = d.mount.generation,
             .viewReads = d.mount.reads,
             .viewWrites = d.mount.writes,
+            .menuReads = if (d.editor) |*ed| ed.panel.menu_reads else 0,
+            .menuReused = if (d.editor) |*ed| ed.panel.menu_reused else 0,
             .id = d.active,
             .revision = d.currentRevision(),
             .time = d.play.t,
@@ -919,6 +958,7 @@ pub const Desk = struct {
             .underruns = stats.underruns,
             .peak = stats.peak,
             .audio = stats,
+            .preparation = d.play.preparation.status(d, a),
             .device = try d.session().playback_hub.deviceReport(a),
         }, .{});
     }
@@ -943,12 +983,12 @@ fn initialTarget(session: *Session, space: S, id: i64) !i64 {
     return if (comps.object.count() == 0) 0 else try j.id(try j.field(comps.object.values()[0], "id"));
 }
 
-fn prepareTarget(session: *Session, space: S, id: i64) bool {
-    if (id == 0) return false;
-    const snapshot = session.borrow(space) orelse return false;
-    _ = host.playback.players.select(null, session.modulesOf(space), snapshot.value, id, null) catch return false;
+fn prepareTarget(session: *Session, space: S, id: i64) ?S {
+    if (id == 0) return null;
+    const snapshot = session.borrow(space) orelse return null;
+    const player = host.playback.players.select(null, session.modulesOf(space), snapshot.value, id, null) catch return null;
     session.playback_hub.prewarmDevice(session.io);
-    return true;
+    return player;
 }
 
 pub fn run(init: std.process.Init, session: *Session, args: []const S, runtime: S) !void {
@@ -971,12 +1011,17 @@ pub fn run(init: std.process.Init, session: *Session, args: []const S, runtime: 
         if (eq(arg, "--environment")) env = args[i] else if (eq(arg, "--id")) id = try j.id(j.int(try std.fmt.parseInt(i64, args[i], 10))) else if (eq(arg, "--install")) _ = try session.call(a, "install", try j.obj(a, .{ .path = j.string(args[i]) }), &detail) else return error.UnknownOption;
     }
     session.playback_hub.mute_output = silent;
+    var initial: ?transport.Preparation.Ticket = null;
     if (env.len != 0) {
         space = try j.str(try session.call(a, "open", try j.obj(a, .{ .environment = j.string(env) }), &detail), "space");
         // A confirmed audible destination may prepare its output while
         // NanoUI starts. No target, no device. Selection rechecks availability
         // and reuses that same service even if the first open is in flight.
-        _ = prepareTarget(session, space, try initialTarget(session, space, id));
+        // A new window creates a fresh cursor at zero, including when it
+        // opens the first composition by default. Restore is a separate path.
+        id = try initialTarget(session, space, id);
+        if (prepareTarget(session, space, id)) |player|
+            initial = transport.Preparation.request(session, a, space, id, 0, player);
     }
     const app = try nui.App.create(init, .{ .name = "Cutrans" });
     var studio = Studio{ .app = app, .session = session, .runtime = runtime, .silent = silent };
@@ -1008,7 +1053,7 @@ pub fn run(init: std.process.Init, session: *Session, args: []const S, runtime: 
     const d = blk: {
         // Release the gate before any error can join the IPC workers.
         defer studio.leaveUI();
-        break :blk try studio.add(space, id, null);
+        break :blk try studio.add(space, id, null, initial);
     };
     // Changes made during the first frame leave a coalesced notification
     // readable until the window exists and can receive a redraw.

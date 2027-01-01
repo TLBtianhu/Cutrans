@@ -202,8 +202,8 @@ pub fn draw(c: Call, v: V, view: V) V {
     const clock = Clock.read(heap, c.raw, v) catch return c.fail("读不到速度变化");
     defer clock.deinit(heap);
     const r = Roll.read(c, clock, view);
-    const when = voice.entry(c, voice.Notes, "notes") orelse return c.fail(missing);
-    const line = voice.entry(c, voice.Pitch, "pitch") orelse return c.fail(missing);
+    const when = voice.entry(c, "notes") orelse return c.fail(missing);
+    const line = voice.entry(c, "pitch") orelse return c.fail(missing);
     const b = Board.open(c) orelse return c.fail("无法创建卷帘画面");
     defer b.deinit();
     const canvas = b.canvas;
@@ -216,7 +216,7 @@ pub fn draw(c: Call, v: V, view: V) V {
     defer heap.free(sung);
     const bank = !c.matches(v, "singer", "") or c.number(v, "bank") > 0;
     const now = c.number(c.request(), "t");
-    if (sung.len != 0 and when(c.raw, v, sung.ptr, sung.len) == 0) return c.fail("读不到音符时间");
+    if (sung.len != 0 and when.invoke(voice.Notes, .{ v, sung.ptr, sung.len }) == 0) return c.fail("读不到音符时间");
     const label_end = if (chosen) |i| selection(b, c, c.at(notes, i), i, sung[i], bank) else r.w;
     r.gridLines(b, label_end);
     b.box(0, beats_top, r.w, ruler - beats_top, ink.control, 1);
@@ -258,7 +258,7 @@ pub fn draw(c: Call, v: V, view: V) V {
         defer heap.free(tone);
         const from = clock.seconds(r.start);
         const to = clock.seconds(r.start + r.span);
-        if (line(c.raw, v, from, (to - from) / f(width), tone.ptr, width) != 0) {
+        if (line.invoke(voice.Pitch, .{ v, from, (to - from) / f(width), tone.ptr, width }) != 0) {
             const transpose = c.number(v, "transpose");
             for (0..2) |pass| {
                 var path = b.path(if (pass == 1) ink.trace else ink.background, if (pass == 1) 1 else 0.55, if (pass == 1) 1.5 else 3.5);
@@ -437,10 +437,10 @@ pub fn interact(c: Call, v: V, view: V, event: V, previous: V) V {
         _ = c.putNumber(g, "x", x);
         _ = c.putNumber(g, "y", y);
         if (y < ruler or c.matches(view, "tool", "bend")) {
-            const when = voice.entry(c, voice.Notes, "times") orelse return c.fail(missing);
+            const when = voice.entry(c, "times") orelse return c.fail(missing);
             const times = heap.alloc(voice.Sung, n) catch return c.fail("内存不足");
             defer heap.free(times);
-            if (n != 0 and when(c.raw, v, times.ptr, n) == 0) return c.fail("读不到音符时间");
+            if (n != 0 and when.invoke(voice.Notes, .{ v, times.ptr, n }) == 0) return c.fail("读不到音符时间");
             if (y >= ruler) return beginBend(c, v, view, reply, g, r, clock, times, pointer);
             for (times, 0..) |time, i| {
                 const rect = r.lyricRect(clock, time) orelse continue;

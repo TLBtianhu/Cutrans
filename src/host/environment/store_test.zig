@@ -73,7 +73,7 @@ const Fixture = struct {
 
 fn edit(s: *Store, n: i64) !void {
     const source =
-        \\{"format":"cutrans/46","revision":0,"next":2,"comps":{"1":{"id":1,"plugin":"test","title":"纸","values":{"n":0}}},"assets":{},"folders":{},"packages":{}}
+        \\{"format":"cutrans/49","revision":0,"next":2,"comps":{"1":{"id":1,"plugin":"test","title":"纸","values":{"n":0}}},"assets":{},"folders":{},"packages":{}}
     ;
     const draft = try std.json.parseFromSlice(V, testing.allocator, source, .{});
     defer draft.deinit();
@@ -306,7 +306,7 @@ test "a text changed by hand becomes one revision without rewriting it" {
 
 fn second(s: *Store, one: i64, two: i64) !void {
     const source =
-        \\{"format":"cutrans/46","revision":0,"next":3,"comps":{"1":{"id":1,"plugin":"test","title":"一","values":{"n":0}},"2":{"id":2,"plugin":"test","title":"二","values":{"n":0}}},"assets":{},"folders":{},"packages":{}}
+        \\{"format":"cutrans/49","revision":0,"next":3,"comps":{"1":{"id":1,"plugin":"test","title":"一","values":{"n":0}},"2":{"id":2,"plugin":"test","title":"二","values":{"n":0}}},"assets":{},"folders":{},"packages":{}}
     ;
     const draft = try std.json.parseFromSlice(V, testing.allocator, source, .{});
     defer draft.deinit();
@@ -423,7 +423,7 @@ test "pinned link indices track field identity, not the revision or array positi
         \\ "gain":{"type":"number"}}}
     , .{});
     const original = try std.json.parseFromSliceLeaky(V, a,
-        \\{"format":"cutrans/46","revision":8,"next":30,"assets":{},"folders":{},"packages":{"tool":"A"},
+        \\{"format":"cutrans/49","revision":8,"next":30,"assets":{},"folders":{},"packages":{"tool":"A"},
         \\ "comps":{"1":{"id":1,"title":"test","plugin":"tool","values":{"main":2,"gain":1,"rows":[
         \\ {"source":2,"clip":0},{"source":3,"clip":7},{"source":4,"clip":8},
         \\ {"source":5,"clip":7},{"source":3,"clip":8},{"source":0,"clip":9}

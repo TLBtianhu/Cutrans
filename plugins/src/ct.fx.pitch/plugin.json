@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.pitch",
   "title": "音准校正",
   "description": "把单声部拉向最近的调内音。",

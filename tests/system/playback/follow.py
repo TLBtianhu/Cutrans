@@ -1,7 +1,7 @@
 """Check the actual desktop against two playback sources and a repeated clip.
 
 Run with dev_task.py. Pass --desktop and --release to exercise an unfrozen
-desktop and its adjacent headless program with the specified ABI 46 fixtures.
+desktop and its adjacent headless program with the specified ABI 49 fixtures.
 """
 import argparse
 import json

@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "river.gauge", "title": "河道测站",
+  "abi": 49, "name": "river.gauge", "title": "河道测站",
   "formats": {
     "river.distance": {
       "present": "value",

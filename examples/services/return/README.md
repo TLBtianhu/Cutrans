@@ -1,6 +1,6 @@
 # 夜港楼群与联调参数板
 
-这两个包只使用 0.46 的公开 SDK。合成包 `harbor.lights` 用三栋楼生成一幅夜景，楼层决定楼高，亮灯比例决定有多少窗户会亮。左右两栋都叫「码头」，行键分别是 `pier` 和 `bay`。直接拖动屋顶能调单栋层数。薄荷色把手只出现在编辑器内。
+这两个包只使用 0.49 的公开 SDK。合成包 `harbor.lights` 用三栋楼生成一幅夜景，楼层决定楼高，亮灯比例决定有多少窗户会亮。左右两栋都叫「码头」，行键分别是 `pier` 和 `bay`。直接拖动屋顶能调单栋层数。薄荷色把手只出现在编辑器内。
 
 `harbor.panel` 是单独分发的 `schema` 服务。它处理没有手写布局和动作、根字段只有一个带稳定键的对象列表、行内只有数字、开关或文字且至少一个数字的合成。遇到其他结构，沿用作者的布局或自动表单。无需在业务包里指定面板名。
 
@@ -20,7 +20,7 @@ python3 -B "$SDK/pack.py" "$SRC/harbor.lights" "$OUT/harbor.lights.cti"
 从工程根在已登记的独立任务中运行。参数指向交付的 SDK，脚本通过同级的 Plugins 索引安装服务，使用同级签名应用的两个命令入口联调。
 
 ```sh
-python3 -B tools/dev_task.py run return88 -- python3 -B examples/services/return/verify.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run return88 -- python3 -B examples/services/return/verify.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 已回收的任务请改用新登记的名字。CTI、测试配置、创作环境、故意生成错误高度的测试包都位于任务的临时目录。脚本退出时删除这些内容。

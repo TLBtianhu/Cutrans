@@ -1,4 +1,4 @@
-"""Cutrans 0.46 synchronous MCP stdio client. Uses only the Python standard library."""
+"""Cutrans 0.49 synchronous MCP stdio client. Uses only the Python standard library."""
 import json
 import math
 import os
@@ -35,7 +35,7 @@ class Client:
         self.serial = 0
         try:
             self.server = self.request("initialize", protocolVersion="2025-11-25", capabilities={},
-                                       clientInfo={"name": "cutrans-python", "version": "0.46.0"})
+                                       clientInfo={"name": "cutrans-python", "version": "0.49.0"})
             self._send({"method": "notifications/initialized"})
             return self
         except BaseException:
@@ -92,10 +92,25 @@ class Client:
             kind = block["type"]
             if kind == "text":
                 body.update(json.loads(block["text"]))
-            elif kind in ("image", "audio"):
-                body[kind] = block["data"]
         if result.get("isError"):
             raise ToolError(body)
+        for block in result["content"]:
+            kind = block["type"]
+            if kind not in ("image", "audio"):
+                continue
+            # Each image or audio belongs to one explicitly declared result.
+            # Read all metadata first since text can follow the media blocks.
+            path = block.get("_meta", {}).get("cutrans.path")
+            if not isinstance(path, list) or not all(isinstance(key, str) for key in path):
+                raise ValueError("Missing or invalid media path")
+            owner = body
+            for key in path:
+                if not isinstance(owner, dict) or key not in owner:
+                    raise ValueError("Missing media owner")
+                owner = owner[key]
+            if not isinstance(owner, dict) or kind in owner:
+                raise ValueError("Invalid or duplicate media field")
+            owner[kind] = block["data"]
         return body
 
     def wait_view_ready(self, *, space, observer, viewId, timeout=5.0):
@@ -218,7 +233,7 @@ def install_services(host, home, folder, *, env=None, services=None):
         require(set(archive) == {"manifest", "bitcode", "sha256"}, f"{name} 包结构无效")
         text = archive["manifest"]
         spec = json.loads(text, object_pairs_hook=unique)
-        require(spec["name"] == name and type(spec.get("abi")) is int and spec["abi"] == 46,
+        require(spec["name"] == name and type(spec.get("abi")) is int and spec["abi"] == 49,
                 f"{name} 包名或 ABI 不符")
         bitcode = base64.b64decode(archive["bitcode"], validate=True)
         require(sha256(text.encode() + b"\0" + bitcode).hexdigest() == archive["sha256"],

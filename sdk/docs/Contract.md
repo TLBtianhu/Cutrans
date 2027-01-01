@@ -1,25 +1,31 @@
-# Cutrans 0.46.0 公开接口 · ABI 46 · 构建 109
+# Cutrans 0.49.0 公开接口 · ABI 49 · 构建 116
 
-ABI 46 的 [运行实例](Instances.md) 供插件按需创建、共享或独占借用可重建的对象。调用表末尾的 memory 属于当前调用。创建和析构收到独立的实例分配器，hintBytes 为可选的预检提示。已有私有状态和投影缓冲的职责见该页首表。
+选择实现使用[公开调用约定](Capabilities.md)，固定库使用[类型化函数声明](Calls.md)。同一任务内的包身份各自独立。
+
+调用公共库时按[调用身份](Calls.md)传递上下文。实例归属和计量见[运行实例](Instances.md)，准备代码和取样见[预热](Preparation.md)。
+
+ABI 49 的 [运行实例](Instances.md) 供插件按需创建、共享或独占借用可重建的对象。调用表中的 `memory` 属于当前调用。创建和析构收到独立的实例分配器，`hintBytes` 为可选的预检提示。已有私有状态和投影缓冲的职责见该页首表。
+
+调用表末尾的 `outputWrite` 和 `outputReset` 供[文件输出动作](Output.md)使用。操作方在 `job.start` 用 `output` 指定尚未存在的新目录。插件提供文件名和内容，宿主在全部成功后发布目录，作品中不保存导出路径。
 
 
-这份 SDK 与同批应用、运行组件配套。清单的 `abi` 必须是整数 46。打包、安装和运行都按这一版校验。磁盘交付使用完整的 [环境文件夹](Environments.md#环境文件夹)，格式为 `cutrans.environment/1`，运行时内存快照为 `cutrans/46`。开发期可直接使用符合接口和依赖的本地插件。手动启停由使用者决定，作品依赖从内容推导。
+这份 SDK 与同批应用、运行组件配套。清单的 `abi` 必须是整数 49。打包、安装和运行都按这一版校验。磁盘交付使用完整的 [环境文件夹](Environments.md#环境文件夹)，格式为 `cutrans.environment/1`，运行时内存快照为 `cutrans/49`。开发期可直接使用符合接口和依赖的本地插件。手动启停由使用者决定，作品依赖从内容推导。
 
 [Zig 入口](../api/Cutrans.zig)使用[公开回调表](../api/Cutrans.h)中的类型。作者在 [pack.py](../pack.py) 打包时和宿主安装时使用相同的[清单检查规则](../validator/manifest.zig)。[protocol.py](../protocol.py)定义工具字段、默认值与取值范围。运行 `python3 -B protocol.py --check` 可在 SDK 根目录离线核对生成的声明和说明。连接运行时后用 `Client.tools()` 核对实际工具表。
 
 **现场与取景**　一个观察者可以开多个视图，各视图内可为同一合成保留多份[现场](ViewFiles.md)。现场是一份可重新打开的编辑状态。用 view.store 复制角度，view.bind 决定从哪条引用进入时使用它。行业含义留在编辑器自己的 schema 或共享状态类型中。只在作品摄像机或参数本身改变时修改 CUT。按[绘图区](Geometry.md)发布本次实际画图的边界，交互沿用按下帧的映射。无需向宿主登记坐标轴或业务类别。
 
-**0.46 视图文档**　[独立保存、文本编辑与进程恢复](ViewFiles.md)。临时视图可按需绑定文件。编辑器可拆成独立包，只在需要它的观察者处加载。
+**0.49 视图文档**　[独立保存、文本编辑与进程恢复](ViewFiles.md)。临时视图可按需绑定文件。编辑器可拆成独立包，只在需要它的观察者处加载。
 
-[0.46 目标与位码约定](Platforms.md) · [公共计算库](Portable.md)
+[0.49 目标与位码约定](Platforms.md) · [公共计算库](Portable.md)
 
 **编辑状态与引用**　编辑器用 [bindings](Editor.md) 显式绑定[具名视图](Views.md)中的实例。类型由提供包的 viewTypes 声明。同类型可有独立实例。位置是插件解释的对象，使用 [locate](Location.md) 沿具体的引用路径映射。取样参数以[格式请求](Observation.md)为准。更换入口和复看旧帧都不改变作品。
 
-**0.46 的入口**　先看[根界面及控件](Workspace.md)、[独立观察面](Surfaces.md)和[安装与替换](Availability.md)。GUI 可以从一个按钮开始，任意组合多个独立视图。界面的局部状态交给 route，选中和游标交给观察者的具名视图，作品值只通过公共编辑事务修改。不要把默认供应商写进 requires。使用服务时在 uses 写接口名，只有真正依赖特定实现或类型定义才在 requires 里写包名。
+**0.49 的入口**　先看[根界面及控件](Workspace.md)、[独立观察面](Surfaces.md)和[安装与替换](Availability.md)。GUI 可以从一个按钮开始，任意组合多个独立视图。界面的局部状态交给 route，选中和游标交给观察者的具名视图，作品值只通过公共编辑事务修改。不要把默认供应商写进 requires。使用服务时在 uses 写接口名，只有真正依赖特定实现或类型定义才在 requires 里写包名。
 
 开发者可用公开 SDK 在独立目录构建代码。先在空配置试装自己的入口，再用命令行和 GUI 接手同一份视图。用第三方实现替换默认提供者后卸载原件，核对重开、编辑、导出和撤销。播放性能分别记录首次请求、预热后的绝对时刻和实际提前计算次数，见[播放约定](Prefetch.md)。
 
-先读[独立服务与首次安装](Frontends.md)和[观察者与视图](Views.md)。0.46 的 GUI、MCP、Schema 呈现、Canvas 取景和编码器都需单独安装。只有基础命令 run 和首页可直接用于空机安装。业务插件继续使用单一投影及公开逻辑声明，作品不记录所选 GUI。
+先读[独立服务与首次安装](Frontends.md)和[观察者与视图](Views.md)。0.49 的 GUI、MCP、Schema 呈现、Canvas 取景和编码器都需单独安装。只有基础命令 run 和首页可直接用于空机安装。业务插件继续使用单一投影及公开逻辑声明，作品不记录所选 GUI。
 
 第一次打包见[三个可运行的示例](../README.md)。字段约束和入口签名分别见[清单规范](Spec.md)和[回调表](../api/Cutrans.h)。
 
@@ -32,7 +38,7 @@ ABI 46 的 [运行实例](Instances.md) 供插件按需创建、共享或独占�
 
 ```json
 {
-  "abi":46,"name":"desk.gain","title":"独立增益台","requires":["studio.sound"],
+  "abi":49,"name":"desk.gain","title":"独立增益台","requires":["studio.sound"],
   "editors":{"strip":{"target":"studio.sound","title":"增益台","as":"image","pointer":true,
     "schema":{"type":"object","fields":{"zoom":{"type":"number","default":1}}}}}
 }
@@ -55,6 +61,8 @@ editors 是本地键到编辑器声明的映射。本地键使用合法包名字
 {"publish":{"stations":{"path":"/rows","parent":"group","fields":{"height":"metres"}}}}
 ```
 path 指向顶层 identity 数组。目录按来源顺序输出 $id、name 及公开的标量字段。fields 按公开名映射到行内同类型的 string、integer、number 或 boolean。hierarchy:true 时必须用 parent 指定行内指向同一数组的 local 字段，目录统一返回 parent，根节点为空串。分组无环，移动不改变身份。没有附加字段时省略 fields，无层级时省略 parent。映射层不读取媒体或执行渲染。
+
+若处理前后沿用相同的测站目录，可声明 `{"publish":{"stations":{"source":"/input"}}}`。`input` 必须是本合成顶层的必填 ref，format 写成与 projection 相同的单个字符串。每个集合独立选择本地 path 或上游 source。写 source 时该项不能再写其他字段。宿主沿引用逐层找到同名集合，保留全部公开描述和顺序。处理后的实际读数仍由本合成计算。见[沿用来源的目录](Projection.md#沿用来源的目录)。
 
 c->catalogQuery(c,id,collection,query) 提供目录子集。c->catalog 读取整个目录。c->selectKeys(c,"/rows",query) 在本合成 identity 数组上返回选中键的字符串数组，随后按键读取所需字段，宿主记录实际使用的内容。selectKeys 记录选择本身，只有入选键或它们的相对顺序改变才令该选择失效。catalogQuery 还观察返回的公开描述符。局部读与上游采样共用依赖校验。
 

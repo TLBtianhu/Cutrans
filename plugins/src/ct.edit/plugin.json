@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.edit",
   "title": "多轨剪辑",
   "description": "按时间叠加画面、声音与视频，支持关键帧、转场和有声 MOV 导出。",
@@ -435,7 +435,7 @@
       },
       "movie": {
         "type": "asset",
-        "title": "上次导出的影片"
+        "title": "影片素材"
       }
     }
   },
@@ -508,8 +508,10 @@
       }
     },
     "export": {
-      "title": "导出有声 MOV",
+      "title": "有声 MOV",
+      "description": "导出到目录时逐帧写入。生成素材时限 512 MiB。",
       "background": true,
+      "output": true,
       "args": {
         "type": "object",
         "fields": {
@@ -539,7 +541,7 @@
           },
           "title": {
             "type": "string",
-            "title": "素材名称",
+            "title": "文件名",
             "default": "多轨剪辑.mov"
           }
         }

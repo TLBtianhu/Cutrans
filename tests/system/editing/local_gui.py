@@ -19,7 +19,7 @@ def package(tmp):
     fields = obj(input=dict(type="ref", format=name),
                  slot=dict(type="member", source="input", collection="slots"),
                  sample=dict(type="asset"), slots=rows())
-    manifest = dict(abi=46, name=path.name, title="Bus", projection=name,
+    manifest = dict(abi=49, name=path.name, title="Bus", projection=name,
                     formats={name: dict(present="value", collections={"slots": dict(title="Slots")})},
                     publish=dict(slots=dict(path="/slots")), schema=fields)
     (path / "plugin.json").write_text(json.dumps(manifest))

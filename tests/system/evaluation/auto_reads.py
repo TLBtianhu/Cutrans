@@ -66,7 +66,7 @@ def build(work, sdk):
     src = work / "plugin"
     src.mkdir()
     row = dict(type="object", fields=dict(n=dict(type="integer"), name=dict(type="string")))
-    spec = dict(name=PACKAGE, abi=46, title="读取依赖探针", projection="trace.value",
+    spec = dict(name=PACKAGE, abi=49, title="读取依赖探针", projection="trace.value",
                 formats={"trace.value": dict(present="value", request=dict(type="object", fields={"t":dict(type="number")}))},
                 schema=dict(type="object", fields=dict(
                     source=dict(type="ref", format="trace.value"),

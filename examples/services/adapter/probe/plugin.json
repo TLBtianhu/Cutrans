@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "sample.level",
   "title": "电平测试",
   "formats": {"sample.level.av": {"present": "av", "request": {"type": "object", "fields": {

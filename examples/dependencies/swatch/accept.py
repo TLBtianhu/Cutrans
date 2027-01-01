@@ -12,7 +12,7 @@ import time
 
 SOURCE = Path(__file__).resolve().parent
 SDK = Path(sys.argv[1]).resolve()
-APP = SDK.parent / "Cutrans 0.46.app/Contents/MacOS"
+APP = SDK.parent / "Cutrans 0.49.app/Contents/MacOS"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 sys.path.insert(0, str(SDK))
 from client import install_services, Client, ToolError

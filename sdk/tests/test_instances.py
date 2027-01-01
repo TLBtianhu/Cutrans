@@ -9,7 +9,7 @@ import tempfile
 
 
 SDK = Path(__file__).resolve().parents[1]
-MANIFEST = dict(abi=46, name="demo.instances", title="实例",
+MANIFEST = dict(abi=49, name="demo.instances", title="实例",
                 formats={"demo.value": dict(present="value", request=dict(type="object", fields={
                     "t": dict(type="number", default=0)}))},
                 projection="demo.value", schema=dict(type="object", fields={}))
@@ -33,7 +33,7 @@ export fn ct_render(raw: *ct.CT, values: ct.Value) ct.Value {
     if (!ct.equal(file, std.mem.span(sibling))) return c.fail("digest varies by path");
     if (c.fileDigest(null, "missing") != null) return c.fail("missing file");
     const result = c.object() orelse return null;
-    if (!c.putNumber(result, "square", @floatFromInt(square(c, 13))) or
+    if (!c.putNumber(result, "square", @floatFromInt(square(c, 13) orelse return c.fail("table unavailable"))) or
         !c.putText(result, "asset", asset) or !c.putText(result, "package", file)) return null;
     return result;
 }
@@ -84,7 +84,7 @@ _Static_assert(offsetof(CT,assetDigest) == 392, "assetDigest");
 _Static_assert(offsetof(CT,fileDigest) == 400, "fileDigest");
 _Static_assert(offsetof(CT,cancelled) == 408, "cancelled");
 _Static_assert(offsetof(CT,memory) == 416, "memory");
-_Static_assert(sizeof(CT) == 424 && sizeof(CTMemory) == 40 && sizeof(CTStorage) == 16, "ABI 46");
+_Static_assert(sizeof(CT) == 448 && sizeof(CTMemory) == 48 && sizeof(CTStorage) == 16, "ABI 49");
 
 static void *create(void *arg, CTMemory *m) {
     int *item = m->alloc(m->context,sizeof(int),_Alignof(int));
@@ -97,19 +97,20 @@ static void drop(void *obj, CTMemory *m) {
 }
 static void *borrow(CT *c, const char *provider, uint32_t mode, const char *key, void **item) {
     int arg = 13;
-    return c->acquireInstance(c,provider,"table",key,2,mode,sizeof(int),&arg,create,drop,NULL,item);
+    return c->acquireInstance(c,provider,"table",key,2,mode,sizeof(int),&arg,create,drop,NULL,item,NULL);
 }
 CTV ct_render(CT *c, CTV values) {
     int arg = 1;
     void *a, *b, *x, *bad = &arg;
-    if (borrow(c,"other",CT_SHARED,"\0A",&bad) || bad) return c->fail(c,"unknown provider");
-    if (c->acquireInstance(c,NULL,"table","\0A",2,CT_SHARED,0,NULL,create,drop,NULL,&bad) || bad)
+    uint32_t status;
+    if (c->acquireInstance(c,NULL,"table","\0A",2,CT_SHARED,0,NULL,create,drop,NULL,&bad,&status)
+        || bad || status != CT_INSTANCE_FAILED)
         return c->fail(c,"creation failure");
     void *first = borrow(c,NULL,CT_SHARED,"\0A",&a);
     void *second = borrow(c,"demo.instances",CT_SHARED,"\0A",&b);
     if (!first || !second || first == second || a != b || *(int*)a != 13) return c->fail(c,"shared");
-    void *alias = c->acquireInstance(c,NULL,"table","\0A",2,CT_SHARED,9,&arg,create,drop,NULL,&bad);
-    if (!alias || bad != a) return c->fail(c,"hint changed identity");
+    void *alias = c->acquireInstance(c,NULL,"table","\0A",2,CT_SHARED,9,&arg,create,drop,NULL,&bad,&status);
+    if (!alias || bad != a || status != CT_INSTANCE_OK) return c->fail(c,"hint changed identity");
     if (!borrow(c,NULL,CT_SHARED,"\0B",&x) || x == a) return c->fail(c,"binary key");
     if (!borrow(c,NULL,CT_EXCLUSIVE,"\0A",&x) || x == a) return c->fail(c,"mode");
     c->releaseInstance(c,second);
@@ -142,7 +143,7 @@ def preview(work):
     (work / "plugin.json").write_text(json.dumps(dict(MANIFEST, editors={"main": display})))
     (work / "plugin.c").write_text(LEASES)
     result = json.loads(run(work, "mock.py", "--draw", "--request", '{"width":1,"height":1}'))
-    assert result["preview"] and result["instances"] == dict(creates=4, hits=4, destroys=4), result
+    assert result["preview"] and result["instances"] == dict(creates=4, hits=4, destroys=4, failures=1), result
     memory = result["memory"]
     assert memory["peak"]["retainedBytes"] == 16 and memory["peak"]["bytes"] == 20
     assert memory["allocations"] == memory["releases"] == 6
@@ -169,7 +170,14 @@ static void *create(void *arg, CTMemory *m) {
     p->unknown = m->external(m->context, 0, CT_EXTERNAL_UNKNOWN);
     if (!p->known || !p->estimate || !p->unknown) return NULL;
     // Exercise rollback of both pointers and tickets in a partial construction.
-    return arg ? p : m->alloc(m->context, 5, 1);
+    void *optional = m->alloc(m->context, 5, 1);
+    return arg ? p : optional;
+}
+
+static void *unrelated(void *arg, CTMemory *m) {
+    CTMemory *other = arg;
+    if (other->alloc(other->context, 65, 1) || m->alloc(m->context, 4, 3)) abort();
+    return NULL;
 }
 
 static void drop(void *obj, CTMemory *m) {
@@ -182,11 +190,15 @@ static void drop(void *obj, CTMemory *m) {
 }
 
 static void *acquire(CT *c, void *arg, size_t hint, void **out) {
-    return c->acquireInstance(c,NULL,"pool",NULL,0,CT_SHARED,hint,arg,create,drop,NULL,out);
+    uint32_t status;
+    void *token = c->acquireInstance(c,NULL,"pool",NULL,0,CT_SHARED,hint,arg,create,drop,NULL,out,&status);
+    if (status != (hint > 64 || !arg ? CT_INSTANCE_BUDGET : CT_INSTANCE_OK)) abort();
+    return token;
 }
 
 CTV ct_render(CT *c, CTV values) {
     CTMemory *scratch = c->memory;
+    scratch->reportPool(scratch,100,200,50,0);
     void *ctx = scratch->context;
     if (scratch->alloc(ctx,0,1) || scratch->alloc(ctx,4,3) || scratch->alloc(ctx,4,1<<21) ||
         scratch->external(ctx,SIZE_MAX,CT_EXTERNAL_KNOWN) ||
@@ -208,6 +220,15 @@ CTV ct_render(CT *c, CTV values) {
     if (!a || !b || a == b || obj != other) return c->fail(c,"shared pool");
     Pool *p = obj;
     CTMemory *m = p->owner;
+    if (!c->number(c->get(c->request,"t"))) {
+        uint32_t status;
+        if (c->acquireInstance(c,NULL,"other",NULL,0,CT_SHARED,0,m,unrelated,drop,NULL,&other,&status)
+            || other || status != CT_INSTANCE_FAILED) return c->fail(c,"another pool denied");
+    }
+    m->reportPool(m,1,2,0,0);
+    m->reportPool(m,16,20,8,1250);
+    m->reportPool(m,1,2,3,0);
+    m->reportPool(m,UINT64_MAX,0,0,0);
     if (m == scratch || m->external(m->context,5,CT_EXTERNAL_ESTIMATE))
         return c->fail(c,"over budget");
     m->free(m->context,p->estimate);
@@ -235,14 +256,16 @@ def accounting(work):
     (work / "plugin.c").write_text(ACCOUNTING)
     trial = json.loads(run(work, "mock.py", "--memory-budget", "64", "--warmup", '{"t":0}', "--request", '{"t":1}'))
     assert trial["result"] == dict(sum=42)
-    assert trial["instances"] == dict(creates=1, hits=3, destroys=1)
+    assert trial["instances"] == dict(creates=1, hits=3, destroys=1, allocationDenied=7, failures=2)
+    assert trial["entries"] == [dict(provider=MANIFEST["name"], kind="pool", pool=dict(
+        activeBytes=16, idleBytes=20, reclaimableBytes=8, idleDelayMs=1250, reports=4))], trial
     memory = trial["memory"]
     assert memory["budgetBytes"] == 64
     assert memory["peak"] == dict(managedBytes=128, knownBytes=16, estimatedBytes=12,
                                   unknownCount=1, bytes=144, retainedBytes=64,
                                   detachedBytes=0, detachedCount=0), memory
     assert not any(memory["current"].values())
-    assert memory["allocations"] == memory["releases"] == 14 and memory["denied"] == 8, memory
+    assert memory["allocations"] == memory["releases"] == 14 and memory["denied"] == 10, memory
     return trial
 
 
@@ -263,7 +286,7 @@ static void drop(void *obj, CTMemory *m) {
     m->free(m->context,obj);
 }
 static void *borrow(CT *c, const char *key, CTMemory **owner, void **out) {
-    return c->acquireInstance(c,NULL,"page",key,1,CT_EXCLUSIVE,16,owner,create,drop,NULL,out);
+    return c->acquireInstance(c,NULL,"page",key,1,CT_EXCLUSIVE,16,owner,create,drop,NULL,out,NULL);
 }
 static void finish(void *ptr) {
     Output *output = ptr;

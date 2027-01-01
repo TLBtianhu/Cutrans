@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "prism.workbench",
   "title": "棱镜 · 灯位校准",
   "services": ["gui", "schema", "canvas"]

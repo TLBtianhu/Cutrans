@@ -1,0 +1,41 @@
+{
+  "abi": 49,
+  "name": "ct.multitrack.insert",
+  "title": "分轨插入效果",
+  "description": "为指定音轨串联处理器，保留来源的轨道、顺序、声道布局和重加方式。",
+  "icon": "effect",
+  "requires": ["ct.multitrack", "ct.processor", "ct.media"],
+  "projection": "ct.multitrack",
+  "publish": {"tracks": {"source": "/source"}},
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {"type": "ref", "title": "分轨来源", "format": "ct.multitrack", "required": true, "locate": "identity"},
+      "inserts": {
+        "type": "array", "title": "插入效果", "identity": true, "default": [],
+        "description": "同一音轨上的效果按列表顺序处理。旁通会跳过当前处理器及其侧链。",
+        "items": {
+          "type": "object",
+          "fields": {
+            "track": {"type": "member", "title": "音轨", "source": "/source", "collection": "tracks", "required": true},
+            "effect": {"type": "ref", "title": "处理器", "format": "ct.processor", "required": true, "locate": "identity"},
+            "bypass": {"type": "boolean", "title": "旁通"},
+            "side": {"type": "ref", "title": "侧链输入", "format": "ct.audio", "locate": "identity"}
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {"kind": "field", "path": "/source"},
+      {"kind": "list", "path": "/inserts"},
+      {"kind": "field", "path": "/inserts/@/track"},
+      {"kind": "field", "path": "/inserts/@/effect"},
+      {"kind": "field", "path": "/inserts/@/bypass"},
+      {"kind": "field", "path": "/inserts/@/side"},
+      {"kind": "canvas", "slot": "processor", "path": "/inserts/@/effect", "height": 160}
+    ]
+  }
+}

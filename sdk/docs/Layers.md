@@ -1,4 +1,4 @@
-# 分层图像 ct.layers · ABI 46
+# 分层图像 ct.layers · ABI 49
 
 画布向下游交付独立的图层。木偶可以先形变像素，最后一次合成显示图。只需要层名和稳定键的界面用 `c.catalog(id,"layers")`，不必请求像素。
 
@@ -16,6 +16,31 @@
 ```
 
 按来源编号和 `$id` 绑定，改名和换序后仍选中原层。多个层可同名。若允许多种上游格式，用 `c.format(id)` 判别，先检查返回值。目录和跨合成选择遵循[投影对象协议](Projection.md)。
+
+### 只调整部分图层
+
+若合成仍输出 `ct.layers`，并且完整沿用输入的键、名称和顺序，可以把目录指向必填的顶层来源。下面是清单片段。新建合成只需指定 `source`，空调整表表示沿用原图。
+
+```json
+{
+  "requires":["ct.layers"],"projection":"ct.layers",
+  "publish":{"layers":{"source":"/source"}},
+  "schema":{"type":"object","fields":{
+    "source":{"type":"ref","format":"ct.layers","required":true},
+    "adjustments":{"type":"array","identity":true,"default":[],"items":{"type":"object","fields":{
+      "layer":{"type":"member","source":"/source","collection":"layers","required":true},
+      "x":{"type":"integer"},"y":{"type":"integer"},
+      "opacity":{"type":"number","min":0,"max":1,"default":1}
+    }}}
+  }}
+}
+```
+
+例如 `{"source":2,"adjustments":[{"layer":"eye","x":8,"y":-3,"opacity":0.7}]}` 表示把眼睛右移 8 像素、上移 3 像素，原不透明度乘 0.7。调整行有自己的 `$id`，`layer` 才是来源的图层键。多行指向同一层时，这个例子先将偏移相加、不透明度相乘，再取样一次。上游加层、改名、换序都会反映在目录里，无须同步复制一份图层表。若合成本身增删层、改名或换序，应使用自己的 `path` 目录。
+
+目录只告诉下游能选择谁。下游仍向调整合成取样，由它按相同时间向直接来源请求。透传原层时可借用原行。平移时，从目标矩形减去偏移量，取与画布相交的源区域，画布外补透明。随层遮罩使用相同偏移，剪贴依赖层使用各自的偏移。只改不透明度也要检查剪贴链，例如底层变为全透明时，上面剪贴到它的颜色也会消失。请求样式时只读上游样式。
+
+### 按键取样
 
 请求保留通用时间和完整画布尺寸，按需传入 `layerKeys`、`styleOnly` 和 `region`。所有区域使用 [ct.Region](../api/media/Region.zig) 表达。
 

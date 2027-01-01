@@ -52,7 +52,7 @@ def desktop_trials(folder, home, env, client, sdk, target, proof, fixed=True, na
     if fixed:
         source = folder / "monitor"
         source.mkdir()
-        manifest = dict(name=name, title="定帧监看", abi=46, services=["gui"], uses=["canvas"])
+        manifest = dict(name=name, title="定帧监看", abi=49, services=["gui"], uses=["canvas"])
         (source / "plugin.c").write_text(MONITOR)
         (source / "plugin.json").write_text(json.dumps(manifest))
         archive = folder / (name + ".cti")
@@ -234,7 +234,7 @@ def main():
         # Compile the exact same C filter for this SDK in a disposable package.
         source = shutil.copytree(HERE / "prerender33", folder / "bench.grade")
         spec = source / "plugin.json"
-        spec.write_text(json.dumps(dict(json.loads(spec.read_bytes()), abi=46)))
+        spec.write_text(json.dumps(dict(json.loads(spec.read_bytes()), abi=49)))
         subprocess.run([sys.executable, "-B", sdk / "pack.py", source, grade, "--lib", sdk / "deps/ct.media"],
                        env=env, cwd=tmp, check=True)
         packages["bench.grade"] = grade

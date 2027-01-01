@@ -4,7 +4,7 @@
 
   new   大文件夹                         建好空的几层
   plugin 大文件夹 文件.cti [附带目录]    把一个插件文件放进来，可以带上它要的文件
-  shelf 目标目录 插件目录 语音组件 音色   制作独立安装目录 Packages
+  shelf 目标目录 插件目录 本机库目录 音色   制作独立安装目录 Packages
   local 大文件夹 包名 标题 目录 [子目录 …]  把本机现成的大文件当数据包放进来，用系统克隆
   check 文件夹                           核对大文件夹，或者其中任何一层
   pack  文件夹 文件.tar                  打包任何一层
@@ -88,12 +88,13 @@ def plugin(root, file, files=None):
                                               files=[dict(path=m["name"] + ".cti", size=len(body), sha256=sha(body))])))
 
 
-def shelf(out, plugins, speech, samples):
+def shelf(out, plugins, native_assets, samples):
     """Stage a separate installation source. Do not embed it in the host."""
     if out.exists():
         raise Problem("目标已经存在")
+    from plugins.factory import NATIVE_PACKAGES
     for file in sorted(plugins.glob("*.cti")):
-        plugin(out.parent, file, speech if file.stem == "ct.speech" else None)
+        plugin(out.parent, file, native_assets / file.stem if file.stem in NATIVE_PACKAGES else None)
     from plugins.speech_resources import samples as make_samples
     make_samples(out.parent, samples)
 
@@ -262,7 +263,7 @@ def unpack(file, target):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = p.add_subparsers(dest="op", required=True)
-    for op, names in dict(new="root", plugin="root file", shelf="out plugins speech samples", local="root name:s title:s dir", check="folder", pack="folder file", open="file target").items():
+    for op, names in dict(new="root", plugin="root file", shelf="out plugins native_assets samples", local="root name:s title:s dir", check="folder", pack="folder file", open="file target").items():
         q = s.add_parser(op)
         for n in names.split():
             q.add_argument(n.partition(":")[0], type=str if ":" in n else Path)
@@ -274,7 +275,7 @@ def main():
     try:
         if o.op == "new": new(o.root)
         elif o.op == "plugin": plugin(o.root, o.file, o.files)
-        elif o.op == "shelf": shelf(o.out, o.plugins, o.speech, o.samples)
+        elif o.op == "shelf": shelf(o.out, o.plugins, o.native_assets, o.samples)
         elif o.op == "local": local(o.root, o.name, o.title, o.dir, o.only)
         elif o.op == "check": print(check(o.folder))
         elif o.op == "pack": pack(o.folder, o.file)

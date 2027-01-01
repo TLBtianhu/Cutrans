@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.space",
   "title": "三维场景",
   "description": "编辑场景、镜头、灯光与三角网格，导出静态 GLB。",
@@ -599,7 +599,9 @@
   },
   "actions": {
     "exportGLB": {
-      "title": "导出静态 GLB 素材",
+      "title": "静态 GLB",
+      "background": true,
+      "output": true,
       "args": {
         "type": "object",
         "fields": {

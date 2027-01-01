@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""用本机 0.46 SDK 和运行程序从官方 UTAU 素材制作私人资源包。
+"""用本机 0.49 SDK 和运行程序从官方 UTAU 素材制作私人资源包。
 
-在托管任务中运行 python3 -B tools/plugins/banks.py "out/releases/Cutrans 0.46 · 构建 109" --fetch
+在托管任务中运行 python3 -B tools/plugins/banks.py "out/releases/Cutrans 0.49 · 构建 116" --fetch
 已有两个官方 ZIP 时可指定 --source 目录。只有传 --install 数据根目录时才安装。
 不要将源素材、生成的声库或带有它们的交付目录加入出厂插件仓库。
 """
@@ -239,7 +239,7 @@ def build(source, release, work, library):
 
 
 def runtime(release, work, home):
-    host = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     env = dict(os.environ, CUTRANS_HOME=str(home.resolve()), HOME=str(work),
                CFFIXED_USER_HOME=str(work), TMPDIR=str(work) + "/")
     env.pop("CUTRANS_RUNTIME", None)
@@ -271,7 +271,7 @@ def install_banks(release, work, home, report):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("release", type=Path, help="含 0.46 应用、SDK 和 Plugins 的发行目录")
+    p.add_argument("release", type=Path, help="含 0.49 应用、SDK 和 Plugins 的发行目录")
     p.add_argument("--source", type=Path, default=Path(os.environ["CUTRANS_SCRATCH_DIR"]))
     p.add_argument("--fetch", action="store_true", help="从官网补齐缺失 ZIP，保存到当前任务临时目录")
     p.add_argument("--install", type=Path, help="将两个本机包安装到指定的现有 Cutrans 数据目录")

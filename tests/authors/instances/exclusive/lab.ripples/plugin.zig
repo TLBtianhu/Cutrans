@@ -77,7 +77,9 @@ export fn ct_render(raw: *ct.CT, values: ct.Value) ct.Value {
     };
     const seed: u32 = @intFromFloat(c.number(values, "seed"));
     if (!c.matches(c.request(), "probe", "private")) {
+        var status: ct.InstanceStatus = .unavailable;
         if (c.acquire(.{
+            .status = &status,
             .kind = "wavefield/1",
             .key = &.{params.pitch},
             .mode = .exclusive,
@@ -87,7 +89,9 @@ export fn ct_render(raw: *ct.CT, values: ct.Value) ct.Value {
             const ws: *Workspace = @ptrCast(@alignCast(lease.object));
             return ws.draw(c, seed);
         }
-        if (c.cancelled()) return null;
+        if (status == .cancelled or c.cancelled()) return null;
+        if (status == .failed) return c.fail("涟漪工作区构造失败");
+        if (status != .budget) return c.fail("无法借用涟漪工作区");
     }
     const allocator = c.allocator();
     const ws = Workspace.init(allocator, params.pitch) orelse return c.fail("无法分配涟漪工作区");

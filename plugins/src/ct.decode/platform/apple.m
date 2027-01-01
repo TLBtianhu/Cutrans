@@ -15,10 +15,11 @@ typedef struct {
     uint32_t channels;
     double audio_start, audio_end;
     bool direct, compressed;
+    const uint8_t *bytes;
 } Info;
 typedef struct { char text[512]; } Issue;
 typedef bool (*Sink)(void *, const float *, uint32_t, double, double, double);
-enum InputType { Movie, MP4, Wav };
+enum InputType { Movie, MP4, Wav, RawBytes };
 
 static bool failure(Issue *issue, NSString *reason) {
     if (![reason getCString:issue->text maxLength:sizeof(issue->text) encoding:NSUTF8StringEncoding])
@@ -66,13 +67,13 @@ static NSData *spanOf(id owner, const uint8_t *data, size_t size) {
 
 // The loader owns immutable input. Never capture a decoder, CT value or
 // callback buffer here. Multiple independent readers can request ranges.
-@interface CT46DecodeBytes : NSObject <AVAssetResourceLoaderDelegate>
+@interface CT49DecodeBytes : NSObject <AVAssetResourceLoaderDelegate>
 @property NSData *bytes;
 @property id backing, framework;
 @property NSString *type;
 @end
 
-@implementation CT46DecodeBytes
+@implementation CT49DecodeBytes
 - (BOOL)resourceLoader:(AVAssetResourceLoader *)loader
     shouldWaitForLoadingOfRequestedResource:(AVAssetResourceLoadingRequest *)request {
     NSData *bytes = _bytes;
@@ -108,12 +109,12 @@ static NSData *spanOf(id owner, const uint8_t *data, size_t size) {
 
 // Only an index or a private reader owns this wrapper. The delegate does
 // not own it, so finalization never runs on its own callback queue.
-@interface CT46DecodeMovie : NSObject
-@property CT46DecodeBytes *loader;
+@interface CT49DecodeMovie : NSObject
+@property CT49DecodeBytes *loader;
 @property AVURLAsset *asset;
 @property dispatch_queue_t queue;
 @end
-@implementation CT46DecodeMovie
+@implementation CT49DecodeMovie
 - (void)dealloc {
     if (_queue) {
         [_asset.resourceLoader setDelegate:nil queue:NULL];
@@ -125,16 +126,18 @@ static NSData *spanOf(id owner, const uint8_t *data, size_t size) {
 // Published only after both track references have been obtained. Readers
 // take their own strong references to the needed system objects, never to
 // this borrowed index. AVURLAsset keeps its loader delegate weakly.
-@interface CT46DecodeIndex : NSObject
-@property CT46DecodeBytes *loader;
-@property CT46DecodeMovie *movie;
+@interface CT49DecodeIndex : NSObject
+@property CT49DecodeBytes *loader;
+@property BOOL raw;
+@property CT49DecodeMovie *movie;
 @property AVAssetTrack *audio, *video;
 @end
-@implementation CT46DecodeIndex
+@implementation CT49DecodeIndex
 @end
 
-@interface CT46DecodeMedia : NSObject
-@property CT46DecodeMovie *movie;
+@interface CT49DecodeMedia : NSObject
+@property CT49DecodeBytes *raw;
+@property CT49DecodeMovie *movie;
 @property AVAssetTrack *audio, *video;
 @property AVAssetImageGenerator *generator;
 @property CGImageRef still;
@@ -142,7 +145,7 @@ static NSData *spanOf(id owner, const uint8_t *data, size_t size) {
 @property AVAssetReaderTrackOutput *output;
 @property BOOL aac;
 @end
-@implementation CT46DecodeMedia
+@implementation CT49DecodeMedia
 - (void)dealloc {
     if (_still) CGImageRelease(_still);
     [_reader cancelReading];
@@ -180,8 +183,8 @@ static BOOL directPixels(AVAssetTrack *track) {
 void *dec_index(const uint8_t *bytes, size_t length, enum InputType kind, CTMemory *memory,
                 void *encoded, void *framework, bool *failed, Issue *issue) {
     @autoreleasepool { @try {
-        CT46DecodeIndex *index=[CT46DecodeIndex new];
-        CT46DecodeBytes *loader=[CT46DecodeBytes new];
+        CT49DecodeIndex *index=[CT49DecodeIndex new];
+        CT49DecodeBytes *loader=[CT49DecodeBytes new];
         NSData *copy=[NSData dataWithBytes:bytes length:length];
         loader.backing=ownedRanges(copy,heldStorage(memory,encoded));
         loader.framework=heldStorage(memory,framework);
@@ -189,6 +192,10 @@ void *dec_index(const uint8_t *bytes, size_t length, enum InputType kind, CTMemo
         loader.bytes=spanOf(loader.backing,copy.bytes,length);
         if (!index || !loader.bytes) return NULL;
         index.loader=loader;
+        if (kind==RawBytes) {
+            index.raw=YES;
+            return (__bridge_retained void *)index;
+        }
         CGImageSourceRef image=CGImageSourceCreateWithData((__bridge CFDataRef)loader.bytes,NULL);
         if (image) {
             bool still;
@@ -201,7 +208,7 @@ void *dec_index(const uint8_t *bytes, size_t length, enum InputType kind, CTMemo
         NSString *ext=kind==Wav ? @"wav" : kind==MP4 ? @"mp4" : @"mov";
         NSURL *url=[NSURL URLWithString:[NSString stringWithFormat:@"ctdecode://asset/%@.%@",
                                           NSUUID.UUID.UUIDString,ext]];
-        CT46DecodeMovie *movie=[CT46DecodeMovie new];
+        CT49DecodeMovie *movie=[CT49DecodeMovie new];
         movie.loader=loader;
         movie.queue=dispatch_queue_create("ct.decode.bytes",DISPATCH_QUEUE_SERIAL);
         movie.asset=[AVURLAsset URLAssetWithURL:url options:@{AVURLAssetPreferPreciseDurationAndTimingKey:@YES}];
@@ -218,9 +225,16 @@ void *dec_index(const uint8_t *bytes, size_t length, enum InputType kind, CTMemo
 void *dec_open(const void *ref, bool picture, bool sound, Info *info, Issue *issue) {
     @autoreleasepool { @try {
         *info=(Info){0};
-        CT46DecodeIndex *index=(__bridge CT46DecodeIndex *)ref;
-        CT46DecodeMedia *src=[CT46DecodeMedia new];
+        CT49DecodeIndex *index=(__bridge CT49DecodeIndex *)ref;
+        CT49DecodeMedia *src=[CT49DecodeMedia new];
         if (!src) return NULL;
+        if (index.raw) {
+            // Retain the backing and its tickets independently of the
+            // shared index. An idle trim may retire the index at any time.
+            src.raw=index.loader;
+            info->bytes=src.raw.bytes.bytes;
+            return (__bridge_retained void *)src;
+        }
         if (!index.movie) {
             if (picture) {
                 CGImageSourceRef image=CGImageSourceCreateWithData((__bridge CFDataRef)index.loader.bytes,NULL);
@@ -265,7 +279,7 @@ void dec_close(void *ref) { @autoreleasepool { CFRelease(ref); } }
 
 bool dec_segment(void *ref, size_t i, Segment *segment) {
     @autoreleasepool { @try {
-        AVAssetTrack *track=((__bridge CT46DecodeMedia *)ref).video;
+        AVAssetTrack *track=((__bridge CT49DecodeMedia *)ref).video;
         NSArray<AVAssetTrackSegment *> *segments=track.segments;
         AVAssetTrackSegment *edit=segments.count ? segments[i] : nil;
         CMTimeRange range=edit ? edit.timeMapping.target : track.timeRange;
@@ -279,7 +293,7 @@ bool dec_time(const Stamp *base, int64_t ticks, int32_t scale, Stamp *out) {
 
 CGImageRef dec_seek(void *ref, const Stamp *when, Stamp *actual, Issue *issue) {
     @autoreleasepool { @try {
-        CT46DecodeMedia *src=(__bridge CT46DecodeMedia *)ref;
+        CT49DecodeMedia *src=(__bridge CT49DecodeMedia *)ref;
         if (!src.generator) {
             src.generator=[AVAssetImageGenerator assetImageGeneratorWithAsset:src.movie.asset];
             src.generator.appliesPreferredTrackTransform=YES;
@@ -299,7 +313,7 @@ void dec_release(CGImageRef image) { CGImageRelease(image); }
 
 void dec_end(void *ref) {
     @autoreleasepool {
-        CT46DecodeMedia *src=(__bridge CT46DecodeMedia *)ref;
+        CT49DecodeMedia *src=(__bridge CT49DecodeMedia *)ref;
         [src.reader cancelReading];
         src.reader=nil;
         src.output=nil;
@@ -308,7 +322,7 @@ void dec_end(void *ref) {
 
 bool dec_begin(void *ref, const Stamp *when) {
     @autoreleasepool { @try {
-        CT46DecodeMedia *src=(__bridge CT46DecodeMedia *)ref;
+        CT49DecodeMedia *src=(__bridge CT49DecodeMedia *)ref;
         AVAssetReader *reader=[AVAssetReader assetReaderWithAsset:src.movie.asset error:NULL];
         AVAssetReaderTrackOutput *output=[AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:src.video
             outputSettings:@{(id)kCVPixelBufferPixelFormatTypeKey:@(kCVPixelFormatType_32BGRA)}];
@@ -325,7 +339,7 @@ bool dec_begin(void *ref, const Stamp *when) {
 
 CMSampleBufferRef dec_pull(void *ref, Stamp *start, bool *failed) {
     @autoreleasepool { @try {
-        CT46DecodeMedia *src=(__bridge CT46DecodeMedia *)ref;
+        CT49DecodeMedia *src=(__bridge CT49DecodeMedia *)ref;
         CMSampleBufferRef sample;
         while ((sample=[src.output copyNextSampleBuffer])) {
             if (!CMSampleBufferGetImageBuffer(sample)) { CFRelease(sample); continue; }
@@ -479,7 +493,7 @@ static bool addAAC(AudioConverterRef converter, CMSampleBufferRef packet, int ch
 
 bool dec_audio(void *ref, double start, double end, void *context, Sink sink, Issue *issue) {
     @autoreleasepool { @try {
-        CT46DecodeMedia *src=(__bridge CT46DecodeMedia *)ref;
+        CT49DecodeMedia *src=(__bridge CT49DecodeMedia *)ref;
         AVAssetTrack *track=src.audio;
         CMTime origin=track.timeRange.start;
         CMAudioFormatDescriptionRef desc=(__bridge CMAudioFormatDescriptionRef)track.formatDescriptions.firstObject;

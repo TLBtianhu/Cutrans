@@ -4,14 +4,46 @@ const std = @import("std");
 const instances = @import("../instances.zig");
 const S = []const u8;
 
+/// The package whose declarations apply may be linked into another package's
+/// native image. A symbol enters a new image, a static link stays in this one.
+/// All names borrow immutable installed manifests for the duration of the call.
+pub const Selection = struct { format: S, entry: S, package: S };
+
 pub const Scope = struct {
-    registry: *const anyopaque,
+    selected: ?Selection = null,
+    registry: *anyopaque,
     caller: S,
-    lookup: *const fn (*const anyopaque, S, ?S) ?Provider,
+    image: S,
+    // Only service snapshots may resolve symbols concurrently. Never hold
+    // this lock across plugin execution, an instance lease, or a linked call.
+    load_lock: ?*std.c.pthread_mutex_t = null,
+    lookup: ?*const fn (Scope, ?S) ?Provider = null,
+    link: ?*const fn (Scope, S) anyerror!Scope = null,
+    symbol: ?*const fn (Scope, S, S) anyerror!Symbol = null,
 
     pub fn provider(self: Scope, name: ?S) ?Provider {
-        return self.lookup(self.registry, self.caller, name);
+        const resolve = self.lookup orelse return null;
+        return resolve(self, name);
     }
+
+    pub fn linked(self: Scope, name: S) !Scope {
+        const resolve = self.link orelse return error.UnsupportedPluginCallback;
+        return resolve(self, name);
+    }
+
+    pub fn imported(self: Scope, name: S, entry: S) !Symbol {
+        const resolve = self.symbol orelse return error.UnsupportedPluginCallback;
+        if (self.load_lock) |lock| _ = std.c.pthread_mutex_lock(lock);
+        defer if (self.load_lock) |lock| {
+            _ = std.c.pthread_mutex_unlock(lock);
+        };
+        return resolve(self, name, entry);
+    }
+};
+
+pub const Symbol = struct {
+    address: *const anyopaque,
+    scope: Scope,
 };
 
 pub const Provider = struct {

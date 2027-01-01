@@ -167,6 +167,7 @@ pub fn sourceField(root: V, siblings: V, source: S) !V {
 const Trace = struct {
     a: A,
     location: *S,
+    implementation: bool,
 
     fn child(self: Trace, key: S) !S {
         const saved = self.location.*;
@@ -178,6 +179,10 @@ const Trace = struct {
 fn checkNode(a: A, node: V, root: V, siblings: V, depth: usize, trace: Trace) anyerror!void {
     if (depth > 512) return error.SchemaTooDeep;
     const t = try kind(node);
+    // Reject caller-relative selections at their declaration, before
+    // resolving a private target path against an unrelated schema.
+    if (trace.implementation and (t == .local or t == .member or (t == .array and try flag(node, "identity"))))
+        return error.InvalidCapabilityField;
     const allowed: []const S = switch (t) {
         .object => &.{"fields"},
         .array => &.{ "items", "minItems", "maxItems", "identity", "label", "summary" },
@@ -299,12 +304,20 @@ pub fn checkArgs(schema: V, logic_schema: V) anyerror!void {
 
 /// Only an external editor awaiting its target can have no logic schema.
 pub fn checkAt(a: ?A, schema: V, logic_schema: ?V, location: *S) anyerror!void {
+    try checkRoot(a, schema, logic_schema, location, false);
+}
+
+pub fn checkImplementationAt(a: A, options: V, location: *S) anyerror!void {
+    try checkRoot(a, options, options, location, true);
+}
+
+fn checkRoot(a: ?A, schema: V, logic_schema: ?V, location: *S, implementation: bool) anyerror!void {
     if (try kind(schema) != .object) return error.ExpectedObjectSchema;
     if (logic_schema) |logic| if (try kind(logic) != .object) return error.ExpectedObjectSchema;
     var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena.deinit();
     var path = location.*;
-    const trace = Trace{ .a = arena.allocator(), .location = &path };
+    const trace = Trace{ .a = arena.allocator(), .location = &path, .implementation = implementation };
     checkNode(trace.a, schema, logic_schema orelse .null, .null, 0, trace) catch |err| {
         if (a) |out| location.* = try out.dupe(u8, path);
         return err;

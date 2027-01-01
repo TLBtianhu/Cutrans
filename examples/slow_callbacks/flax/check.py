@@ -13,7 +13,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 SDK = Path(sys.argv[1]).resolve()
-MAC = SDK.parent / "Cutrans 0.46.app/Contents/MacOS"
+MAC = SDK.parent / "Cutrans 0.49.app/Contents/MacOS"
 CLI = MAC / "cutrans-headless"
 DESKTOP = MAC / "cutrans"
 STRESS = "--cpu" in sys.argv[2:]

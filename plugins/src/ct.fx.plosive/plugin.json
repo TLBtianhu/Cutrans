@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.plosive",
   "title": "去喷麦",
   "description": "压住 p、b 开头的低频冲击。",

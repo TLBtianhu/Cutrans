@@ -18,6 +18,7 @@ pub const Action = enum {
     field,
     import_asset,
     export_asset,
+    export_job,
     save_as,
     install_files,
     install_folder,
@@ -50,6 +51,8 @@ pub const Answer = struct {
     scope: Scope,
     values: []const S = &.{},
     field: ?bindings.Field = null,
+    job: ?j.V = null,
+    fixed_args: bool = false,
     failure: ?anyerror = null,
 
     pub fn deinit(self: *Answer) void {
@@ -122,6 +125,15 @@ pub const Dialogs = struct {
         _ = try self.begin(action, options.name);
         self.queued = .{ .save = options };
         self.queued.?.save.name = self.request.?.arg;
+    }
+
+    pub fn exportJob(self: *Dialogs, payload: j.V, fixed: bool, options: dialog.SaveOptions) !void {
+        try self.save(.export_job, options);
+        errdefer self.discard();
+        const req = &self.request.?;
+        req.job = try j.clone(req.memory.allocator(), payload);
+        req.fixed_args = fixed;
+        req.scope.revision = try j.number(try j.field(payload, "revision"));
     }
 
     pub fn prompt(self: *Dialogs, action: Action, arg: S, title: S, initial: S) !void {

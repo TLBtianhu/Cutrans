@@ -164,21 +164,14 @@ const Event = struct {
         return a.index < b.index;
     }
 };
-const Writer = struct {
-    data: []u8,
-    pos: usize = 0,
-    fn int(w: *Writer, comptime T: type, v: T) void {
-        const n = @bitSizeOf(T) / 8;
-        std.mem.writeInt(T, w.data[w.pos..][0..n], v, .big);
-        w.pos += n;
+const Writer = @import("output");
+
+fn variable(w: *Writer, v: u32) void {
+    inline for (.{ 21, 14, 7 }) |shift| {
+        if (v >> shift != 0) w.int(u8, 128 | @as(u8, @truncate(v >> shift)));
     }
-    fn variable(w: *Writer, v: u32) void {
-        inline for (.{ 21, 14, 7 }) |shift| {
-            if (v >> shift != 0) w.int(u8, 128 | @as(u8, @truncate(v >> shift)));
-        }
-        w.int(u8, @intCast(v & 127));
-    }
-};
+    w.int(u8, @intCast(v & 127));
+}
 
 pub fn write(c: ct.Call, v: V, args: V) V {
     const split = c.number(args, "format") != 0;
@@ -186,8 +179,8 @@ pub fn write(c: ct.Call, v: V, args: V) V {
     const tempos = c.get(v, "tempos");
     const notes = c.get(v, "notes");
     const markers = c.count(tempos) + 1;
-    const events = alloc.alloc(Event, markers + c.count(notes) * 2) catch return c.fail("MIDI 内存不足");
-    defer alloc.free(events);
+    const events = c.allocator().alloc(Event, markers + c.count(notes) * 2) catch return c.fail("MIDI 内存不足");
+    defer c.allocator().free(events);
     for (0..markers) |i| {
         const tempo = if (i == 0) v else c.at(tempos, i - 1);
         const tick: u64 = if (i == 0) 0 else @intFromFloat(@round(c.number(tempo, "beat") * ppq));
@@ -195,6 +188,7 @@ pub fn write(c: ct.Call, v: V, args: V) V {
         events[i] = .{ .tick = tick, .kind = .tempo, .value = @intFromFloat(@round(60000000 / c.number(tempo, "bpm"))), .index = i };
     }
     for (0..c.count(notes)) |i| {
+        if (i % 512 == 0 and !c.progress(0.5 * f(i) / f(c.count(notes)), "正在整理 MIDI 音符")) return c.fail("已取消");
         const o = c.at(notes, i);
         const beat = c.number(o, "beat");
         const a: u64 = @intFromFloat(@round(beat * ppq));
@@ -207,9 +201,8 @@ pub fn write(c: ct.Call, v: V, args: V) V {
         events[markers + 2 * i + 1] = .{ .tick = b, .track = track, .kind = .off, .key = key, .index = i };
     }
     std.mem.sortUnstable(Event, events, {}, Event.less);
-    // Header, up to 17 track headers and ends, at most 10 bytes per event.
-    var w: Writer = .{ .data = alloc.alloc(u8, 14 + 17 * 12 + events.len * 10) catch return c.fail("MIDI 内存不足") };
-    defer alloc.free(w.data);
+    var w: Writer = .{ .call = c, .name = "Score.mid" };
+    defer w.deinit();
     w.int(u32, 0x4d546864);
     w.int(u32, 6);
     w.int(u16, @intFromBool(split));
@@ -222,13 +215,14 @@ pub fn write(c: ct.Call, v: V, args: V) V {
         const track = events[i].track;
         count += 1;
         w.int(u32, 0x4d54726b);
-        const size = w.pos;
+        const size = w.pos();
         w.int(u32, 0);
         var tick: u64 = 0;
         while (i < events.len and events[i].track == track) : (i += 1) {
+            if (i % 1024 == 0 and !c.progress(0.5 + 0.5 * f(i) / f(events.len), "正在写入 MIDI 事件")) return c.fail("已取消");
             const e = events[i];
             if (e.tick - tick > 0xfffffff) return c.fail("MIDI 事件间隔过长，请减小每拍刻度");
-            w.variable(@intCast(e.tick - tick));
+            variable(&w, @intCast(e.tick - tick));
             tick = e.tick;
             if (e.kind == .tempo) {
                 w.int(u24, 0xff5103);
@@ -241,16 +235,13 @@ pub fn write(c: ct.Call, v: V, args: V) V {
                 w.int(u8, @intCast(e.key % 128));
                 w.int(u8, @intCast(e.value));
             }
+            if (w.failed) return c.fail(w.reason);
         }
         w.int(u32, 0x00ff2f00);
-        std.mem.writeInt(u32, w.data[size..][0..4], @intCast(w.pos - size - 4), .big);
+        if (w.failed) return c.fail(w.reason);
+        w.patch(size, u32, @intCast(w.pos() - size - 4));
+        if (w.failed) return c.fail(w.reason);
     }
-    std.mem.writeInt(u16, w.data[10..12], count, .big);
-    const buffer = c.buffer(w.pos) orelse return c.fail("MIDI 生成失败");
-    @memcpy(buffer.bytes, w.data[0..w.pos]);
-    const id = c.store("Score.mid", buffer.value);
-    if (id == 0) return c.fail("存储 MIDI 失败");
-    const out = c.clone(v) orelse return c.fail("复制谱面失败");
-    if (!c.putNumber(out, "midi", f(id))) return c.fail("复制谱面失败");
-    return out;
+    w.patch(10, u16, count);
+    return w.finish(v, "midi");
 }

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.dynamic.editor",
   "title": "动态均衡编辑器",
   "description": "在动态均衡中显示均衡曲线。",

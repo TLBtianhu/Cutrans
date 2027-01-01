@@ -1,4 +1,4 @@
-"""Exercise cache admission through two real ABI 46 producers.
+"""Exercise cache admission through two real ABI 49 producers.
 
 Run via python3 -B tools/dev_task.py run cache83 -- python3 -B tests/system/evaluation/admission.py.
 The opaque child publishes 8 MiB + one byte. The parent reads both ends and
@@ -68,7 +68,7 @@ def build(work, sdk):
     def pack(name, fields, code, **options):
         src = work / name
         src.mkdir()
-        spec = dict(abi=46, name=name, title=name,
+        spec = dict(abi=49, name=name, title=name,
                     schema=dict(type="object", fields=fields), **options)
         (src/"plugin.c").write_text(code)
         (src/"plugin.json").write_text(json.dumps(spec))

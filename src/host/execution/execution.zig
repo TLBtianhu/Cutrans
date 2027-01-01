@@ -24,7 +24,7 @@ fn oneOf(op: S, names: []const S) bool {
 }
 
 pub fn handles(op: S) bool {
-    return oneOf(op, &.{ "graph.references", "asset.import", "observe", "preview", "pointer", "create", "create.plan", "delete", "patch", "batch", "write", "action", "locate", "job.commit", "job.observe", "job.snapshot" }) or oneOf(op, &.{ "nav.enter", "nav.back" });
+    return oneOf(op, &.{ "graph.references", "asset.import", "observe", "preview", "pointer", "create", "create.plan", "delete", "patch", "batch", "write", "action", "locate", "job.commit", "job.observe", "job.snapshot" }) or oneOf(op, &.{ "nav.enter", "nav.back", "transaction", "impact", "capabilities" });
 }
 
 fn same(x: V, y: V) bool {
@@ -78,6 +78,7 @@ fn rebase(a: A, base: V, proposal: V, against: *const Snapshot, last: V, modules
     defer graph.deinit();
     const checked = try j.obj(a, .{ .comps = verified });
     try draft.object.put(a, "packages", try graph.verifyChange(checked));
+    try @import("../editing/origins.zig").rebase(a, modules, base, proposal, current, draft, detail);
     return draft;
 }
 
@@ -175,16 +176,36 @@ pub fn run(live: *host.Session, a: A, op: S, input: V, detail: *?S, raw: ?*host.
     defer local.jobs.deinit();
 
     var reads = Reads{ .a = a, .modules = &work.modules, .base = base.value, .pinned = base, .id = if (eq(op, "action")) try j.id(try j.field(args, "id")) else 0 };
-    if (!gesture and !locating) local.tracking = &reads;
+    const structural = eq(op, "transaction");
+    if (!gesture and !locating and !structural) local.tracking = &reads;
+    var against = base.retain();
+    defer against.release();
     var result = try prepared(live, &local, a, op, args, detail);
-    const writes = work.store.head != base;
+    // Replay only declarative steps at the caller's original revision.
+    // Concurrent creations may have claimed our provisional IDs. Resolve
+    // them again in both the graph and the receipt, outside the gate.
+    if (structural) for (0..16) |_| {
+        try check(cancelled);
+        const dst = live.spaces.get(key) orelse return error.MissingSpace;
+        if (dst != source or !work.modules.validFor(&dst.modules)) return error.StaleInput;
+        if (against == dst.store.head) break;
+        // Never label sampled content with another revision. An explicit
+        // retry also avoids re-running a slow projection on every edit.
+        if (j.get(args, "target") != null) return error.StaleRevision;
+        against.release();
+        against = dst.store.head.retain();
+        work.store.deinit();
+        work.store = dst.store.branch();
+        local.warm = .{};
+        result = try prepared(live, &local, a, op, args, detail);
+    } else return error.StaleRevision;
+    const writes = work.store.head != against;
     const preview = eq(op, "preview") or eq(op, "job.observe");
+    const comparing = eq(op, "preview") and (try @import("../validator/schema.zig").flag(args, "compare"));
     const original = if (preview) reads.base else work.store.current();
     var candidate = original;
     var ready = work.store.head.retain();
     defer ready.release();
-    var against = base.retain();
-    defer against.release();
     // Usually one pass. A concurrent commit may require rechecking a new
     // combination of values. Never rerun an action or repeat a pointer event.
     for (0..16) |_| {
@@ -193,6 +214,7 @@ pub fn run(live: *host.Session, a: A, op: S, input: V, detail: *?S, raw: ?*host.
         if (dst != source or !work.modules.validFor(&dst.modules)) return error.StaleInput;
         const latest = dst.store.current();
         if (eq(op, "job.snapshot") and base != dst.store.head) return error.StaleInput;
+        if ((eq(op, "impact") or eq(op, "capabilities") or comparing) and base != dst.store.head) return error.StaleRevision;
         // The user is copying the source exactly as inspected, including
         // the member identities used by this particular occurrence.
         if (eq(op, "create") and j.get(args, "rebind") != null and base != dst.store.head) return error.StaleRevision;
@@ -212,7 +234,7 @@ pub fn run(live: *host.Session, a: A, op: S, input: V, detail: *?S, raw: ?*host.
                 defer gate.lockUncancelable(live.io);
                 candidate = try rebase(a, base.value, original, against, candidate, &work.modules, detail);
                 if (writes) {
-                    try branch.commitFrom(candidate, work.store.head);
+                    try branch.commitVerified(candidate, &work.store.head.blobs, &work.modules);
                     ready.release();
                     ready = branch.head.retain();
                 }

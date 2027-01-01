@@ -33,7 +33,7 @@ python3 -B tools/dev_task.py list
 python3 -B tools/dev_task.py space
 python3 -B tools/dev_task.py start field-repeat
 field=examples/native_adapters/field
-sdk="$PWD/out/releases/Cutrans 0.46 · 构建 109/SDK"
+sdk="$PWD/out/releases/Cutrans 0.49 · 构建 116/SDK"
 python3 -B tools/dev_task.py run field-repeat -- python3 -B "$field/check.py"
 python3 -B tools/dev_task.py run field-repeat -- python3 -B "$field/integration.py" "$sdk"
 ```

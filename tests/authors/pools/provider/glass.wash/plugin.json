@@ -1,5 +1,5 @@
 {
-  "name": "glass.wash", "abi": 46, "title": "玻璃渐变",
+  "name": "glass.wash", "abi": 49, "title": "玻璃渐变",
   "requires": ["glass.sheet"], "link": ["glass.sheet"],
   "projection": "glass.plane",
   "schema": {

@@ -13,7 +13,7 @@ from pathlib import Path
 sdk = Path(sys.argv[1]).resolve()
 here = Path(__file__).resolve().parent
 proof = Path(os.environ["CUTRANS_PROOF_DIR"])
-program = sdk.parent / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+program = sdk.parent / "Cutrans 0.49.app/Contents/MacOS/cutrans"
 sys.path.insert(0, str(sdk))
 from client import install_services, Client, ToolError
 

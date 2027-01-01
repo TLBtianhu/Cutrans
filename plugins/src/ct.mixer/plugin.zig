@@ -176,6 +176,7 @@ const Graph = struct {
             if (c.number(c.at(tracks, i), "solo") != 0) solo = true;
         }
         for (g.tracks, 0..) |*r, i| {
+            if (exporting and i % 64 == 0 and c.cancelled()) return "已取消分轨";
             const row = c.at(tracks, i);
             r.* = .{ .cv = automation.Curve.init(c, row), .path = route(c, arena, groups, row, "group") orelse return "无法建立轨道路由" };
             r.mute = c.number(row, "mute") != 0 or (solo and c.number(row, "solo") == 0) or
@@ -275,13 +276,14 @@ const Graph = struct {
 };
 
 pub fn renderBlock(c: ct.Call, v: V, w: a.Window, meter: ?Meter, out: ?[*]f32, latency: *u32, stems: ?[]const [*]f32, offset: usize) ?S {
-    var arena = Arena.init(std.heap.c_allocator);
+    var arena = Arena.init(if (stems != null) c.allocator() else std.heap.c_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
     const g = allocator.create(Graph) catch return "路由表分配失败";
     g.* = .{};
     if (g.prepare(c, allocator, v, w, latency, stems != null, meter)) |why| return why;
     for (0..w.frames) |frame| {
+        if (stems != null and frame % 256 == 0 and c.cancelled()) return "已取消分轨";
         @memset(g.buses, 0);
         const t = fp(w.first + @as(i64, @intCast(frame))) / fp(w.rate);
         if (g.mixTracks(c, frame, t, meter orelse .{})) |why| return why;

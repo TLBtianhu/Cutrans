@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.space.editor",
   "title": "三维场景编辑器",
   "description": "在编辑图中拖动模型，开启独立视角后可拖动空白处环绕观察。",

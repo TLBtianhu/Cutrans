@@ -1,6 +1,6 @@
 """Measure actual NanoUI mounts with a public SDK probe. Run under dev_task.py.
 
-    python3 -B tests/integration/views/layout.py --release 'out/releases/Cutrans 0.46 · 构建 109'
+    python3 -B tests/integration/views/layout.py --release 'out/releases/Cutrans 0.49 · 构建 116'
 
 The probe records service inputs, not latency. Compare with the original 89
 experiment in tests/system/desktop/layout_cost.py. Neither test modifies an installation.
@@ -116,7 +116,7 @@ def run(paths, work, proof):
             package = work / ("size." + service)
             package.mkdir()
             (package / "plugin.c").write_text(source)
-            manifest = dict(name=package.name, title="尺寸跟踪", abi=46, services=[service])
+            manifest = dict(name=package.name, title="尺寸跟踪", abi=49, services=[service])
             if service == "gui":
                 manifest["uses"] = ["schema", "canvas"]
             (package / "plugin.json").write_text(json.dumps(manifest))
@@ -245,8 +245,8 @@ def main():
     paths = parser.parse_args()
     if paths.release:
         release = paths.release.resolve()
-        subprocess.run(["codesign", "--verify", "--strict", "--deep", release / "Cutrans 0.46.app"], check=True)
-        binary = release / "Cutrans 0.46.app/Contents/MacOS"
+        subprocess.run(["codesign", "--verify", "--strict", "--deep", release / "Cutrans 0.49.app"], check=True)
+        binary = release / "Cutrans 0.49.app/Contents/MacOS"
         paths.desktop, paths.host = binary / "cutrans", binary / "cutrans-headless"
         paths.sdk, paths.services = release / "SDK", release / "Plugins"
     assert paths.desktop and paths.host and paths.sdk and paths.services

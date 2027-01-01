@@ -31,7 +31,7 @@ fn initialize(c: Call, id: Value, params: Value) Value {
     else
         "2025-11-25";
     const server = item(c, "name", c.str("cutrans")) orelse return null;
-    if (!c.putText(server, "version", "0.46.0")) return null;
+    if (!c.putText(server, "version", "0.49.0")) return null;
     const result = item(c, "protocolVersion", c.str(version)) orelse return null;
     c.put(result, "serverInfo", server);
     const tools = item(c, "listChanged", c.boolean(false));
@@ -50,6 +50,13 @@ fn validId(c: Call, id: Value) bool {
     };
 }
 
+fn mediaPath(c: Call, paths: Value, keys: []const ct.String) bool {
+    const path = c.array() orelse return false;
+    for (keys) |key| c.append(path, c.str(key) orelse return false);
+    c.append(paths, path);
+    return true;
+}
+
 fn tool(c: Call, id: Value, params: Value) Value {
     const name = c.get(params, "name");
     const op = c.slice(name) orelse "";
@@ -59,11 +66,15 @@ fn tool(c: Call, id: Value, params: Value) Value {
         return fault(c, id, -32602, "Expected tool arguments");
     const command = item(c, "op", name) orelse return null;
     c.put(command, "args", args);
-    for ([_][]const u8{ "observe", "job.observe", "preview", "frame.get" }) |media| {
-        if (std.mem.eql(u8, op, media)) {
-            if (!c.putBool(command, "media", true)) return null;
-            break;
+    const transaction = std.mem.eql(u8, op, "transaction") and c.get(args, "target") != null;
+    const preview = std.mem.eql(u8, op, "preview");
+    if (transaction or preview or std.mem.eql(u8, op, "observe") or std.mem.eql(u8, op, "job.observe") or std.mem.eql(u8, op, "frame.get")) {
+        const paths = c.array() orelse return null;
+        if (transaction or preview) {
+            if (!mediaPath(c, paths, if (transaction) &.{ "sample", "comparison", "original" } else &.{ "comparison", "original" })) return null;
         }
+        if (!mediaPath(c, paths, if (transaction) &.{"sample"} else &.{})) return null;
+        c.put(command, "media", paths);
     }
     return command;
 }

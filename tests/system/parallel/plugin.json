@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "test.parallel",
   "title": "并行编辑探针",
   "formats": {"test.scalar": {"present":"value","request":{"type":"object","fields":{"t":{"type":"number"}}}}},

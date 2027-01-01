@@ -11,7 +11,7 @@ import zlib
 
 src = Path(__file__).resolve().parent
 sdk = Path(sys.argv[1]).resolve()
-bin_dir = sdk.parent / 'Cutrans 0.46.app/Contents/MacOS'
+bin_dir = sdk.parent / 'Cutrans 0.49.app/Contents/MacOS'
 proof = Path(os.environ['CUTRANS_PROOF_DIR'])
 sys.path.insert(0, str(sdk))
 from client import install_services, Client, ToolError

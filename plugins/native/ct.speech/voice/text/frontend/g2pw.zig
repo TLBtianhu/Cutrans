@@ -6,6 +6,8 @@ const ort = @import("ort");
 const onnx = @import("../../onnx.zig");
 const Str = c.Str;
 pub const label_count = 1305;
+extern "c" fn usleep(usec: u32) c_int;
+
 pub const Session = struct {
     runtime: onnx.Runtime,
     session: ?*ort.OrtSession = null,
@@ -50,7 +52,59 @@ pub const Session = struct {
         try self.check(self.runtime.api.CreateTensorWithDataAsOrtValue.?(self.mem, bytes.ptr, bytes.len, dims.ptr, dims.len, kind, &v));
         return v;
     }
-    pub fn predict(self: *Session, a: c.A, tokens: []i64, positions: []i64, chars: []i64, mask: []f32, predictions: []usize) !void {
+    // Run one sentence with its own cancellation flag. The caller alone
+    // polls the job and joins the worker before releasing any ONNX object.
+    const Run = struct {
+        session: *Session,
+        options: ?*ort.OrtRunOptions = null,
+        inputs: *const [6]?*ort.OrtValue,
+        output: *?*ort.OrtValue,
+        done: std.atomic.Value(bool) = .init(false),
+        status: ort.OrtStatusPtr = null,
+
+        fn infer(run: *Run) void {
+            const names = [_][*c]const u8{ "input_ids", "token_type_ids", "attention_mask", "phoneme_mask", "char_ids", "position_ids" };
+            const out = [_][*c]const u8{"probs"};
+            const api = run.session.runtime.api;
+            run.status = api.Run.?(run.session.session, run.options, &names, @ptrCast(run.inputs), names.len, &out, 1, run.output);
+            run.done.store(true, .release);
+        }
+
+        fn execute(run: *Run, poll: c.Poll) !void {
+            const self = run.session;
+            const api = self.runtime.api;
+            try poll.check();
+            if (poll.notify == null) {
+                run.infer();
+                return self.check(run.status);
+            }
+            try self.check(api.CreateRunOptions.?(&run.options));
+            defer api.ReleaseRunOptions.?(run.options);
+            const thread = std.Thread.spawn(.{}, infer, .{run}) catch {
+                run.infer();
+                try self.check(run.status);
+                return poll.check();
+            };
+            var cancelled = false;
+            while (!run.done.load(.acquire)) {
+                if (poll.stopped()) {
+                    cancelled = true;
+                    if (api.RunOptionsSetTerminate.?(run.options)) |err| api.ReleaseStatus.?(err);
+                    break;
+                }
+                _ = usleep(1500);
+            }
+            thread.join();
+            if (cancelled) {
+                if (run.status) |err| api.ReleaseStatus.?(err);
+                return error.Cancelled;
+            }
+            try self.check(run.status);
+            try poll.check();
+        }
+    };
+
+    pub fn predict(self: *Session, a: c.A, tokens: []i64, positions: []i64, chars: []i64, mask: []f32, predictions: []usize, poll: c.Poll) !void {
         const n = positions.len;
         std.debug.assert(n > 0 and n == chars.len and n == predictions.len and mask.len == n * label_count);
         const types = try a.alloc(i64, tokens.len);
@@ -70,11 +124,10 @@ pub const Session = struct {
         ins[3] = try self.tensor(mask, &.{ @intCast(n), label_count });
         ins[4] = try self.tensor(chars, &dims);
         ins[5] = try self.tensor(positions, &dims);
-        const names = [_][*c]const u8{ "input_ids", "token_type_ids", "attention_mask", "phoneme_mask", "char_ids", "position_ids" };
-        const out = [_][*c]const u8{"probs"};
         var probs: ?*ort.OrtValue = null;
         defer if (probs != null) api.ReleaseValue.?(probs);
-        try self.check(api.Run.?(self.session, null, &names, @ptrCast(&ins), ins.len, &out, 1, &probs));
+        var run = Run{ .session = self, .inputs = &ins, .output = &probs };
+        try run.execute(poll);
         var info: ?*ort.OrtTensorTypeAndShapeInfo = null;
         try self.check(api.GetTensorTypeAndShape.?(probs, &info));
         defer api.ReleaseTensorTypeAndShapeInfo.?(info);

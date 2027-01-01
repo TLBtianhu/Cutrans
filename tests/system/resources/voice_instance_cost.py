@@ -104,7 +104,8 @@ def pairs(c, report, name, evaluate, count, target_hash, rounds=4):
                 report["events"][-1]["graphics"] = graphics()
             assert output == target_hash and len(now["entries"]) == count
             assert now["creates"] - previous["creates"] == (count if mode == "rebuild" else 0)
-            assert now["hits"] - previous["hits"] == (count if mode == "reuse" else 0)
+            # One allocator instance is borrowed by two model consumers.
+            assert now["hits"] - previous["hits"] == (count if mode == "reuse" else 0) + int(name == "asr")
             times[mode].append(report["timing"][label])
             previous = now
     report["pairs"][name] = dict(milliseconds=times,
@@ -142,7 +143,7 @@ def run(args, root):
     proof = Path(os.environ["CUTRANS_PROOF_DIR"])
     base = json.loads((proof / "voice-instances.json").read_bytes())
     assert base["complete"]
-    host = args.release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = args.release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     assert base["host"] == sha256(host.read_bytes()).hexdigest()
     plugins = args.release / "Plugins"
     home = root / "profile"
@@ -167,7 +168,7 @@ def run(args, root):
         process = c.process
         packages = []
         for name in ("ct.media", "ct.singing.voice", "ct.score.sheet", "ct.listen",
-                     "ct.singing", "ct.speech", "ct.speech.samples", "ct.tts", "ct.subtitle"):
+                     "ct.singing", *v.GSV_PACKAGES, "ct.subtitle"):
             receipt, = (args.release / "Packages" / name).glob("*/package.json")
             packages.append(receipt.parent)
         for folder in [*packages, banks, models]:
@@ -229,7 +230,7 @@ def run(args, root):
     after_exit(process, report, "asr")
     save()
     # A normal exit does not require an explicit trim. Observe the same GPU
-    # workload with the five idle instances still present as the process exits.
+    # workload with the idle instances still present as the process exits.
     with connect() as c:
         process = c.process
         space = c.call("open", environment=v.TITLE)["space"]

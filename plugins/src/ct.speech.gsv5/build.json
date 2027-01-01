@@ -1,0 +1,10 @@
+{
+  "modules": {
+    "unicode": "../../shared/text/unicode.zig",
+    "speech": "../../shared/speech/Speech.zig",
+    "recognition": "../../shared/speech/Recognition.zig",
+    "files": "../../shared/speech/base.zig",
+    "session": "../../shared/speech/Session.zig"
+  },
+  "bridge": "platform/apple.m"
+}

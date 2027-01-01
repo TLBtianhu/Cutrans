@@ -307,25 +307,24 @@ pub const Form = struct {
     // route rebinds the current values, never a retained widget or snapshot.
     entries: [2]Entry = .{ .{}, .{} },
     newest: usize = 0,
-    issue: [4096]u8 = undefined,
-    issue_len: usize = 0,
+    issue: ui.TextBuffer = .{},
     pub fn problem(self: *const Form) S {
-        return self.issue[0..self.issue_len];
+        return self.issue.text();
     }
     pub fn deinit(self: *Form) void {
         for (&self.entries) |*entry| entry.arena.deinit();
+        self.issue.deinit();
         self.* = .{};
     }
     pub fn get(self: *Form, session: *host.Session, a: j.A, manifest: V, digest: S, override: ?V, size: Size) !Layout {
-        self.issue_len = 0;
+        self.issue.clear();
         var location: S = "layout";
         return self.evaluate(session, a, manifest, digest, override, size, &location) catch |err| {
             if (session.gate) |g| g.lockUncancelable(session.io);
             defer if (session.gate) |g| g.unlock(session.io);
             const name = host.services.provider(&session.modules, a, if (override != null) "gui" else "schema", null) catch "未绑定";
             const target = j.str(manifest, "name") catch "?";
-            const text = std.fmt.bufPrint(&self.issue, "{s} · {s} · {s} · {s}", .{ name, target, @errorName(err), location }) catch "";
-            self.issue_len = text.len;
+            self.issue.set(try a.print("{s} · {s} · {s} · {s}", .{ name, target, @errorName(err), location }));
             return err;
         };
     }

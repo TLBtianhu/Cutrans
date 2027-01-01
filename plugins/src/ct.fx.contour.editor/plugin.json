@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.contour.editor",
   "title": "四段动态均衡编辑器",
   "description": "在四段动态均衡中显示均衡曲线。",

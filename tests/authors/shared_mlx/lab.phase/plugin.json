@@ -1,0 +1,14 @@
+{
+  "abi":49, "name":"lab.phase", "title":"方波相位相关",
+  "requires":["ct.mlx"], "link":["ct.mlx"],
+  "formats":{"lab.phase.value":{"present":"value","request":{"type":"object","fields":{
+    "pairs":{"type":"integer","min":1,"max":1048576,"default":65536},
+    "passes":{"type":"integer","min":1,"max":4096,"default":1},
+    "probe":{"type":"boolean","default":false}
+  }}}},
+  "projection":"lab.phase.value",
+  "schema":{"type":"object","fields":{
+    "delay":{"type":"integer","min":0,"max":2097152,"default":16384,"title":"延时采样数"}
+  }},
+  "player":{"for":"lab.phase.value","as":"image"}
+}

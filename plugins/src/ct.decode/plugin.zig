@@ -4,6 +4,7 @@ const std = @import("std");
 const ct = @import("cutrans");
 const io = @import("backend.zig");
 const Video = @import("video.zig");
+const Wave = @import("wave.zig");
 const sound = @import("audio.zig").sound;
 
 extern fn malloc(usize) ?*anyopaque;
@@ -13,6 +14,7 @@ extern fn free(*anyopaque) void;
 // generator, forward reader, PCM cursor or a mutable image source.
 const Input = struct {
     bytes: []const u8,
+    wave: ?Wave,
     issue: *io.Issue,
     failed: bool = false,
 
@@ -41,7 +43,7 @@ const Input = struct {
             const raw = io.dec_index(
                 input.bytes.ptr,
                 input.bytes.len,
-                detect(input.bytes),
+                if (input.wave != null) .raw else detect(input.bytes),
                 memory,
                 encoded.token,
                 framework.token,
@@ -67,14 +69,15 @@ const Input = struct {
     }
 
     fn open(input: *Input, c: ct.Call, digest: []const u8, signal: ct.Signal, info: *io.Info) error{Cancelled}!?*io.Media {
+        var status: ct.InstanceStatus = .unavailable;
         const lease = c.acquire(.{
-            .provider = "ct.decode",
+            .status = &status,
             .kind = "media-index/1",
             .key = digest,
         }, input, build, drop);
         defer if (lease) |held| held.release();
-        if (c.cancelled()) return error.Cancelled;
-        if (input.failed) return null;
+        if (status == .cancelled or c.cancelled()) return error.Cancelled;
+        if (input.failed or (lease == null and status != .budget)) return null;
         // A denied allocation can occur even after entering the constructor.
         // The same factory also works with call storage and no pool budget.
         const index: *Index = if (lease) |held| @ptrCast(@alignCast(held.object)) else Index.create(input, c.memory()) catch return null;
@@ -89,6 +92,7 @@ const Source = struct {
     signal: ct.Signal,
     media: *io.Media,
     info: io.Info,
+    wave: ?Wave,
     video: Video,
 
     fn release(handle: ?*anyopaque) callconv(.c) void {
@@ -114,8 +118,17 @@ const Source = struct {
         const bytes = c.data(c.asset(id) orelse return null) orelse return null;
         if (bytes.len < 8) return null;
         var info: io.Info = undefined;
-        var input = Input{ .bytes = bytes, .issue = issue };
+        var input = Input{ .bytes = bytes, .wave = Wave.parse(bytes), .issue = issue };
         const media = (try input.open(c, digest, needed, &info)) orelse return null;
+        if (input.wave) |wave| {
+            if (info.bytes == null) {
+                io.dec_close(media);
+                return null;
+            }
+            needed = .both; // No picture and no extra reader to open.
+            info.channels = wave.channels;
+            info.audio_end = @as(f64, @floatFromInt(wave.frames)) / @as(f64, @floatFromInt(wave.rate));
+        }
         const source: *Source = @ptrCast(@alignCast(malloc(@sizeOf(Source)) orelse {
             io.dec_close(media);
             return null;
@@ -125,6 +138,7 @@ const Source = struct {
             .signal = needed,
             .media = media,
             .info = info,
+            .wave = input.wave,
             .video = Video.init(info.frame_bytes),
         };
         if (state) |fields| {

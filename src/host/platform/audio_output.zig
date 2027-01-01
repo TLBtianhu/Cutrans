@@ -52,24 +52,16 @@ pub const Report = struct {
     }
 };
 
-// One serialized render callback per output unit. A single scratch slice
-// sized by the driver is reused for each port. Empty and warming callbacks
-// output silence and advance no stream clocks.
+// A serialized callback owns one output slice for its entire duration.
+// Empty and warming callbacks emit silence and advance no stream clocks.
 pub const Mixer = struct {
     io: std.Io,
     requested_ns: u64 = 0,
-    scratch: []Frame = &.{},
     ports: [max_streams]Atomic(?*Queue) = @splat(.init(null)),
     epoch: Counter = .init(0),
     callbacks: Counter = .init(0),
     first_ns: Counter = .init(absent),
     callback_error: Atomic(i32) = .init(0),
-
-    pub fn prepare(m: *Mixer, frames: u32) !void {
-        if (frames == 0) return error.AudioOutputFormat;
-        m.scratch = try heap.alloc(Frame, frames);
-        @memset(m.scratch, .{ 0, 0 });
-    }
 
     pub fn reject(m: *Mixer, code: i32) i32 {
         m.callback_error.store(code, .release);
@@ -83,14 +75,9 @@ pub const Mixer = struct {
             m.first_ns.store(audio.now(m.io) - m.requested_ns, .release);
         _ = m.callbacks.fetchAdd(1, .release);
         @memset(out, .{ 0, 0 });
-        const buf = m.scratch[0..out.len];
         for (&m.ports) |*port| {
             const q = port.load(.seq_cst) orelse continue;
-            q.pull(buf);
-            if (!q.silent) for (out, buf) |*pair, samples| {
-                pair[0] += samples[0];
-                pair[1] += samples[1];
-            };
+            q.mixInto(out);
         }
     }
 
@@ -345,8 +332,6 @@ pub const Service = struct {
                 s.changed.waitUncancelable(io, &s.mutex);
             if (s.quit) return;
             defer {
-                heap.free(s.mixer.scratch);
-                s.mixer.scratch = &.{};
                 s.report.state = if (s.failure == null) .closed else .failed;
                 s.changed.broadcast(io);
             }
@@ -384,7 +369,6 @@ const TestDriver = struct {
     }
 
     fn open(s: *Service) !*anyopaque {
-        try s.mixer.prepare(512);
         s.mark("createdNs");
         s.mark("initNs");
         return s.driver.context.?;

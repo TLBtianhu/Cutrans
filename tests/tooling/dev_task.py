@@ -82,7 +82,7 @@ class DevTask(unittest.TestCase):
         (tools / "maintenance").mkdir()
         for name in ("dev_task.py", "dev_space.py", "setup.sh", "maintenance/__init__.py", "maintenance/version.py"):
             shutil.copy2(ROOT / "tools" / name, tools / name)
-        self.version = put(self.root / "src/host/version.zig", 'pub const version = "0.46.0";\npub const build = 109;\n')
+        self.version = put(self.root / "src/host/version.zig", 'pub const version = "0.49.0";\npub const build = 116;\n')
         self.cli = (sys.executable, "-B", tools / "dev_task.py")
         self.env = dict(HOME=str(parent), TMPDIR=str(parent), PYTHONDONTWRITEBYTECODE="1",
                         PATH=f"{parent}/bin:/usr/bin:/bin:/usr/sbin:/sbin")
@@ -123,7 +123,7 @@ class DevTask(unittest.TestCase):
         self.call("run", "rig", "--", *PYTHON,
                   "import os,sys,pathlib; pathlib.Path(os.environ['CUTRANS_PROOF_DIR'],"
                   "'proof.txt').write_text(repr(sys.argv[1:]))", "中文 *", "--merged", "x;y")
-        app = task / "app/Cutrans 0.46.app/Contents"
+        app = task / "app/Cutrans 0.49.app/Contents"
         put(app / "MacOS/cutrans")
         put(app / "MacOS/cutrans-headless")
         put(app / "Resources/Runtime/libcutrans-llvm.dylib")
@@ -305,7 +305,16 @@ counter = project / 'next'
             self.call(*run, cmd + code, ok=False)
             counter.unlink()
             self.assertEqual(target.read_text(), "6\n")
-        self.call(*run, cmd + "counter.write_bytes(b'6\\n')")
+        catalog = project / "environment.json"
+        table = json.loads(catalog.read_bytes())
+        for origins in ({}, {"2": {"/track#a": "bad"}}, {"6": {"/track#a": "a"*64}},
+                        {"2": {"/track#a": "a"*64}}):
+            table["memberOrigins"] = origins
+            valid = "2" in origins and len(origins["2"]["/track#a"]) == 64
+            self.call(*run, cmd + f"Path({str(catalog)!r}).write_bytes({json.dumps(table).encode()!r}); "
+                      "counter.write_bytes(b'6\\n')", ok=valid)
+            if not valid:
+                counter.unlink()
         self.call("finish", "session", "--merged", "--", *PASS)
         self.assertFalse(scratch.exists())
 
@@ -441,8 +450,8 @@ counter = project / 'next'
         self.call("audit", "sdk", "extra", "name", ok=False)
         for name in ("build/author-tests/demo.cti", "build/Plugins-review/demo.cti",
                      "build/store-review/current.json", "build/build-review/bin/cutrans",
-                     "cache/local/o/hash/demo.cti", "app/Cutrans 0.46.app/Contents/Resources/demo.cti",
-                     "app/Cutrans 0.46.app/Contents/Resources/Runtime/other.dylib"):
+                     "cache/local/o/hash/demo.cti", "app/Cutrans 0.49.app/Contents/Resources/demo.cti",
+                     "app/Cutrans 0.49.app/Contents/Resources/Runtime/other.dylib"):
             with self.subTest(path=name):
                 extra = put(task / name)
                 self.call("audit", "sdk", ok=False)
@@ -454,7 +463,7 @@ counter = project / 'next'
 
     def test_bundle_rejects_links(self):
         self.call("start", "host")
-        app = self.tasks / "host/app/Cutrans 0.46.app/Contents"
+        app = self.tasks / "host/app/Cutrans 0.49.app/Contents"
         program = put(app / "MacOS/cutrans")
         link = app / "MacOS/cutrans-headless"
         for kind in ("symlink", "hardlink"):
@@ -475,11 +484,11 @@ counter = project / 'next'
         new = 'pub const build = 991;\npub const version = "1.20.3";\n'
         self.version.write_text(new)
         self.call("audit", "identity")
-        self.version.write_text(new + 'pub const version = "0.46.0";\n')
+        self.version.write_text(new + 'pub const version = "0.49.0";\n')
         self.call("audit", "identity", ok=False)
         self.assertEqual(binary.read_text(), "keep")
         self.version.write_text(new)
-        app.rename(app.with_name("Cutrans 0.46.app"))
+        app.rename(app.with_name("Cutrans 0.49.app"))
         self.call("finish", "identity", "--merged", "--", *PASS, ok=False)
 
     def test_runtime_probe_requires_exact_path_bytes_and_source(self):
@@ -611,8 +620,8 @@ import os, sys
 from pathlib import Path
 sys.path.insert(0, "tools")
 from release import build_release as release
-assert release.release == Path.cwd() / 'out/releases/Cutrans 0.46 · 构建 109'
-for base in ('out/releases/Cutrans 0.46 · 构建 99', 'out/Cutrans 0.46 · 构建 999'):
+assert release.release == Path.cwd() / 'out/releases/Cutrans 0.49 · 构建 116'
+for base in ('out/releases/Cutrans 0.49 · 构建 99', 'out/Cutrans 0.49 · 构建 999'):
     (Path(base) / release.embedded).mkdir(parents=True)
 latest = release.release / release.embedded
 latest.mkdir(parents=True)
@@ -629,21 +638,21 @@ release.sign = [sys.executable, '-B', '-c', 'import sys; print(sys.argv[1])']
 release.bundle(stage, Path(os.environ['CUTRANS_TASK_DIR']) / 'build/bin',
                dict(inputs=['vendor/nanoui/third_party/licenses/example.txt']))
 """)
-        contents = task / "app/Cutrans 0.46.app/Contents"
+        contents = task / "app/Cutrans 0.49.app/Contents"
         for name in ("cutrans", "cutrans-headless"):
             self.assertEqual((contents / "MacOS" / name).read_bytes(), (build / "bin" / name).read_bytes())
         self.assertEqual((contents / "Resources/Cutrans.icns").read_bytes(), icon.read_bytes())
         self.assertEqual((contents / "Resources/NanoUI/third_party/licenses/example.txt").read_text(), "license text")
         self.assertEqual((task / "app/Runtime/libcutrans-llvm.dylib").read_bytes(), b"compiler")
         self.assertEqual(plistlib.loads((contents / "Info.plist").read_bytes()),
-                         dict(info, LSMinimumSystemVersion="14.2", CFBundleVersion="109",
-                              CFBundleDisplayName="Cutrans 0.46", CFBundleName="Cutrans 0.46",
-                              CFBundleIdentifier="app.cutrans.studio46.b109",
-                              CFBundleShortVersionString="0.46.0"))
+                         dict(info, LSMinimumSystemVersion="14.2", CFBundleVersion="116",
+                              CFBundleDisplayName="Cutrans 0.49", CFBundleName="Cutrans 0.49",
+                              CFBundleIdentifier="app.cutrans.studio49.b116",
+                              CFBundleShortVersionString="0.49.0"))
         self.assertEqual(plistlib.loads(source.read_bytes()), info)
         log = self.records / "gui" / json.loads((self.records / "gui/status.json").read_text())["log"]
         self.assertEqual(log.read_text().splitlines()[1:3], [
-            "Cutrans 0.46.app/Contents/MacOS/cutrans-headless", "Cutrans 0.46.app",
+            "Cutrans 0.49.app/Contents/MacOS/cutrans-headless", "Cutrans 0.49.app",
         ])
         self.call("finish", "gui", "--merged", "--", *PASS)
         self.assertFalse(task.exists())

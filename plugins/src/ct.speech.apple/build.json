@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "speech": "../../shared/speech/Speech.zig"
+  },
+  "bridge": "platform/apple.m"
+}

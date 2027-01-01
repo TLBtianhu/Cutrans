@@ -135,7 +135,7 @@ def run(paths, work, proof):
     editor = dict(title="滑杆", target=PLUGIN, schema=schema, **{"as": "image"})
     fmt = "test.meter"
     params = dict(type="object", fields=dict(probe=dict(type="integer", default=0)))
-    manifest = dict(name=PLUGIN, abi=46, title="滑杆", projection=fmt, formats={fmt: dict(present="value", request=params)},
+    manifest = dict(name=PLUGIN, abi=49, title="滑杆", projection=fmt, formats={fmt: dict(present="value", request=params)},
                     schema=dict(type="object", fields=dict(position=dict(type="number", default=.25, min=0, max=1))),
                     editors=dict(main=dict(editor, primary=True, pointer=True), inspect=editor))
     (folder / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False))
@@ -145,7 +145,7 @@ def run(paths, work, proof):
     subprocess.run(cmd + [sdk / "pack.py", folder, package], check=True, env=env, cwd=work, timeout=120)
     pair = work / "test.handles.pair"
     pair.mkdir()
-    (pair / "plugin.json").write_text(json.dumps(dict(name=pair.name, title="双画布", abi=46,
+    (pair / "plugin.json").write_text(json.dumps(dict(name=pair.name, title="双画布", abi=49,
                                                        services=["gui"], uses=["canvas"])))
     (pair / "plugin.c").write_text(PAIR)
     pair_package = work / "pair.cti"
@@ -411,7 +411,7 @@ if __name__ == "__main__":
         parser.add_argument("--" + name, type=lambda p: Path(p).resolve())
     paths = parser.parse_args()
     if paths.release:
-        binaries = paths.release / "Cutrans 0.46.app/Contents/MacOS"
+        binaries = paths.release / "Cutrans 0.49.app/Contents/MacOS"
         paths.host = binaries / "cutrans-headless"
         paths.desktop = binaries / "cutrans"
         paths.sdk = paths.release / "SDK"

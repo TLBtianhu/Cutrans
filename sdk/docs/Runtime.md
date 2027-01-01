@@ -1,10 +1,10 @@
-# 0.46 播放、素材和编辑契约
+# 0.49 播放、素材和编辑契约
 
-**0.46 视图文档**　[独立保存、文本编辑与进程恢复](ViewFiles.md)。临时视图可按需绑定文件。编辑器可拆成独立包，只在需要它的观察者处加载。
+**0.49 视图文档**　[独立保存、文本编辑与进程恢复](ViewFiles.md)。临时视图可按需绑定文件。编辑器可拆成独立包，只在需要它的观察者处加载。
 
-先读[独立服务与首次安装](Frontends.md)和[观察者与视图](Views.md)。0.46 的 GUI、MCP、Schema 呈现、Canvas 取景和编码器都需单独安装。只有基础命令 run 和首页可直接用于空机安装。业务插件继续使用单一投影及公开逻辑声明，作品不记录所选 GUI。
+先读[独立服务与首次安装](Frontends.md)和[观察者与视图](Views.md)。0.49 的 GUI、MCP、Schema 呈现、Canvas 取景和编码器都需单独安装。只有基础命令 run 和首页可直接用于空机安装。业务插件继续使用单一投影及公开逻辑声明，作品不记录所选 GUI。
 
-磁盘环境使用 `cutrans.environment/1`，内存快照使用 `cutrans/46`。交接时带走完整的[环境文件夹](Environments.md#环境文件夹)。作品保留合成编号与二进制素材。播放器只解释指定投影，跨层时间关系由[引用者](Location.md)定义。
+磁盘环境使用 `cutrans.environment/1`，内存快照使用 `cutrans/49`。交接时带走完整的[环境文件夹](Environments.md#环境文件夹)。作品保留合成编号与二进制素材。播放器只解释指定投影，跨层时间关系由[引用者](Location.md)定义。
 
 ## 无窗口运行时
 
@@ -31,7 +31,7 @@ print(after["deviceTrimRequested"], after["device"]["state"])
 
 `trimmed` 是本次回收的实例数。设备空闲且已发出关闭请求时，`deviceTrimRequested` 为真。关闭在后台完成，返回时仍可能显示 `closing`。稍后再查 `runtime.resources`，确认同一代设备的 `state` 已为 `closed`。有其他连接同时申请或归还时，前后两次闲置数量的差可能与 `trimmed` 不同。
 
-其余字段为查询时的快照。每个实例在 `entries` 中占一行，列出提供包 `provider`、含依赖的版本摘要 `digest`、种类 `kind`、借用模式 `mode`（`shared` 或 `exclusive`）、状态 `status`、借用次数 `leases`、当前的 `bytes` 与组成它的各项来源。原始借用键不写进报告。
+两条命令默认只带下表的全局摘要。加 `instances="all"` 可在同次回复中取得所有 `entries`。只读命令还可按提供包、实例号[筛选和翻页](Metering.md#读摘要明细或一页)。每行列出进程内实例号 `instance`、提供包 `provider`、含依赖的版本摘要 `digest`、种类 `kind`、借用模式 `mode`（`shared` 或 `exclusive`）、状态 `status`、当前借用份数 `leases`、当前的 `bytes` 与组成它的各项来源。原始借用键不写进报告。
 
 | 顶层字段 | 如何读数 |
 | --- | --- |
@@ -63,7 +63,11 @@ print(after["deviceTrimRequested"], after["device"]["state"])
 
 ### 首次播放计量
 
+[提前取样](Preparation.md)的任务状态 `prepared` 表示本次后台计算完成。播放流的 `phase=preparing` 表示已经请求播放，设备尚未消费本路内容。设备可以同时预备，也可以一直关闭。单独调用 `runtime.prepare` 不会打开设备。
+
 同一进程的播放流可以使用同一个输出设备，每路独立计时和取样。设备可以在最后一路离开后短时保持运行。设备在空闲期间也会收到回调。判断某路声音何时开始，要看这一路的 `firstCallbackNs`。
+
+传入 `lengthFrames` 可以[试听指定区间](Monitoring.md#定长试听)。准备期间查看 `waitingFor` 分辨首块、设备挂接和本路首次取样。进度以 `consumedFrames` 为准。完成或手动停止分别查看 `completedNs`、`stoppedNs`。
 
 `playback.status` 和 `playback.stop` 给出单路计量。`startedNs` 是发起这路播放时的单调时钟读数。下表的其余时间均为相对它的纳秒偏移。未记录的时间为 `null`。
 
@@ -73,6 +77,7 @@ print(after["deviceTrimRequested"], after["device"]["state"])
 | `deviceGeneration`、`deviceReused` | 本路使用的设备代次，以及是否沿用了正在启动或已运行的设备 |
 | `deviceAttachedNs` | 已将本路队列接入输出设备 |
 | `firstCallbackNs`、`stoppedNs` | 设备首次取用本路样本、控制端发出停止 |
+| `firstSignalNs` | 设备首次取到本路非零样本。连续静音时仍可有回调，值保持 `null` |
 
 用 `playback.list` 或 `runtime.resources` 查看进程的 `device` 对象。它记录最近一次启动设备的过程。每次尝试启动都会增加 `generation`，请先核对它与流的 `deviceGeneration` 相同。设备的 `requestedNs` 是本代起点的单调时钟读数，设备其余事件都用相对本代起点的纳秒偏移。
 

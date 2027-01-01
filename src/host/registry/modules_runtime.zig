@@ -12,6 +12,57 @@ const lookup = loader.lookup;
 const Sha256 = std.crypto.hash.sha2.Sha256;
 const heap = std.heap.c_allocator;
 pub const Digest = [Sha256.digest_length]u8;
+const sync = std.Io.Threaded.global_single_threaded.io();
+
+// Inspection, compilation and error reporting are synchronous on one worker.
+// Shared compiler handles must not carry the last error of a different worker.
+threadlocal var message: [4096]u8 = @splat(0);
+
+// LLVM uses a private context and target machine per compilation. The native
+// linker already serializes its own global state (tools/build/link.cpp).
+// A process only has to serialize publication for the *same* cache image.
+// Waiters verify the finished image, or retry after a failed build.
+const Publication = struct {
+    key: Digest,
+    next: ?*Publication = null,
+
+    var mutex: std.Io.Mutex = .init;
+    var changed: std.Io.Condition = .init;
+    var active: ?*Publication = null;
+
+    fn enter(p: *Publication) void {
+        mutex.lockUncancelable(sync);
+        defer mutex.unlock(sync);
+        while (true) {
+            var cursor = active;
+            while (cursor) |other| : (cursor = other.next) {
+                if (std.mem.eql(u8, &p.key, &other.key)) break;
+            } else break;
+            changed.waitUncancelable(sync, &mutex);
+        }
+        p.next = active;
+        active = p;
+    }
+
+    fn leave(p: *Publication) void {
+        mutex.lockUncancelable(sync);
+        defer mutex.unlock(sync);
+        var cursor = &active;
+        while (cursor.*.? != p) cursor = &cursor.*.?.next;
+        cursor.* = p.next;
+        changed.broadcast(sync);
+    }
+};
+
+const Timing = struct {
+    enabled: bool,
+    compiled: u64 = 0,
+    linked: u64 = 0,
+
+    fn now(t: Timing) u64 {
+        return if (t.enabled) @intCast(std.Io.Timestamp.now(sync, .awake).toNanoseconds()) else 0;
+    }
+};
 const IR = extern struct {
     data: [*]const u8,
     size: usize,
@@ -68,7 +119,6 @@ pub const Runtime = struct {
     inspect_ir: *const fn (IR, [*]u8, usize, [*]u8, usize) callconv(.c) c_int,
     compile: *const fn (IR, [*]const IR, usize, [*:0]const u8, [*]u8, usize) callconv(.c) c_int,
     link: *const fn ([*:0]const u8, [*:0]const u8, [*]u8, usize) callconv(.c) c_int,
-    message: [4096]u8 = @splat(0),
 
     pub fn init(path: Path) !Runtime {
         const stamp = try std.heap.c_allocator.printSentinel("{s}.sha256", .{path}, 0);
@@ -93,10 +143,10 @@ pub const Runtime = struct {
         loader.close(self.library);
     }
 
-    pub fn detail(self: *Runtime, err: anyerror) Str {
+    pub fn detail(_: *Runtime, err: anyerror) Str {
         if (err == error.OpenLibrary or err == error.MissingSymbol or err == error.OpenFramework)
             if (loader.detail()) |msg| return msg;
-        return if (self.message[0] != 0) std.mem.sliceTo(&self.message, 0) else @errorName(err);
+        return if (message[0] != 0) std.mem.sliceTo(&message, 0) else @errorName(err);
     }
 
     // The backend checks bitcode, target triple, data layout and CT ABI
@@ -105,8 +155,8 @@ pub const Runtime = struct {
         if (src.code.len == 0) return "";
         const names = try std.heap.c_allocator.alloc(u8, @max(65536, src.code.len * 4));
         defer std.heap.c_allocator.free(names);
-        self.message[0] = 0;
-        if (self.inspect_ir(src.ir(), names.ptr, names.len, &self.message, self.message.len) != 1)
+        message[0] = 0;
+        if (self.inspect_ir(src.ir(), names.ptr, names.len, &message, message.len) != 1)
             return error.InvalidBitcode;
         return a.dupe(u8, std.mem.sliceTo(names, 0));
     }
@@ -114,7 +164,9 @@ pub const Runtime = struct {
     // Sources are the transitive link closure in dependency order with the
     // main module last. Ordinary requires dependencies do not enter this key.
     pub fn load(self: *Runtime, dir: Str, sources: []const Source) !*Image {
-        self.message[0] = 0;
+        message[0] = 0;
+        var timing = Timing{ .enabled = if (c.getenv("CUTRANS_MEDIA_TIMING")) |v| std.mem.eql(u8, std.mem.span(v), "1") else false };
+        const begin = timing.now();
         var arena = std.heap.ArenaAllocator.init(std.heap.c_allocator);
         defer arena.deinit();
         const tmp = arena.allocator();
@@ -124,7 +176,7 @@ pub const Runtime = struct {
             loader.close(handle);
         };
         var h = Sha256.init(.{});
-        h.update("Cutrans/ABI46/LLVM\x00");
+        h.update("Cutrans/ABI49/LLVM\x00");
         h.update(&self.digest);
         h.update(self.version);
         h.update(&.{0});
@@ -136,18 +188,42 @@ pub const Runtime = struct {
                 frameworks.appendAssumeCapacity(handle);
             }
         }
-        const path = try tmp.printSentinel("{s}/{x}{s}", .{ dir, h.finalResult(), target_info.extension }, 0);
+        const key = h.finalResult();
+        const path = try tmp.printSentinel("{s}/{x}{s}", .{ dir, key, target_info.extension }, 0);
         const stamp = try tmp.printSentinel("{s}.sha256", .{path}, 0);
+        const ready = timing.now();
+        // Cached readers take no publication lock. A miss is rechecked
+        // after joining, in case another observer was building the image.
+        var hit = true;
+        var waited: u64 = 0;
+        var building: u64 = 0;
         _ = verifiedDigest(path, stamp) catch {
-            try self.build(tmp, path, stamp, sources);
+            var ticket = Publication{ .key = key };
+            const wait_start = timing.now();
+            ticket.enter();
+            defer ticket.leave();
+            waited = timing.now() -| wait_start;
+            _ = verifiedDigest(path, stamp) catch {
+                hit = false;
+                building = timing.now();
+                try self.build(tmp, path, stamp, sources, &timing);
+            };
         };
+        const loaded = timing.now();
         const image = try heap.create(Image);
         errdefer heap.destroy(image);
         image.* = .{ .library = try loader.open(path, true), .frameworks = frameworks };
+        if (timing.enabled) {
+            const end = timing.now();
+            std.debug.print("CT_NATIVE {{\"digest\":\"{x}\",\"hit\":{},\"begin_ns\":{d},\"setup_ns\":{d},\"wait_ns\":{d},\"verify_ns\":{d},\"compile_ns\":{d},\"link_ns\":{d},\"publish_ns\":{d},\"open_ns\":{d},\"total_ns\":{d}}}\n", .{
+                sources[sources.len - 1].digest, hit,                              begin,                                   ready -| begin, waited,       (if (hit) loaded else building) -| ready -| waited,
+                timing.compiled -| building,     timing.linked -| timing.compiled, if (hit) 0 else loaded -| timing.linked, end -| loaded,  end -| begin,
+            });
+        }
         return image;
     }
 
-    fn build(self: *Runtime, tmp: Allocator, path: Path, stamp: Path, sources: []const Source) !void {
+    fn build(self: *Runtime, tmp: Allocator, path: Path, stamp: Path, sources: []const Source, timing: *Timing) !void {
         const count = sources.len - 1;
         const imports = try tmp.alloc(IR, count);
         for (sources[0..count], imports) |lib, *out| out.* = lib.ir();
@@ -157,9 +233,11 @@ pub const Runtime = struct {
         defer _ = c.unlink(image);
         const mark = try temporary(tmp, stamp);
         defer _ = c.unlink(mark);
-        if (self.compile(sources[count].ir(), imports.ptr, count, obj, &self.message, self.message.len) != 1)
+        if (self.compile(sources[count].ir(), imports.ptr, count, obj, &message, message.len) != 1)
             return error.CompileFailed;
-        if (self.link(obj, image, &self.message, self.message.len) != 1) return error.LinkFailed;
+        timing.compiled = timing.now();
+        if (self.link(obj, image, &message, message.len) != 1) return error.LinkFailed;
+        timing.linked = timing.now();
         const hex = std.fmt.bytesToHex(try fileDigest(image), .lower);
         const file = c.fopen(mark, "wb") orelse return error.WriteCache;
         const n = c.fwrite(&hex, 1, hex.len, file);

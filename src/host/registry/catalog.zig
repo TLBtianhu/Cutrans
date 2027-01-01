@@ -3,6 +3,8 @@
 const std = @import("std");
 const merge = @import("../editing/merge.zig");
 const Directory = @import("../editing/row_index.zig").Directory;
+const Snapshot = @import("../environment/store.zig").Snapshot;
+const fieldName = @import("../validator/schema.zig").fieldName;
 const j = @import("../values.zig");
 const V = j.V;
 const A = j.A;
@@ -153,54 +155,107 @@ pub fn selectKeys(a: A, schema: V, values: V, path: S, query: V, directory: ?*co
     return q.select(a, rows, null, directory);
 }
 
-const Projection = struct {
+pub const Hop = struct { id: i64, path: S, target: i64 };
+
+/// Only the host sees this proof. The private rows and paths borrow the
+/// immutable snapshot and declarations. Plugins receive descriptors alone.
+pub const Resolved = struct {
+    id: i64,
+    path: S,
+    rows: V,
+    hops: []const Hop,
     format: S,
-    descriptors: V,
+    collection: S,
+    publication: Publication,
+
+    pub fn chain(self: Resolved, a: A) ![]const i64 {
+        const ids = try a.alloc(i64, self.hops.len + 1);
+        for (self.hops, 0..) |hop, i| ids[i] = hop.id;
+        ids[self.hops.len] = self.id;
+        return ids;
+    }
+
+    fn select(self: Resolved, a: A, query: V, directory: ?*const Directory) !V {
+        const q = try Query.parse(a, query, self.publication.fields, self.publication);
+        return q.select(a, self.rows, self.publication, directory);
+    }
+
+    pub fn descriptors(self: Resolved, a: A, query: V, pinned: ?*const Snapshot) !V {
+        return self.select(a, query, if (pinned) |s| s.rowIndexById(self.id) else null);
+    }
 };
 
-fn project(a: A, snapshot: V, modules: anytype, id: i64, collection: S, query: V, directory: ?*const Directory) !Projection {
-    const comp = try j.comp(a, snapshot, id);
-    const manifest = modules.manifest(try j.str(comp, "plugin")) orelse return error.MissingPackage;
-    const name = try j.str(manifest, "projection");
-    const format = modules.format(name) orelse return error.MissingFormat;
-    const published = j.get(j.get(format, "collections") orelse j.empty, collection) orelse return error.MissingCollection;
-    const mapping = j.get(j.get(manifest, "publish") orelse j.empty, collection) orelse return error.UnpublishedCollection;
-    const path = try j.str(mapping, "path");
-    if (path.len < 2 or path[0] != '/' or std.mem.findScalar(u8, path[1..], '/') != null) return error.InvalidPublication;
-    const spec = try j.field(try j.field(try j.field(manifest, "schema"), "fields"), path[1..]);
-    try identity(spec);
-    const hierarchy = j.get(published, "hierarchy") orelse V{ .bool = false };
-    const publication = Publication{
-        .fields = j.get(published, "fields") orelse j.empty,
-        .sources = j.get(mapping, "fields") orelse j.empty,
-        .label = if (j.get(spec, "label")) |label| try j.text(label) else null,
-        .parent = if (hierarchy == .bool and hierarchy.bool) try j.str(mapping, "parent") else null,
-    };
-    if (publication.fields != .object or publication.sources != .object) return error.InvalidPublication;
-    const q = try Query.parse(a, query, publication.fields, publication);
-    const rows = try j.field(try j.field(comp, "values"), path[1..]);
-    return .{ .format = name, .descriptors = try q.select(a, rows, publication, directory) };
+pub fn sameSource(left: Resolved, right: Resolved) bool {
+    if (left.id != right.id or !eq(left.path, right.path) or left.hops.len != right.hops.len or
+        !eq(left.format, right.format) or !eq(left.collection, right.collection)) return false;
+    for (left.hops, right.hops) |x, y| {
+        if (x.id != y.id or x.target != y.target or !eq(x.path, y.path)) return false;
+    }
+    return true;
+}
+
+/// Resolve a single, unchanged format and collection. A candidate graph
+/// may still contain cycles when member validation first visits it.
+pub fn resolve(a: A, snapshot: V, modules: anytype, id: i64, collection: S) !Resolved {
+    var current = id;
+    var hops: std.ArrayList(Hop) = .empty;
+    var projection: ?S = null;
+    while (true) {
+        const comp = try j.comp(a, snapshot, current);
+        const manifest = modules.manifest(try j.str(comp, "plugin")) orelse return error.MissingPackage;
+        const name = try j.str(manifest, "projection");
+        if (projection) |expected| if (!eq(expected, name)) return error.ProjectionMismatch;
+        const format = modules.format(name) orelse return error.MissingFormat;
+        const published = j.get(j.get(format, "collections") orelse j.empty, collection) orelse return error.MissingCollection;
+        const mapping = j.get(j.get(manifest, "publish") orelse j.empty, collection) orelse return error.UnpublishedCollection;
+        const values = try j.field(comp, "values");
+        if (j.get(mapping, "source")) |source| {
+            const path = try j.text(source);
+            if (path.len < 2 or path[0] != '/' or !fieldName(path[1..])) return error.InvalidPublication;
+            const target = try j.id(try j.field(values, path[1..]));
+            if (current == target) return error.ReferenceCycle;
+            for (hops.items) |hop| if (hop.id == target) return error.ReferenceCycle;
+            if (hops.items.len >= 256) return error.ReferenceDepth;
+            try hops.append(a, .{ .id = current, .path = path, .target = target });
+            projection = name;
+            current = target;
+            continue;
+        }
+        const path = try j.str(mapping, "path");
+        if (path.len < 2 or path[0] != '/' or !fieldName(path[1..])) return error.InvalidPublication;
+        const spec = j.get(try j.field(try j.field(manifest, "schema"), "fields"), path[1..]) orelse return error.InvalidPublication;
+        try identity(spec);
+        const hierarchy = j.get(published, "hierarchy") orelse V{ .bool = false };
+        const publication = Publication{
+            .fields = j.get(published, "fields") orelse j.empty,
+            .sources = j.get(mapping, "fields") orelse j.empty,
+            .label = if (j.get(spec, "label")) |label| try j.text(label) else null,
+            .parent = if (hierarchy == .bool and hierarchy.bool) try j.str(mapping, "parent") else null,
+        };
+        const rows = try j.field(values, path[1..]);
+        if (rows != .array or publication.fields != .object or publication.sources != .object) return error.InvalidPublication;
+        return .{ .id = current, .path = path, .rows = rows, .hops = hops.items, .format = name, .collection = collection, .publication = publication };
+    }
 }
 
 /// The caller checks the active plugin's declared references before passing
 /// the ID. This read needs neither an executable plugin nor a render request.
-pub fn items(a: A, snapshot: V, modules: anytype, id: i64, collection: S, query: V, directory: ?*const Directory) !V {
-    return (try project(a, snapshot, modules, id, collection, query, directory)).descriptors;
+pub fn itemsAt(a: A, snapshot: V, modules: anytype, id: i64, collection: S, query: V, pinned: ?*const Snapshot) !V {
+    return (try resolve(a, snapshot, modules, id, collection)).descriptors(a, query, pinned);
 }
 
-pub fn response(a: A, snapshot: V, modules: anytype, args: V, pinned: ?*const @import("../environment/store.zig").Snapshot) !V {
+pub fn response(a: A, snapshot: V, modules: anytype, args: V, pinned: ?*const Snapshot) !V {
     const revision = try j.field(snapshot, "revision");
     if (j.get(args, "revision")) |rev| if (try j.number(rev) != try j.number(revision)) return error.StaleRevision;
     const id = try j.id(try j.field(args, "id"));
     const collection = try j.str(args, "collection");
-    const directory = if (pinned) |s| s.rowIndexById(id) else null;
-    const result = try project(a, snapshot, modules, id, collection, j.get(args, "query") orelse j.empty, directory);
+    const result = try resolve(a, snapshot, modules, id, collection);
     return j.obj(a, .{
         .id = j.int(id),
         .collection = j.string(collection),
         .format = j.string(result.format),
         .revision = revision,
-        .items = result.descriptors,
+        .items = try result.descriptors(a, j.get(args, "query") orelse j.empty, pinned),
     });
 }
 
@@ -212,6 +267,7 @@ fn parse(a: A, source: S) !V {
 
 const Registry = struct {
     producer: V,
+    relay: V,
     kind: V,
 
     fn init(a: A) !Registry {
@@ -225,12 +281,20 @@ const Registry = struct {
                 \\   "raw":{"type":"number"},"on":{"type":"boolean"},"private":{"type":"integer"}}}},
                 \\  "plain":{"type":"array","identity":true,"items":{"type":"object","fields":{}}}}}}
             ),
+            .relay = try parse(a,
+                \\{"projection":"lab.levels",
+                \\ "publish":{"stations":{"source":"/input"},"ids":{"path":"/tags"}},
+                \\ "schema":{"type":"object","fields":{
+                \\  "input":{"type":"ref","format":"lab.levels","required":true},
+                \\  "tags":{"type":"array","identity":true,"items":{"type":"object","fields":{}}}}}}
+            ),
             .kind = try parse(a,
                 \\{"collections":{"stations":{"hierarchy":true,"fields":{"height":{"type":"number"},"active":{"type":"boolean"}}},"ids":{}}}
             ),
         };
     }
     pub fn manifest(self: *const Registry, name: S) ?V {
+        if (eq(name, "relay")) return self.relay;
         return if (eq(name, "producer")) self.producer else null;
     }
     pub fn format(self: *const Registry, name: S) ?V {
@@ -246,6 +310,80 @@ const fixture =
     \\ {"$id":"e","group":"r","title":"末","raw":20,"on":false,"private":13}],
     \\ "plain":[{"$id":"root"}]}}}}
 ;
+
+test "catalog resolves a single public collection through multiple refs, without a renderer" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const modules = try Registry.init(a);
+    const snapshot = try merge.patch(a, try parse(a, fixture), try parse(a,
+        \\[{"op":"add","path":"/comps/2","value":{"plugin":"relay","values":{"input":1,"tags":[]}}},
+        \\ {"op":"add","path":"/comps/3","value":{"plugin":"relay","values":{"input":2,"tags":[{"$id":"private"}]}}},
+        \\ {"op":"add","path":"/comps/4","value":{"plugin":"relay","values":{"input":1,"tags":[]}}}]
+    ));
+    const result = try resolve(a, snapshot, &modules, 3, "stations");
+    try testing.expectEqualSlices(i64, &.{ 3, 2, 1 }, try result.chain(a));
+    try testing.expectEqualStrings("/input", result.hops[1].path);
+    try testing.expectEqualStrings("/rows", result.path);
+    const local = try resolve(a, snapshot, &modules, 3, "ids");
+    try testing.expectEqualSlices(i64, &.{3}, try local.chain(a));
+    try testing.expectEqualStrings("private", try j.str(local.rows.array.items[0], "$id"));
+    const query = try parse(a,
+        \\{"keys":["a","e","private","b"],"parent":"r","field":"height","from":10,"until":20}
+    );
+    const direct = try itemsAt(a, snapshot, &modules, 1, "stations", query, null);
+    const args = try j.obj(a, .{ .id = j.int(3), .collection = j.string("stations"), .query = query });
+    const out = try response(a, snapshot, &modules, args, null);
+    try testing.expectEqual(3, try j.id(try j.field(out, "id")));
+    try testing.expect(merge.equal(direct, try j.field(out, "items")));
+    try testing.expectEqual(2, (try j.list(direct)).len);
+    try testing.expectError(error.InvalidNumericField, result.descriptors(a, try parse(a,
+        \\{"field":"private"}
+    ), null));
+
+    const Schema = @import("../editing/schema.zig");
+    const schema = try parse(a,
+        \\{"type":"object","fields":{"ref":{"type":"ref","format":"lab.levels"},
+        \\ "selection":{"type":"member","source":"ref","collection":"stations"}}}
+    );
+    const input = try parse(a,
+        \\{"ref":3,"selection":"b"}
+    );
+    try Schema.verifyLinks(a, schema, input, input, snapshot, &modules);
+    const renamed = try merge.patch(a, snapshot, try parse(a,
+        \\[{"op":"replace","path":"/comps/1/values/rows/@b/title","value":"改名"}]
+    ));
+    const changed = try resolve(a, renamed, &modules, 3, "stations");
+    try testing.expect(sameSource(result, changed));
+    const updated = try changed.descriptors(a, query, null);
+    try testing.expectEqualStrings("改名", try j.str(updated.array.items[0], "name"));
+    const removed = try merge.patch(a, snapshot, try parse(a,
+        \\[{"op":"remove","path":"/comps/1/values/rows/@b"}]
+    ));
+    try testing.expectError(error.DanglingMember, Schema.verifyLinks(a, schema, input, input, removed, &modules));
+    const rerouted = try merge.patch(a, snapshot, try parse(a,
+        \\[{"op":"replace","path":"/comps/3/values/input","value":4}]
+    ));
+    const other = try resolve(a, rerouted, &modules, 3, "stations");
+    try testing.expect(merge.equal(direct, try other.descriptors(a, query, null)));
+    try testing.expect(!sameSource(result, other));
+}
+
+test "catalog detects cycles, missing targets and changed format before graph validation finishes" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var modules = try Registry.init(a);
+    const snapshot = try parse(a,
+        \\{"comps":{"1":{"plugin":"relay","values":{"input":2}},"2":{"plugin":"relay","values":{"input":1}},
+        \\ "3":{"plugin":"relay","values":{"input":3}},"4":{"plugin":"relay","values":{"input":99}},
+        \\ "5":{"plugin":"relay","values":{"input":6}},"6":{"plugin":"producer","values":{"rows":[]}}}}
+    );
+    for ([_]i64{ 1, 2, 3 }) |id| try testing.expectError(error.ReferenceCycle, resolve(a, snapshot, &modules, id, "stations"));
+    try testing.expectError(error.MissingComposition, resolve(a, snapshot, &modules, 4, "stations"));
+    try modules.producer.object.put(a, "projection", j.string("other.levels"));
+    try testing.expectError(error.ProjectionMismatch, resolve(a, snapshot, &modules, 5, "stations"));
+}
 
 test "catalog returns only published scalar descriptors in producer order" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
@@ -263,20 +401,20 @@ test "catalog returns only published scalar descriptors in producer order" {
         \\ {"$id":"a","parent":"r","name":"甲","height":19.5,"active":true}]}
     );
     try testing.expect(merge.equal(expected, try response(a, snapshot, &modules, args, null)));
-    const roots = try items(a, snapshot, &modules, 1, "stations", try parse(a,
+    const roots = try itemsAt(a, snapshot, &modules, 1, "stations", try parse(a,
         \\{"keys":[],"parent":""}
     ), null);
     try testing.expectEqual(1, (try j.list(roots)).len);
     try testing.expectEqualStrings("r", try j.str(roots.array.items[0], "$id"));
-    const plain = try items(a, snapshot, &modules, 1, "ids", j.empty, null);
+    const plain = try itemsAt(a, snapshot, &modules, 1, "ids", j.empty, null);
     try testing.expect(merge.equal(plain, try parse(a,
         \\[{"$id":"root","name":"root"}]
     )));
     try testing.expectError(error.StaleRevision, response(a, snapshot, &modules, try parse(a,
         \\{"id":1,"collection":"stations","revision":12}
     ), null));
-    try testing.expectError(error.MissingCollection, items(a, snapshot, &modules, 1, "rows", j.empty, null));
-    try testing.expectError(error.MissingHierarchy, items(a, snapshot, &modules, 1, "ids", try parse(a,
+    try testing.expectError(error.MissingCollection, itemsAt(a, snapshot, &modules, 1, "rows", j.empty, null));
+    try testing.expectError(error.MissingHierarchy, itemsAt(a, snapshot, &modules, 1, "ids", try parse(a,
         \\{"parent":""}
     ), null));
 }
@@ -293,7 +431,7 @@ test "catalog rejects private fields and invalid conditions even for empty input
         const query = try j.obj(a, .{ .field = j.string(field), .from = j.int(1), .keys = try parse(a,
             \\["absent"]
         ) });
-        try testing.expectError(error.InvalidNumericField, items(a, snapshot, &modules, 1, "stations", query, null));
+        try testing.expectError(error.InvalidNumericField, itemsAt(a, snapshot, &modules, 1, "stations", query, null));
     }
     const invalid = [_]struct { S, anyerror }{
         .{ "{\"parentField\":\"group\"}", error.UnknownQueryField },
@@ -305,7 +443,7 @@ test "catalog rejects private fields and invalid conditions even for empty input
         .{ "{\"parent\":1}", error.ExpectedString },
         .{ "[]", error.ExpectedQuery },
     };
-    for (invalid) |case| try testing.expectError(case[1], items(a, snapshot, &modules, 1, "stations", try parse(a, case[0]), null));
+    for (invalid) |case| try testing.expectError(case[1], itemsAt(a, snapshot, &modules, 1, "stations", try parse(a, case[0]), null));
 }
 
 test "selectKeys tracks only the selected local keys and handles nested stable paths" {
@@ -375,8 +513,8 @@ test "sparse keys use producer order, skip misses and cannot bind a reordered dr
     var filtered = try j.copy(a, query);
     try filtered.object.put(a, "field", j.string("height"));
     try filtered.object.put(a, "from", j.int(2));
-    const public = try items(a, snapshot, &modules, 1, "stations", filtered, &directory);
-    try testing.expect(merge.equal(public, try items(a, snapshot, &modules, 1, "stations", filtered, null)));
+    const public = try (try resolve(a, snapshot, &modules, 1, "stations")).select(a, filtered, &directory);
+    try testing.expect(merge.equal(public, try itemsAt(a, snapshot, &modules, 1, "stations", filtered, null)));
     try testing.expectEqual(2, public.array.items.len);
     try testing.expectEqualStrings("k2", try j.str(public.array.items[0], "$id"));
     const leaf = try merge.resolve(a, values, "/rows/30/raw", &directory);

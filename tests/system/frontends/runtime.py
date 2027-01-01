@@ -84,7 +84,7 @@ def appkit(config, owner, key, settings, tmp):
     shutil.copytree(config.sdk, sdk)
     folder = tmp / "test.window"
     folder.mkdir()
-    manifest = dict(name=folder.name, abi=46, title="独立窗口", services=["frontend"],
+    manifest = dict(name=folder.name, abi=49, title="独立窗口", services=["frontend"],
                     frameworks=["AppKit", "Foundation"])
     (folder / "plugin.json").write_text(json.dumps(manifest))
     (folder / "plugin.m").write_text(WINDOW)

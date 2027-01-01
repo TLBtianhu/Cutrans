@@ -378,9 +378,21 @@ def environment_counter(rel, path, info):
             or not isinstance(table.get("id"), str)
             or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", table["id"])
             or type(table.get("revision")) is not int or not 0 <= table["revision"] <= maximum
-            or len(table) != 7 or not all(isinstance(table.get(k), dict)
-                                          for k in ("compositions", "assets", "folders", "plugins"))):
+            or len(table) != 7 + ("memberOrigins" in table)
+            or not all(isinstance(table.get(k), dict)
+                       for k in ("compositions", "assets", "folders", "plugins"))):
         return False
+    if "memberOrigins" in table:
+        origins = table["memberOrigins"]
+        if not isinstance(origins, dict) or not origins:
+            return False
+        for number, choices in origins.items():
+            if number not in table["compositions"] or not isinstance(choices, dict) or not choices:
+                return False
+            for slot, digest in choices.items():
+                if (not re.fullmatch(r"/[^#]+#[a-zA-Z0-9_-]{1,64}", slot)
+                        or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)):
+                    return False
     # A crash or undo can leave unused numbers. Never assume compact numbering.
     issued = int(raw)
     return all(re.fullmatch(r"[1-9][0-9]{0,15}", key) and int(key) < issued

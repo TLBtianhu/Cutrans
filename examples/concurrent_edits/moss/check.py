@@ -11,7 +11,7 @@ import time
 
 DIST = Path(sys.argv[1]).resolve()
 SDK = DIST / "SDK"
-BIN = DIST / "Cutrans 0.46.app/Contents/MacOS"
+BIN = DIST / "Cutrans 0.49.app/Contents/MacOS"
 HEAD = BIN / "cutrans-headless"
 PROOF = Path(os.environ['CUTRANS_PROOF_DIR'])
 sys.path.insert(0, str(SDK))

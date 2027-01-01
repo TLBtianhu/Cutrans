@@ -8,14 +8,14 @@
 
 ## 运行
 
-需要 Python 3.9 或更新版本、Zig 0.17.1 及含签名应用、SDK、SDK 压缩包和 Plugins 的构建 109 发行目录。在 Cutrans 仓库根目录注册一次构建任务，再运行复验脚本。已注册的任务直接执行第二条命令。
+需要 Python 3.9 或更新版本、Zig 0.17.1 及含签名应用、SDK、SDK 压缩包和 Plugins 的构建 116 发行目录。在 Cutrans 仓库根目录注册一次构建任务，再运行复验脚本。已注册的任务直接执行第二条命令。
 
 ```sh
 python3 -B tools/dev_task.py start panel89
 python3 -B tools/dev_task.py run panel89 -- python3 -B examples/workspaces/panel/verify.py
 ```
 
-可在脚本名后提供发行目录的绝对路径。作者独立复验时也可以把本目录复制到自己的工作区，指定已有的空目录作为 `CUTRANS_SCRATCH_DIR` 和 `CUTRANS_PROOF_DIR`，再运行 `python3 -B verify.py "/绝对路径/Cutrans 0.46 · 构建 109"`。脚本只需 SDK 的 pack.py、client.py、示例与相关头文件和校验器，加上签名应用和服务包。不要用 Python 的 `-O` 运行，否则验收断言会被跳过。
+可在脚本名后提供发行目录的绝对路径。作者独立复验时也可以把本目录复制到自己的工作区，指定已有的空目录作为 `CUTRANS_SCRATCH_DIR` 和 `CUTRANS_PROOF_DIR`，再运行 `python3 -B verify.py "/绝对路径/Cutrans 0.49 · 构建 116"`。脚本只需 SDK 的 pack.py、client.py、示例与相关头文件和校验器，加上签名应用和服务包。不要用 Python 的 `-O` 运行，否则验收断言会被跳过。
 
 ## 判定方式
 

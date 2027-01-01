@@ -1,0 +1,16 @@
+{
+  "abi": 49,
+  "name":"arena.rig",
+  "title":"布光表",
+  "requires":["arena.beams"],
+  "projection":"arena.beams",
+  "publish":{"spots":{"path":"/lamps"}},
+  "schema":{"type":"object","fields":{
+    "lamps":{"type":"array","title":"灯位","identity":true,"label":"name",
+      "items":{"type":"object","fields":{
+        "name":{"type":"string","title":"标记"},
+        "percent":{"type":"number","min":0,"max":100,"default":80,"title":"亮度","unit":"%"}
+      }}
+    }
+  }}
+}

@@ -1,4 +1,4 @@
-"""ABI 46 integration via public packer, mock, NanoUI and MCP. Use dev_task.py run."""
+"""ABI 49 integration via public packer, mock, NanoUI and MCP. Use dev_task.py run."""
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
@@ -20,7 +20,7 @@ SRC = ROOT / "examples/async_delivery"
 TILES, RELAY = "demo.tiles34", "demo.relay34"
 SAMPLE = dict(width=96, height=60)
 LARGE = dict(width=1920, height=1080)
-APP = "Cutrans 0.46.app"
+APP = "Cutrans 0.49.app"
 SPACE = "色带测试"
 
 

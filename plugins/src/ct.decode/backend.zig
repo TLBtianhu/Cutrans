@@ -7,7 +7,7 @@ pub const Index = opaque {};
 pub const Media = opaque {};
 pub const Image = opaque {};
 pub const Sample = opaque {};
-pub const Type = enum(c_int) { mov, mp4, wav };
+pub const Type = enum(c_int) { mov, mp4, wav, raw };
 pub const Time = extern struct {
     value: i64 = 0,
     scale: i32 = 0,
@@ -32,6 +32,9 @@ pub const Info = extern struct {
     audio_end: f64,
     direct: bool,
     compressed: bool,
+    // For a file already parsed by the portable kernel, borrow the
+    // backend's immutable copy. It lives as long as this Media.
+    bytes: ?[*]const u8,
 };
 
 pub const Segment = extern struct {

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.tracks.editor",
   "title": "分轨编排编辑器",
   "description": "点选音轨，拖动时间条调整起点。独听只影响当前视图。",

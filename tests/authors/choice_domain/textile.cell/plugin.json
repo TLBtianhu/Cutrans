@@ -1,0 +1,13 @@
+{
+  "abi": 49,
+  "name": "textile.cell",
+  "title": "细胞繁衍",
+  "requires": ["textile.contract"],
+  "implements": {
+    "textile.grid": {
+      "args": {"type":"object","fields":{
+        "generation":{"type":"integer","title":"起始代数","min":0,"max":2147483647,"default":8}
+      }}
+    }
+  }
+}

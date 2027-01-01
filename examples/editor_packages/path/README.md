@@ -14,7 +14,7 @@
 
 ```sh
 python3 -B tools/dev_task.py start paper-recheck
-python3 -B tools/dev_task.py run paper-recheck -- python3 -B examples/editor_packages/path/verify.py "out/releases/Cutrans 0.46 · 构建 109"
+python3 -B tools/dev_task.py run paper-recheck -- python3 -B examples/editor_packages/path/verify.py "out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 脚本在空用户安装三个自作包和公开服务。测试数据与 CTI 随临时目录回收。`path.json` 保存程序、客户端、CTI 和截图的 SHA-256，以及各进程号、双解选择、逐层数据、恢复提示。桌面快照由签名程序的 NanoUI 脚本生成。另一个 MCP 客户端挂接同一桌面视图，对照每层的实际设置和 400 × 400 编辑图摘要。
@@ -27,7 +27,7 @@ python3 -B tools/dev_task.py run paper-recheck -- python3 -B examples/editor_pac
 | 3 号复印 | 1.125 | 朱印、显示折线 | (0.375, 0.625) | (0.25, 0.75) |
 | 4 号叠印 | 1 | 蓝晒、显示折线 | (0.375, 0.8125) | (0.25, 0.875) |
 
-在 0.46 中，先用文件里的 `active` 找到 `entries` 下的当前现场，再改该现场 `trail[1]` 中的取景倍数。缺包时，检查警告的 `entry` 和 `path` 即可区分现场和所在层，`preserved` 表示相应数据是否仍在文档中。
+在 0.49 中，先用文件里的 `active` 找到 `entries` 下的当前现场，再改该现场 `trail[1]` 中的取景倍数。缺包时，检查警告的 `entry` 和 `path` 即可区分现场和所在层，`preserved` 表示相应数据是否仍在文档中。
 
 ## 构建 100 独立接入记录
 

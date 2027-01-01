@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.limiter",
   "title": "限幅器",
   "description": "峰值不超过上限，通常放在总输出最后。",

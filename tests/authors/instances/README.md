@@ -1,6 +1,6 @@
 # 用独立插件复验运行实例
 
-三组案例使用 [0.46 公开 SDK](../../../sdk/docs/Instances.md) 的 ABI 46。先看单个算例的输出和分配，再看不同连接、版本及窗口是否共用同一份实例。
+三组案例使用 [0.49 公开 SDK](../../../sdk/docs/Instances.md) 的 ABI 49。先看单个算例的输出和分配，再看不同连接、版本及窗口是否共用同一份实例。
 
 | 算例 | 要确认的行为 |
 | --- | --- |
@@ -17,7 +17,7 @@ python3 -B tools/dev_task.py run "$task" -- python3 -B tests/authors/instances/e
 python3 -B tools/dev_task.py run "$task" -- python3 -B tests/authors/instances/catalog/replay.py --release "$d"
 ```
 
-[独立验证](check_sdk.py) 用 `pack.py` 打包并检查 8 个包和 3 份换版，再用 `mock.py` 核对 13 组输入。模拟器的 `--memory-budget` 按字节设定可保留的实例总量。积分表按刚够、差 1 字节、零预算三档比较。涟漪分开检查正常借用、私有工作区、分配后失败和零预算。测站检验单项计数 65,535 和 65,536 的分界，以及只够分配控制对象时的回收。每次都核对峰值、分配和释放次数、结束后余量。报告存入任务的 `proof/sdk.json`。
+[独立验证](check_sdk.py) 用 `pack.py` 打包并检查 8 个包和 3 份换版，再用 `mock.py` 核对 13 组输入。模拟器的 `--memory-budget` 按字节设定可保留的实例总量。积分表按刚够、差 1 字节、零预算三档比较。涟漪分开检查正常借用、私有工作区、分配后失败和零预算。测站检验单项计数 65,535 和 65,536 的分界，以及只够分配控制对象时的回收。成功取样时核对峰值、分配和释放次数、结束后余量。注入构造失败时验证错误内容，实际宿主另查释放和下一次重建。报告存入任务的 `proof/sdk.json`。
 
 签名版用 `CUTRANS_INSTANCE_BYTES` 设置保留预算。先核对 `observe(stats=True)` 的输出和实际渲染次数，再读 [runtime.resources](../../../sdk/docs/Runtime.md#运行时资源)。直接命中投影缓存会跳过插件入口。三个案例的实例都通过分配器取得内存，因此 `bytes` 和 `managedBytes` 应相等。调用内的临时分配另见 `scratch`。系统常驻内存还含代码、缓存等，清空实例后不能据此假设进程会立刻释放相同数量的物理页。
 

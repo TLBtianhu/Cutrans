@@ -73,15 +73,15 @@ def check():
     def obj(**fields):
         return dict(type="object", fields=fields)
 
-    provider = dict(abi=46, name="demo.grid", title="Grid",
+    provider = dict(abi=49, name="demo.grid", title="Grid",
                     viewTypes=dict(span=obj(start=dict(type="number"), size=dict(type="number", default=12, min=1))))
-    owner = dict(abi=46, name="demo.field", title="Field", formats={"field.out": {}},
+    owner = dict(abi=49, name="demo.field", title="Field", formats={"field.out": {}},
                  projection="field.out", schema=obj())
     binding = dict(type="demo.grid/span", instance="main")
     body = dict(target="demo.field", title="Plot", pointer=True, schema=obj(on=dict(type="boolean")),
                 bindings=dict(visible=binding, overview=dict(binding, instance="overview")))
     body["as"] = "image"
-    desk = dict(abi=46, name="demo.plot", title="Plot", requires=["demo.grid", "demo.field"],
+    desk = dict(abi=49, name="demo.plot", title="Plot", requires=["demo.grid", "demo.field"],
                 editors={"plot": body})
     checked = []
 

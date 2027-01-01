@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "probe.meter", "title": "选点器", "requires": ["probe.stations"],
+  "abi": 49, "name": "probe.meter", "title": "选点器", "requires": ["probe.stations"],
   "formats": {
     "probe.reading": {"present": "value", "request": {"type": "object", "fields": {
       "order": {"type": "boolean"}, "catalog": {"type": "boolean"},

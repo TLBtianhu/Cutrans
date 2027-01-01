@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.contour",
   "title": "四段动态均衡",
   "description": "每段都能固定增减，也能只在过响时动作。",

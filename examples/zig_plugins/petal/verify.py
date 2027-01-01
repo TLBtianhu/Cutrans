@@ -14,7 +14,7 @@ SOURCE = Path(__file__).resolve().parent
 RELEASE = Path(sys.argv[1]).resolve()
 SERVICES = Path(sys.argv[2]).resolve()
 SDK = RELEASE / "SDK"
-APP = RELEASE / "Cutrans 0.46.app"
+APP = RELEASE / "Cutrans 0.49.app"
 DESKTOP = APP / "Contents/MacOS/cutrans"
 HOST = DESKTOP.with_name("cutrans-headless")
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
@@ -31,7 +31,7 @@ def digest(path):
 
 def setup(root):
     subprocess.run(["codesign", "--verify", "--deep", "--strict", APP], check=True)
-    report = dict(host=digest(HOST), desktop=digest(DESKTOP), sdk=digest(RELEASE / "Cutrans-SDK-0.46.zip"))
+    report = dict(host=digest(HOST), desktop=digest(DESKTOP), sdk=digest(RELEASE / "Cutrans-SDK-0.49.zip"))
     for src, name in [(SDK / "deps/ct.media", "ct.media"), (SOURCE, NAME)]:
         args = [sys.executable, "-B", SDK / "pack.py", src, root / (name + ".cti")]
         if name == NAME:

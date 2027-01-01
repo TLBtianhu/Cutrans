@@ -1,0 +1,8 @@
+{
+  "abi": 49, "name": "lab.balance", "title": "区域亮度矩",
+  "requires": ["lab.sampling"], "link": ["lab.sampling"],
+  "formats": {"lab.moment": {"present": "value"}}, "projection": "lab.moment",
+  "schema": {"type": "object", "fields": {
+    "first": {"type": "integer", "title": "起始行", "min": 0, "max": 767, "default": 128}
+  }}
+}

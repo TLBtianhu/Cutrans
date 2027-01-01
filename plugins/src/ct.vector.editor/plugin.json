@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.vector.editor",
   "title": "矢量动效编辑器",
   "description": "按住可见部件拖动，松手提交整段位移。",

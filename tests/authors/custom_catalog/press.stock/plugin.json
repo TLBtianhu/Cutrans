@@ -1,0 +1,17 @@
+{
+  "abi": 49, "name": "press.stock", "title": "纸张批次",
+  "formats": {
+    "press.stock": {
+      "present": "value",
+      "collections": {
+        "lots": {
+          "title": "批次", "hierarchy": true,
+          "fields": {"gsm": {"type": "integer"}}
+        }
+      },
+      "request": {"type": "object", "fields": {
+        "keys": {"type": "array", "items": {"type": "string"}}
+      }}
+    }
+  }
+}

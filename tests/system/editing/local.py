@@ -36,7 +36,7 @@ def fixtures(tmp):
     # Both packages display the same title. The editor has its own schema,
     # and only the composition owns tracks. A homonym in the form root is
     # deliberately different from the actual parent in "pick".
-    timeline = dict(abi=46, name="test.timeline", title="Studio",
+    timeline = dict(abi=49, name="test.timeline", title="Studio",
                     formats={"test.score": dict(present="value")}, projection="test.score",
                     schema=obj(tracks=rows(clips=rows(notes=rows())), pick=choices(),
                                track=dict(type="string"), result=dict(type="string")),
@@ -47,7 +47,7 @@ def fixtures(tmp):
                         dict(kind="field", path="/pick/clip"),
                         dict(kind="field", path="/pick/note"),
                         dict(kind="action", name="inspect")]))
-    editor = dict(abi=46, name="test.inset", title="Studio", requires=["test.timeline"],
+    editor = dict(abi=49, name="test.inset", title="Studio", requires=["test.timeline"],
                   editors={"canvas": {"target": "test.timeline", "title": "Studio", "as": "image",
                                       "pointer": True, "schema": obj(
                                           zoom=dict(type="integer", default=1), pick=choices(),

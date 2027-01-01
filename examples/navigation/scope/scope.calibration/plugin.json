@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "scope.calibration", "title": "校准脉冲",
+  "abi": 49, "name": "scope.calibration", "title": "校准脉冲",
   "requires": ["ct.media"], "projection": "ct.audio",
   "schema": {"type":"object", "fields": {
     "period": {"title":"周期", "unit":"s", "type":"number", "min":0.005, "max":30, "default":0.625,

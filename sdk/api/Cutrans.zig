@@ -44,6 +44,10 @@ pub const Memory = extern struct {
     external: *const fn (?*anyopaque, usize, u32) callconv(.c) ?*anyopaque,
     retain: *const fn (?*anyopaque, ?*anyopaque) callconv(.c) ?*Storage,
 
+    reportPool: *const fn (*Memory, u64, u64, u64, u32) callconv(.c) void = ignoreReport,
+
+    fn ignoreReport(_: *Memory, _: u64, _: u64, _: u64, _: u32) callconv(.c) void {}
+
     /// Take a separate reference while the original allocation is live.
     pub fn hold(m: *Memory, token: *anyopaque) ?*Storage {
         return m.retain(m.context, token);
@@ -64,7 +68,7 @@ pub const Memory = extern struct {
     }
 
     pub fn account(m: *Memory, bytes: usize, kind: Cost) ?Ticket {
-        return .{ .memory = m, .token = m.external(m.context, bytes, @intFromEnum(kind)) orelse return null };
+        return .{ .memory = m, .token = m.external(m.context, bytes, @backingInt(kind)) orelse return null };
     }
 
     pub fn allocator(m: *Memory) std.mem.Allocator {
@@ -85,7 +89,9 @@ pub const Memory = extern struct {
     }
 };
 
+pub const InstanceStatus = enum(u32) { ok = 0, budget = 1, cancelled = 2, failed = 3, invalid = 4, unavailable = 5 };
 pub const Instance = struct {
+    status: ?*InstanceStatus = null,
     provider: ?String = null,
     kind: String,
     key: []const u8,
@@ -116,16 +122,14 @@ pub fn Pool(comptime T: type, comptime Args: type) type {
             var input = args;
             var options = spec;
             if (@hasDecl(T, "shrink")) options.shrink = shrinkObject;
-            const l = c.acquire(options, if (@sizeOf(Args) == 0) null else &input, create, dropObject) orelse return null;
+            const l = c.acquire(options, if (@sizeOf(Args) == 0) null else @ptrCast(&input), create, dropObject) orelse return null;
             return .{ .lease = l, .item = @ptrCast(@alignCast(l.object)) };
         }
         pub fn release(b: Self) void {
             b.lease.release();
         }
         fn create(arg: ?*anyopaque, mem: *Memory) callconv(.c) ?*anyopaque {
-            const params: Args = if (Args == void)
-                {}
-            else if (@sizeOf(Args) == 0)
+            const params: Args = if (Args == void) {} else if (@sizeOf(Args) == 0)
                 .{}
             else
                 @as(*const Args, @ptrCast(@alignCast(arg.?))).*;
@@ -154,11 +158,103 @@ pub const Buffer = struct {
     bytes: []u8,
 };
 
-/// For pending jobs pass the scratch memory pointer separately through join.
-/// Write the dedicated output before completion. Never pass the Call itself.
+/// A shared public declaration. Pass the full C function type, including
+/// *CT when required. Only the remaining arguments are visible at invoke.
+pub fn Function(comptime package: [:0]const u8, comptime entry: [:0]const u8, comptime Prototype: type) type {
+    if (@typeInfo(Prototype) != .@"fn") @compileError("ct.Function expects a function type");
+    const info = @typeInfo(Prototype).@"fn";
+    if (!std.meta.eql(info.attrs.@"callconv", std.lang.CallingConvention.c) or info.attrs.varargs or info.is_generic)
+        @compileError("ct.Function expects a fixed callconv(.c) prototype");
+    if (package.len == 0 or entry.len == 0 or std.mem.findScalar(u8, package, 0) != null or std.mem.findScalar(u8, entry, 0) != null)
+        @compileError("ct.Function expects a package or interface and a symbol without embedded NUL");
+    if (package[0] == '@') @compileError("declare the interface without @ and use selected(c)");
+    const types = @typeInfo(std.meta.ArgsTuple(Prototype)).@"struct".field_types;
+    const contextual = types.len != 0 and types[0] == *CT;
+    const inputs = types[@intFromBool(contextual)..];
+    for (inputs) |T| {
+        const Arg = if (@typeInfo(T) == .optional) @typeInfo(T).optional.child else T;
+        if (@typeInfo(Arg) == .pointer and @typeInfo(Arg).pointer.child == CT)
+            @compileError("a CT parameter must be the first argument and have type *ct.CT");
+    }
+    return struct {
+        pub const Args = @Tuple(inputs);
+        pub const Result = info.return_type.?;
+        pub const Dynamic = Bound(false);
+        pub const Linked = Bound(true);
+
+        /// Use in a comptime block on the provider side.
+        pub fn implement(comptime implementation: *const Prototype) void {
+            @export(implementation, .{ .name = entry });
+        }
+
+        pub fn dynamic(c: Call) ?Dynamic {
+            return resolve(c, package);
+        }
+
+        /// The first name identifies an interface selected by this action.
+        pub fn selected(c: Call) ?Dynamic {
+            if (Prototype != fn (*CT, Value, Value) callconv(.c) Value)
+                @compileError("selected expects fn (*ct.CT, ct.Value, ct.Value) callconv(.c) ct.Value");
+            return resolve(c, "@" ++ package);
+        }
+
+        fn resolve(c: Call, provider: String) ?Dynamic {
+            const binding = c.bind(provider, entry) orelse return null;
+            return .{
+                .target = binding.function(*const Prototype),
+                .context = if (contextual) binding.call.raw else {},
+            };
+        }
+
+        pub fn linked(c: Call) ?Linked {
+            return .{
+                .context = if (contextual) (c.linked(package) orelse return null).raw else {},
+                .target = {},
+            };
+        }
+
+        /// Direct linked call with no host callback.
+        pub fn pure(args: Args) Result {
+            if (contextual) @compileError("a function taking *ct.CT requires a bound call");
+            return @call(.auto, @extern(*const Prototype, .{ .name = entry }), args);
+        }
+
+        fn Bound(comptime direct: bool) type {
+            return struct {
+                context: if (contextual) *CT else void,
+                target: if (direct) void else *const Prototype,
+
+                pub fn invoke(self: @This(), args: Args) Result {
+                    // Keep the externally linked symbol visible to the optimizer
+                    // even if a bound call is passed through another function.
+                    const target = if (direct) @extern(*const Prototype, .{ .name = entry }) else self.target;
+                    if (contextual) return @call(.auto, target, .{self.context} ++ args);
+                    return @call(.auto, target, args);
+                }
+            };
+        }
+    };
+}
+
+/// Low-level binding for code that manages the function prototype itself.
+pub const Binding = struct {
+    call: Call,
+    address: *anyopaque,
+
+    pub fn function(self: Binding, comptime F: type) F {
+        return @ptrCast(@alignCast(self.address));
+    }
+
+    pub fn invoke(self: Binding, comptime F: type, args: anytype) @typeInfo(@typeInfo(F).pointer.child).@"fn".return_type.? {
+        return @call(.auto, self.function(F), .{self.call.raw} ++ args);
+    }
+};
+
 pub const Call = struct {
     raw: *CT,
 
+    /// For pending jobs pass the scratch memory pointer separately through join.
+    /// Write the dedicated output before completion. Never pass the Call itself.
     pub fn memory(c: Call) *Memory {
         return @ptrCast(c.raw.memory);
     }
@@ -170,7 +266,7 @@ pub const Call = struct {
     /// Borrow until release or the end of this synchronous call. See Instances.md.
     pub fn acquire(c: Call, spec: Instance, arg: ?*anyopaque, create: *const fn (?*anyopaque, *Memory) callconv(.c) ?*anyopaque, destroy: *const fn (?*anyopaque, *Memory) callconv(.c) void) ?Lease {
         var handle_ptr: ?*anyopaque = null;
-        const token = c.raw.acquireInstance.?(c.raw, spec.provider, spec.kind, spec.key.ptr, spec.key.len, @backingInt(spec.mode), spec.hint_bytes, arg, @ptrCast(create), @ptrCast(destroy), if (spec.shrink) |f| @ptrCast(f) else null, &handle_ptr) orelse return null;
+        const token = c.raw.acquireInstance.?(c.raw, spec.provider, spec.kind, spec.key.ptr, spec.key.len, @backingInt(spec.mode), spec.hint_bytes, arg, @ptrCast(create), @ptrCast(destroy), if (spec.shrink) |f| @ptrCast(f) else null, &handle_ptr, if (spec.status) |s| @ptrCast(s) else null) orelse return null;
         return .{ .raw = c.raw, .token = token, .object = handle_ptr.? };
     }
 
@@ -384,12 +480,36 @@ pub const Call = struct {
         return c.raw.store.?(c.raw, title, bytes);
     }
 
+    /// True only during a file export. Return the original values from ct_action.
+    pub fn exporting(c: Call) bool {
+        return c.raw.outputWrite != null;
+    }
+
+    /// Synchronous write at an absolute byte offset. The host owns the file.
+    pub fn outputWrite(c: Call, name: String, offset: u64, bytes: []const u8) bool {
+        const write = c.raw.outputWrite orelse return false;
+        return write(c.raw, name, offset, bytes.ptr, bytes.len) != 0;
+    }
+
+    /// Drop this chunk's values, sampled projections and leases. The original
+    /// values, args, request and call allocator survive. See docs/Output.md.
+    pub fn outputReset(c: Call) bool {
+        const reset = c.raw.outputReset orelse return false;
+        return reset(c.raw) != 0;
+    }
+
     pub fn file(c: Call, package: ?String, path: String) ?String {
         return c.raw.file.?(c.raw, package, path) orelse return null;
     }
 
-    pub fn symbol(c: Call, package: String, entry: String) ?*anyopaque {
-        return c.raw.symbol.?(c.raw, package, entry);
+    pub fn bind(c: Call, package: String, entry: String) ?Binding {
+        var bound: ?*CT = null;
+        const address = c.raw.symbol.?(c.raw, package, entry, @ptrCast(&bound)) orelse return null;
+        return .{ .call = .{ .raw = bound orelse return null }, .address = address };
+    }
+
+    pub fn linked(c: Call, package: String) ?Call {
+        return .{ .raw = c.raw.linked.?(c.raw, package) orelse return null };
     }
 
     /// Check this call without changing job progress. Workers use CTCompletion.

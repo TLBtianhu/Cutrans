@@ -1,7 +1,8 @@
 """Isolated test of packaged GSV5, optional adapters and accepted playback.
 
 Use --release with a frozen Cutrans release containing SDK and the app.
---packages points to installed packages, including local ct.speech.models.
+--packages points to signed packages. Supply --models with a local files/
+directory to make a fresh model package, or include it in --packages.
 --binary-dir, --runtime, --speech allow a quick preflight before freezing.
 Nothing is sent to an external server. No personal voices are used.
 """
@@ -17,6 +18,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+import voice_instances as v
 
 ROOT = Path(__file__).resolve().parents[3]
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
@@ -59,7 +62,7 @@ def fixture(tmp, name, title, exports, payload):
     src = tmp / ("src-" + name)
     files = src / "files"
     files.mkdir(parents=True)
-    spec = dict(abi=46, name=name, title=title, requires=["ct.speech"], exports=exports)
+    spec = dict(abi=49, name=name, title=title, requires=[v.ASSETS], exports=exports)
     (src / "plugin.json").write_bytes(pack.encode(spec))
     for f, data in payload.items():
         (files / f).parent.mkdir(parents=True, exist_ok=True)
@@ -74,32 +77,47 @@ def package_adapter(tmp, file, name, title):
     return fixture(tmp, name, title, exports, {file.name: file.read_bytes()})
 
 
+def model_path(args, tmp):
+    if args.models:
+        return v.package(tmp, args.release / "Plugins", v.MODELS, v.ASSETS, {
+            key: dict(format="ct.speech.gsv5", title=f"GSV5 {key.title()}", path="speech")
+            for key in ("turbo", "dev")
+        }, args.models)
+    source, = (args.packages / v.MODELS).glob("*/package.json")
+    return source.parent
+
+
 def run(args, tmp):
     if args.release:
         sys.path.insert(0, str(args.release / "SDK"))
-        bindir = args.release / "Cutrans 0.46.app/Contents/MacOS"
+        bindir = args.release / "Cutrans 0.49.app/Contents/MacOS"
     else:
         sys.path.insert(0, str(ROOT / "sdk"))
         bindir = args.binary_dir
-    from client import Client, install_services
-    model = next((args.packages / "ct.speech.models").glob("*/package.json")).parent
+    from client import Client, ToolError, install_services
+    model = model_path(args, tmp)
     samples = next(((SCRATCH/"public/Packages" if args.speech else args.packages) / "ct.speech.samples").glob("*/package.json")).parent
     if args.speech:
         sys.path.insert(0,str(ROOT / "tools"))
         from plugins.profile_root import plugin
-        for name, cti in (("ct.speech",SCRATCH/"ct.speech.cti"),("ct.tts",SCRATCH/"ct.tts.cti"),
-                          ("ct.media", SCRATCH/"bank-cti/ct.media.cti")):
+        for name in ("ct.media", "ct.mlx", "ct.speech", v.ASSETS, v.ASR, v.GSV, "ct.tts"):
+            cti = SCRATCH / (name + ".cti")
             # Keep any APFS clone metadata changes local to this run.
             copy = tmp / cti.name
             copy.write_bytes(cti.read_bytes())
-            plugin(tmp,copy,args.speech if name=="ct.speech" else None)
+            plugin(tmp, copy, args.speech.parent / name if name in ("ct.mlx", v.ASR, v.GSV) else None)
         root = tmp/"Packages"
     else:
         root = args.packages
-    declaration = next((root / "ct.speech").glob("*/ct.speech.cti"))
+    declaration = next((root / v.ASSETS).glob("*/ct.speech.assets.cti"))
     api = tmp / "speech-api"
     api.mkdir()
-    (api / "plugin.json").write_text(json.loads(declaration.read_bytes())["manifest"])
+    if args.release:
+        contract = (args.release / "Plugins/Schemas/ct.speech.assets/plugin.json").read_bytes()
+    else:
+        decl = json.loads(json.loads(declaration.read_bytes())["manifest"])
+        contract = json.dumps({k:decl[k] for k in ("abi", "name", "title", "formats")}).encode()
+    (api / "plugin.json").write_bytes(contract)
     profile=tmp/"home"
     tune=tmp/"adapter.safetensors"
     probe_adapter(tune)
@@ -132,7 +150,9 @@ def run(args, tmp):
     def call(tool,**params):
         return c.call(tool,space=space,**params)
     def choices(path):
-        return [r["value"] for r in call("candidates",id=voice,action="synthesize",path=path)["items"] if r["value"]]
+        response = call("candidates", id=voice, action="synthesize", path="/options" + path,
+                        args=dict(provider=v.GSV))
+        return [r["value"] for r in response["items"] if r["value"]]
     def snapshot():
         return call("read",id=voice)
     def audio(job=None, *, whole=False):
@@ -151,9 +171,11 @@ def run(args, tmp):
         peak=max(abs(v) for v, in struct.iter_unpack("<f",pcm))
         assert 1e-5<peak<1.01
         return sha256(pcm).hexdigest()
-    def generate(model,adapter="",want_error="",sample=None):
+    def generate(model,adapter="",want_error="",sample=None,*,recording=0,said=""):
         start=time.monotonic()
-        args=dict(segment="one",sample=sample or report["voices"][0],model=model,adapter=adapter)
+        sample = sample if sample is not None else report["voices"][0]
+        options = dict(sample=sample, model=model, adapter=adapter, recording=recording, said=said)
+        args = dict(provider=v.GSV, segment="one", options=options)
         job=call("job.start",id=voice,name="synthesize",args=args)["job"]
         while (s:=call("job.status",job=job))["status"] in ("queued","running"):
             if time.monotonic()-start>150:
@@ -170,10 +192,14 @@ def run(args, tmp):
         call("job.commit",job=job)
         row=snapshot()["value"]["segments"][0]
         recipe=json.loads(row["recipe"])
-        assert recipe["model"]==model and recipe["sample"]==args["sample"] and recipe["adapter"]==adapter
+        assert row["provider"] == recipe["provider"] == v.GSV
+        assert recipe["model"] == model and recipe["sample"] == sample and recipe["adapter"] == adapter
+        assert recipe["recording"] == recording and recipe["said"] and recipe["sampleDigest"]
+        if said:
+            assert recipe["said"] == said
         assert recipe["adapterDigest"]==(adapter_digest if adapter else "")
         trace=dict(seconds=round(time.monotonic()-start,3),model=model,adapter=adapter,pcm=audio(),preview=preview,
-                   fullPcm=audio(whole=True), fullPreview=full_preview)
+                   fullPcm=audio(whole=True), fullPreview=full_preview, recording=recording, writtenText=bool(said))
         assert trace["pcm"]==preview
         assert trace["fullPcm"]==full_preview
         print(trace,flush=True)
@@ -185,7 +211,7 @@ def run(args, tmp):
         raise ValueError("外部宿主请用 --services 指定独立服务包目录")
     install_services(bindir / "cutrans-headless", profile, services, env=client().env)
     with client() as c:
-        for package in ("ct.media","ct.speech","ct.tts"):
+        for package in ("ct.media", "ct.mlx", "ct.speech", v.ASSETS, v.ASR, v.GSV, "ct.tts"):
             src=next((root/package).glob("*/package.json")).parent
             c.call("install",path=str(src))
         c.call("env.create",environment=title)
@@ -204,7 +230,28 @@ def run(args, tmp):
         assert snapshot()==original
         assert len(report["voices"])==4 and len(report["models"])==2 and len(report["adapters"])==2,report
         quick="ct.speech.models/turbo"
+        try:
+            call("job.start", id=voice, name="synthesize", args=dict(provider=v.GSV,
+                 options=dict(model="", sample=report["voices"][0])))
+        except ToolError as exc:
+            report["emptyModel"] = exc.payload["err"]
+            assert report["emptyModel"] == "RequiredSelection" and "model" in str(exc)
+        else:
+            raise AssertionError("未选模型时不应自动套用默认模型")
+        assert snapshot() == original
         first=generate(quick)
+        # An asset may supply the same audio as a resource. Only an empty
+        # transcript should cause the engine to call the recognizer.
+        info = samples / "files/AISHELL-3" / report["voices"][0].split("/")[1]
+        clip = json.loads((info / "voice.json").read_bytes())["samples"][0]
+        asset = call("asset.import", path=str(info / clip["path"]))["id"]
+        generate(quick, recording=asset, want_error="只能选一项")
+        duplicate = generate(quick, sample="", recording=asset, said=clip["text"])
+        assert duplicate == first
+        assert {e["provider"] for e in c.call("runtime.resources", instances="all")["entries"]} == {v.GSV}
+        generate(quick, sample="", recording=asset)
+        report["recognition"] = sorted({e["provider"] for e in c.call("runtime.resources", instances="all")["entries"]})
+        assert report["recognition"] == ["ct.mlx", v.ASR, v.GSV]
         second=generate(quick,"probe.adapt/main")
         assert first!=second,"LoRA 没有影响输出"
         generate(quick,"probe.wrong/main","微调")
@@ -218,12 +265,14 @@ def run(args, tmp):
     app_env=client().env
     for theme in ("dark","light"):
         variant = "turbo" if theme=="dark" else "dev"
-        choice = "argument/synthesize/option/model/ct.speech.models%2F" + variant
-        script=["id:tab/inspector","id:action/synthesize",f"targets:{tmp}/form.json",
-                "id:argument/synthesize/field/sample", "id:argument/synthesize/option/sample/ct.speech.samples%2Faishell3_0011",
-                "id:argument/synthesize/field/adapter", "id:argument/synthesize/option/adapter/probe.adapt%2Fmain",
-                "id:argument/synthesize/field/model", "id:"+choice,
-                "id:argument/synthesize/field/model", f"targets:{tmp}/options.json"]
+        choice = "argument/synthesize/option/options/model/ct.speech.models%2F" + variant
+        script=["id:tab/inspector","id:action/synthesize",
+                "id:argument/synthesize/field/provider", f"id:argument/synthesize/option/provider/{v.GSV}",
+                f"targets:{tmp}/form.json",
+                "id:argument/synthesize/field/options/sample", "id:argument/synthesize/option/options/sample/ct.speech.samples%2Faishell3_0011",
+                "id:argument/synthesize/field/options/adapter", "id:argument/synthesize/option/options/adapter/probe.adapt%2Fmain",
+                "id:argument/synthesize/field/options/model", "id:"+choice,
+                "id:argument/synthesize/field/options/model", f"targets:{tmp}/options.json"]
         cmd=[bindir/"cutrans","--studio","--silent","--environment",title,"--id",str(voice),
              "--nanoui-"+theme,f"--nanoui-snapshot={PROOF}/tts-{theme}.png","--nanoui-script="+";".join(script)]
         status=subprocess.run(cmd,cwd=tmp,env=app_env,capture_output=True,timeout=70)
@@ -243,7 +292,8 @@ def run(args, tmp):
         generate("probe.malformed/turbo",want_error="模型")
         assert snapshot()["revision"]==rev and audio()==last
     with client() as c:
-        for name in ("ct.speech.models","ct.speech.samples","probe.adapt","probe.wrong","probe.malformed"):
+        for name in (v.MODELS, "ct.speech.samples", "probe.adapt", "probe.wrong", "probe.malformed",
+                     v.GSV, v.ASSETS, v.ASR, "ct.mlx"):
             c.call("uninstall",plugin=name)
         space=c.call("open",environment=title)["space"]
         assert snapshot()["revision"]==rev
@@ -256,7 +306,7 @@ def run(args, tmp):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
-    for k in ("release","binary-dir","runtime","speech","packages","services"):
+    for k in ("release","binary-dir","runtime","speech","packages","services","models"):
         p.add_argument("--"+k,type=lambda s:Path(s).resolve(),required=k=="packages")
     args=p.parse_args()
     with tempfile.TemporaryDirectory(dir=SCRATCH) as tmp:

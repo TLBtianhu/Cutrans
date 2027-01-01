@@ -1,0 +1,18 @@
+{
+  "abi": 49,
+  "name": "atelier.patter",
+  "title": "逐字拟声",
+  "requires": ["ct.speech", "atelier.vocal"],
+  "implements": {
+    "ct.speech.synthesis": {
+      "args": {
+        "type": "object",
+        "fields": {
+          "syllableMs": {"type":"integer", "title":"每字时长", "unit":"ms", "min":40, "max":300, "default":90},
+          "grain": {"type":"resource", "title":"音色", "format":"atelier.vocal.grain"},
+          "gate": {"type":"resource", "title":"收声", "format":"atelier.vocal.gate"}
+        }
+      }
+    }
+  }
+}

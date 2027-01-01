@@ -9,30 +9,23 @@ fn f(n: anytype) f64 {
     return @floatFromInt(n);
 }
 
-pub fn create(c: Call, rate: u32, frames: usize) ?ct.Buffer {
-    if (frames == 0 or frames > max_seconds * rate) return null;
-    const n: u32 = @intCast(frames * 2);
+pub fn wrap(c: Call, take: V) V {
+    const rate_value = c.get(take, "rate");
+    const hz = c.scalar(rate_value);
+    if (c.kind(rate_value) != ct.abi.CT_NUMBER or !std.math.isFinite(hz) or
+        hz < 8000 or hz > 192000 or @trunc(hz) != hz) return c.fail("发声插件返回的采样率须为 8000 到 192000 Hz 的整数");
+    const rate: u32 = @intFromFloat(hz);
+    const pcm = c.get(take, "pcm");
+    if (c.kind(pcm) != ct.abi.CT_BYTES) return c.fail("发声插件须返回 PCM 字节缓冲");
+    const bytes = c.data(pcm) orelse return c.fail("发声插件未返回音频数据");
+    if (bytes.len == 0 or bytes.len % 2 != 0 or bytes.len / 2 > max_seconds * rate)
+        return c.fail("发声插件须返回非空且不超过 600 秒的单声道 PCM16 数据");
+    const n: u32 = @intCast(bytes.len);
     const buf = c.buffer(44 + n) orelse return null;
     const header = [_]u32{ 0x46464952, n + 36, 0x45564157, 0x20746d66, 16, 0x00010001, rate, 2 * rate, 0x00100002, 0x61746164, n };
     @memcpy(buf.bytes[0..44], std.mem.asBytes(&header));
-    return buf;
-}
-extern "c" fn lrintf(f32) c_long;
-pub fn normalized(c: Call, pcm: []const f32) V {
-    var peak: f32 = 0;
-    for (pcm) |x| peak = @max(peak, @abs(x));
-    var first: usize = 0;
-    var last = pcm.len;
-    while (first < last and @abs(pcm[first]) < peak * 0.004) first += 1;
-    while (last > first and @abs(pcm[last - 1]) < peak * 0.004) last -= 1;
-    // Keep 30 ms at the beginning and 75 ms at the end.
-    first -|= 1440;
-    last = @min(pcm.len, last + 3600);
-    const gain: f32 = if (peak > 1e-4) @min(4, 0.85 / peak) else 1;
-    const out = create(c, 48000, last - first) orelse return c.fail("分配配音素材失败");
-    const samples = std.mem.bytesAsSlice(i16, out.bytes[44..]);
-    for (samples, pcm[first..last]) |*dest, x| dest.* = @intCast(lrintf(32767 * std.math.clamp(x * gain, -1, 1)));
-    return out.value;
+    @memcpy(buf.bytes[44..], bytes);
+    return buf.value;
 }
 pub fn arrange(c: Call, v: V, args: V) V {
     const input = c.get(v, "segments");

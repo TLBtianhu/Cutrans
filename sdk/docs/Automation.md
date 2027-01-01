@@ -18,7 +18,7 @@ cutrans --studio --environment "演示" --silent \
 | `id:menu/inspectors/desk.dial/strip` | `inspectors` | `option` | `choose` 选用已安装的指定编辑器 |
 | `id:job/<任务键>/discard` | `tasks` | `button` | `discard` 丢弃该任务 |
 
-插件和编辑器使用完整技术名称，合成使用当前环境里的数字编号。编号从 MCP 的 `create` 返回值或 `state` 中读取，重命名、筛选、窗口大小和列表次序都不会改变它。复制到新环境后要重新取得编号。任务键来自当前会话的 `job.start` 或 `job.list`，同一行的其他动作包括 `preview`、`commit`、`cancel`，具体取决于任务状态。
+插件和编辑器使用完整技术名称，合成使用当前环境里的数字编号。编号从 MCP 的 `create` 返回值或 `state` 中读取，重命名、筛选、窗口大小和列表次序都不会改变它。复制到新环境后要重新取得编号。任务键来自当前会话的 `job.start`、[`runtime.prepare`](Preparation.md) 或 `job.list`。同一行的可用动作取决于任务状态。准备完成后，静态文本 `prepare/<任务键>` 显示计时，可用 `job/<任务键>/discard` 移除记录。只有待采纳的结果才有预览和采纳按钮。
 
 `--nanoui-script` 按分号顺次执行，每一步重新读取第一个窗口当前的控件树。新建一份刻度盘写作 `id:composition/new;id:plugin/demo.dial`。筛选后只能激活仍显示且可操作的控件。要切换单合成检查器的编辑器，先打开菜单，再选择菜单项，例如 `click:编辑器;id:menu/inspectors/desk.dial/strip`。编辑器键中的斜杠保留原样。
 
@@ -44,7 +44,7 @@ cutrans --studio --environment "演示" --silent \
 在发行目录里运行以下示例。将「演示」和 `composition/2` 换成实际环境名与合成编号。离屏快照默认浅色，深色加 `--nanoui-dark`。真实窗口跟随系统外观。快照像素尺寸随屏幕倍率变化，指针坐标始终按窗口左上角起算的点数填写。
 
 ```sh
-"Cutrans 0.46.app/Contents/MacOS/cutrans" --studio --silent --environment "演示" \
+"Cutrans 0.49.app/Contents/MacOS/cutrans" --studio --silent --environment "演示" \
   --nanoui-dark --nanoui-snapshot="$PWD/窗口.png" \
   --nanoui-script="resize:1000x680;id:composition/2;targets:$PWD/可见目标.json"
 ```
@@ -54,6 +54,7 @@ cutrans --studio --environment "演示" --silent \
 - 单键用 `key:`，组合键用 `chord:`。整段替换 CUT 可以用 `id:tab/cut;id:cut/text;chord:cmd+a;type:{"amount":0.57};id:cut/commit`。示例适用于只有 amount 的逻辑，实际写入要保留需要的字段和稳定键。全选作用于当前焦点输入框，`type:` 会替换选中内容。脚本用分号分隔动作，输入本身含分号时可改用 MCP 的 write。
 - 桌面用 `id:studio/undo`、`id:studio/redo`，检查器用 `id:inspector/undo`、`id:inspector/redo`。舞台的动作有 `id:stage/previous`、`id:stage/next`、`id:stage/aspect`、`id:stage/backdrop`（仅切换[预览衬底](Appearance.md)）。用 `id:transport/play` 播放，来源窗口或已共享控制的跟随者可用 `id:transport/pause` 暂停整条流。归零用 `id:transport/reset`，跳转用 `id:transport/seek`。
 - `id:transport/follow` 跟随已有播放。只有一个候选时直接跟随，多个候选时在菜单中选择。默认只读进度，`id:transport/share` 开启共享控制，`id:transport/readOnly` 恢复只读。`id:transport/detach` 脱离跟随，来源继续播放。先读当前可用的动作，再按实际目标操作。
+- 对可试听的目标，先用 `transport/seek` 定位起点，再在 `transport/length` 输入时长（秒）或整数采样帧数加 `f`。例如 `0.3` 和 `14400f` 都代表 14,400 帧。点击 `id:transport/audition` [试听指定长度](Monitoring.md#定长试听)，仍可用 `id:transport/pause` 随时取消。
 - 嵌套列表里用稳定的行键。例子包括 `id:row/zones/@north/stands/@front`、`id:list/up/zones/@north/stands` 和 `id:field/zones/@north/stands/@front/level`。列表操作还有 `down`、`add`、`remove`。复位用 `reset/字段路径`，动作入口用 `action/动作名`。引用的来源用 `source/字段路径`，素材菜单打开后用 `import/字段路径`。复位只在值偏离默认时存在。选项始终用存储值而不是标题，例如 `option/chain/@a/effect/eq`。打开菜单后再选择 `option/字段路径/候选键`。视图字段以 `view/` 开头，动作参数以 `argument/动作名/` 开头。以 `targets:` 返回的完整标识为准。
 
 MCP 的 `pointer` 使用此前观察编号对应的图像坐标。不要把窗口坐标直接带进 `pointer`，也不要从屏幕尺寸猜合成坐标。
@@ -63,6 +64,40 @@ MCP 的 `pointer` 使用此前观察编号对应的图像坐标。不要把窗�
 更多入口包括 `studio/home`、`studio/plugins`、`studio/workspace`、`studio/newWindow`，`tab/stage`、`tab/inspector`、`tab/cut`、`tab/organize`、`tab/tasks`，`environment/环境名`、`composition/search`、`composition/rename`、`composition/duplicate`、`composition/delete`，`stage/views`、`stage/back`、`transport/ruler`、`transport/wider`、`transport/closer`，`sidebar/group`、`stage/import`，`cut/text`、`cut/commit`、`cut/reload`。舞台工具条上的字段用 `view/field/字段` 和 `view/option/字段/值`，其余字段先用 `view/inspector/more` 展开。面板里的画布用 `canvas/编辑器键` 移到舞台上编辑。在脚本中加前缀 `id:`。不需要猜测未展开菜单中有哪些控件。
 
 选择依赖其他字段时，目标含来源。例如 `id:option/cue/stand:/zones/@north/stands/front` 指向 north 的 front 灯架，`id:option/clip:#7/notes/key` 指向 7 号来源 notes 集合的 key。替换来源后，要重新列出目标。不要用旧界面上的键编辑新来源。
+
+## 查看值投影的完整字段
+
+合成的投影格式声明 `present:"value"` 时，检查器下方的结果栏最多摘要显示三个字段。独立检查器和编辑空间中的检查器都可点「展开」，按当前合成、修订和取样条件重新读取。结果页只读，关闭后回到原来的参数页。拖动中的预览要先结束手势。
+
+```sh
+--nanoui-script="live:0.4;id:result/expand;live:0.4;id:result/last;targets:$PWD/末尾.json;id:result/close"
+```
+
+长字段自动换行。用 `result/first` 和 `result/last` 直接跳到整份结果的首尾，长结果用 `result/previous` 和 `result/next` 前后翻页。每页只排版当前范围，翻页沿用同一次观察。作品或取样位置改变后，检查器重新观察并从头展示。`result/line/<序号>` 只对应本页在当前宽度下的可见文本行，改作品仍按逻辑字段的稳定路径操作。画布上方「视图」菜单里的「结果」也可以单独显示数据。
+
+### 用 MCP 逐段读同一个结果
+
+普通 `observe` 返回完整的 `value`。只要其中一段时，在顶层传 `valueRange`，回复改为给出 `result` 编号和 `valueRange`。这只改变交付方式，插件仍按原 `request` 计算一次完整的值。只适用于值投影，不能同时传 `delivery`、`targetQuery`、`editor` 或 `preview`。例如先取开头，再沿用原编号读取下一段。
+
+```python
+first = c.call("observe", space=s, id=i, request={}, valueRange={"limit": 4096})
+key = dict(space=s, result=first["result"])
+try:
+    page = first["valueRange"]
+    while True:
+        print(page["text"], end="")
+        if page["nextOffset"] == page["totalBytes"]:
+            break
+        reply = c.call("value.read", **key, valueRange={"offset": page["nextOffset"], "limit": 4096})
+        assert reply["revision"] == first["revision"]
+        page = reply["valueRange"]
+finally:
+    c.call("value.release", **key)
+```
+
+`offset` 和 `nextOffset` 是两空格缩进 JSON 的 UTF-8 字节位置，从零开始。两者之间的左闭右开范围就是 `text`。`totalBytes` 是全文字节数。`offset` 默认零，等于总长时返回空串，越界或落在字符内部时报 `InvalidValueRange`。`limit` 默认 16,384 B，可取 4 至 65,536 B。遇到跨界字符会提前结束本段，续读要用返回的 `nextOffset`，不要按字符数推算。一段文字可能只包含半个 JSON 字段，拼齐后再解析。
+
+结果只属于原连接、原空间。即使作品在翻页前已修改，`value.read` 仍从原观察读取。归还、断线、关空间或保留池淘汰后，再读会报 `MissingResult`，此时应重新观察并从头读取。运行时对分段结果最多保留 128 份、合计 96 MiB，超出时先移除最早的结果。单份超过 96 MiB 会报 `ValueTooLarge`。读取小范围能减少每次传输和排版的开销，首次观察仍要生成整份文字。
 
 ## 定位画布
 
@@ -163,8 +198,37 @@ if r["pointer"] and not r["preview"] and r["observation"] > 0:
 
 ## 证明编辑发生在慢回调期间
 
-先让窗口写出 `targets` 文件，外部测试程序等文件出现，再建立各自独立的 attach 连接。脚本用 `live` 给这些操作留出时间。插件测试版在回调入口和出口分别记录一次时间，记录写到标准错误流，勿写入作品。测试程序用同一时钟核对，另一连接实际读到新值和修订的时刻应在两个记录之间。脚本预留的等待时间不能计为单次编辑延迟。仅看最终截图无法证明操作发生在回调内。
+要在指定步骤把操作交给另一条连接，使用 [automation.Pause](../automation.py)。传入已有的临时目录，每个同步点建一份 Pause。例如在外部提交完成前让桌面保持当前草稿。
+
+```python
+from automation import Pause
+gate = Pause(tmp, timeout=30)
+script = ";".join([*enter_draft, gate.step, "id:cut/commit"])
+proc = subprocess.Popen([*desktop_args, "--nanoui-script=" + script,
+                         "--nanoui-snapshot=" + str(tmp / "done.png")], env=env)
+gate.wait(proc)
+try:
+    with Client(host, home=home, mode="attach") as c:
+        edit_other_row(c)
+finally:
+    gate.resume()
+assert proc.wait(timeout=30) == 0
+```
+
+`sync:秒数,新目录绝对路径` 只用于离屏脚本。桌面执行到这里时独占创建目录，继续运行事件循环，看到目录内的 `resume` 文件才执行下一步。脚本超时返回 `SyncTimeout`，复用旧目录会报错。完成的条件是已到达该步骤。需要核对内容和修订时仍要读回。进程退出后由外部程序清理整个临时目录。
+
+如果还要核对操作是否发生在一个慢回调执行期间，插件测试版在回调入口和出口分别记录一次时间，记录写到标准错误流，勿写入作品。测试程序用同一时钟核对，另一连接实际读到新值和修订的时刻应在两个记录之间。脚本预留的等待时间不能计为单次编辑延迟。仅看最终截图无法证明操作发生在回调内。
 
 ## 现场管理
 
 在视图文件面板选择 `viewFiles/entries`，通过 `viewFiles/entry` 输入新名称，`viewFiles/store` 建立当前副本。已有现场可使用 `viewFiles/recall/现场名`、`viewFiles/editEntry/现场名`、`viewFiles/default/现场名`、`viewFiles/via/现场名`。路径绑定需要先进入来源。忘记非当前现场依次选 `viewFiles/forgetEntry/现场名` 与 `viewFiles/confirmForget/现场名`。先查询实际窗口的 targets，核对显示名与现场。
+
+## 查看完整错误
+
+窗口底部只容得下一行时，点错误旁的「详情」查看完整诊断。打开环境失败用 `studio/diagnostic`，提交 CUT 草稿失败用 `cut/diagnostic`，检查器和整理页分别用 `inspector/diagnostic` 和 `organize/diagnostic`。详情会随窗口宽度换行。上下滚动或用 `diagnostic/first`、`diagnostic/last` 跳到首尾。用 `diagnostic/close` 返回，草稿仍可继续修改。查看和关闭都不会重试提交。
+
+例如打开环境时遇到[来源成员失效](Environments.md)，可用 `id:studio/diagnostic;id:diagnostic/last;targets:绝对路径` 核对末尾的来源和可选项。`diagnostic/line/<序号>` 的 `value` 是该行文字，序号随换行变化。程序判断错误类型请用 MCP 返回的 `err`，核对原因时再读 `message`。
+
+## 从长度输入框启动试听
+
+设定 `transport/length` 后按 `key:enter` 会直接启动。也可填写后直接点 `id:transport/audition`。开始后该处显示暂停，自动脚本不要依次触发两个启动动作。

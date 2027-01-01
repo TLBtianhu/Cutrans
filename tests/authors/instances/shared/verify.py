@@ -88,7 +88,7 @@ def rss(pid):
 
 
 def snapshot(c, count, op="runtime.resources"):
-    r = c.call(op)
+    r = c.call(op, instances="all")
     assert len(r["entries"]) == r["idle"] == count, r
     assert r["active"] == r["leases"] == r["destroying"] == r["creating"] == 0, r
     assert r["idleBytes"] == r["bytes"] == r["managedBytes"] == count * SIZE, r
@@ -233,8 +233,8 @@ def concurrent(Client, host, home, a, b):
     import threading
     with subprocess.Popen([host, "serve"], env=dict(os.environ, CUTRANS_HOME=str(home)),
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
-        def query(op):
-            server.stdin.write(json.dumps(dict(op=op, args={})) + "\n")
+        def query(op, **args):
+            server.stdin.write(json.dumps(dict(op=op, args=args)) + "\n")
             server.stdin.flush()
             return json.loads(server.stdout.readline())
 
@@ -260,7 +260,7 @@ def concurrent(Client, host, home, a, b):
                         if not transit and r["creating"] and r["waiting"] and r["managedBytes"] == SIZE:
                             transit = query("runtime.trim")
                         if r["active"] == 1 and r["leases"] == 2:
-                            overlap = query("runtime.trim")
+                            overlap = query("runtime.trim", instances="all")
                             break
                     outputs = [f.result() for f in workers]
                     end = snapshot(c, 1)
@@ -354,7 +354,7 @@ def run(release, tmp, proof):
     sdk = release / "SDK"
     sys.path.insert(0, str(sdk))
     from client import Client, install_services
-    app = release / "Cutrans 0.46.app/Contents/MacOS"
+    app = release / "Cutrans 0.49.app/Contents/MacOS"
     host, desktop = app / "cutrans-headless", app / "cutrans"
     home = tmp / "profile"
     cti = build(sdk, tmp)

@@ -58,7 +58,7 @@ pub fn persist(s: *const Snapshot, dest: Disk, id: *const [36]u8, previous: ?*co
         try written.put(heap, n, sha);
         try comps.object.put(a, key, j.string(try a.dupe(u8, &sha)));
     }
-    const table = try std.json.Stringify.valueAlloc(a, try j.obj(a, .{
+    var record = try j.obj(a, .{
         .format = j.string(table_format),
         .id = j.string(id),
         .revision = get(s.value, "revision"),
@@ -66,7 +66,9 @@ pub fn persist(s: *const Snapshot, dest: Disk, id: *const [36]u8, previous: ?*co
         .assets = try assets.table(a, s.value),
         .folders = get(s.value, "folders"),
         .plugins = get(s.value, "packages"),
-    }), .{ .whitespace = .indent_1 });
+    });
+    if (s.member_origins != null) try record.object.put(a, "memberOrigins", s.memberOrigins());
+    const table = try std.json.Stringify.valueAlloc(a, record, .{ .whitespace = .indent_1 });
     if (stage) |dir| try assets.syncDirectory(dir);
     const before = previous orelse {
         // Nobody can see a new folder yet. Its table still goes last.
@@ -198,6 +200,21 @@ pub fn identity(a: A, io: std.Io, dir: std.Io.Dir) !Id {
 
 const Loaded = struct { head: *Snapshot, id: Id, edited: bool, ledger: Ledger };
 
+fn checkOrigins(table: V) !void {
+    const owners = j.get(table, "memberOrigins") orelse return;
+    if (owners != .object or owners.object.count() == 0) return error.InvalidEnvironment;
+    for (owners.object.keys(), owners.object.values()) |name, selections| {
+        if (j.get(get(table, "compositions"), name) == null or selections != .object or selections.object.count() == 0)
+            return error.InvalidEnvironment;
+        for (selections.object.keys(), selections.object.values()) |slot, sha| {
+            const sep = std.mem.findScalar(u8, slot, '#') orelse return error.InvalidEnvironment;
+            if (sep < 2 or slot[0] != '/' or !@import("../validator/schema.zig").validKey(slot[sep + 1 ..]) or
+                sha != .string or sha.string.len != 64 or std.mem.findNone(u8, sha.string, "0123456789abcdef") != null)
+                return error.InvalidEnvironment;
+        }
+    }
+}
+
 fn readTable(t: A, dest: Disk, report: Report) !V {
     try recover(dest);
     const io = dest.io;
@@ -206,12 +223,14 @@ fn readTable(t: A, dest: Disk, report: Report) !V {
     if (info.kind != .file) return error.InvalidEnvironment;
     const table = try parse(t, try dest.dir.readFileAlloc(io, table_name, t, .unlimited), error.InvalidEnvironment);
     const format = get(table, "format");
-    if (format != .string or !std.mem.eql(u8, format.string, table_format) or table.object.count() != 7) return error.InvalidEnvironment;
+    if (format != .string or !std.mem.eql(u8, format.string, table_format) or
+        table.object.count() != 7 + @as(usize, @intFromBool(table.object.contains("memberOrigins")))) return error.InvalidEnvironment;
     inline for (.{ "compositions", "assets", "folders", "plugins" }) |field|
         if (get(table, field) != .object) return error.InvalidEnvironment;
     _ = try validId(get(table, "id"));
     const rev = get(table, "revision");
     if (rev != .integer or rev.integer < 0 or rev.integer > max_id) return error.InvalidEnvironment;
+    try checkOrigins(table);
     return table;
 }
 
@@ -301,6 +320,8 @@ pub fn load(a: A, dest: Disk, report: Report) !Loaded {
         .folders = get(table, "folders"),
         .packages = get(table, "plugins"),
     }), null, null, dest);
+    errdefer head.release();
+    if (j.get(table, "memberOrigins")) |index| try head.setOrigins(index);
     report.clear();
     return .{ .head = head, .id = id, .edited = texts.edited, .ledger = texts.ledger };
 }

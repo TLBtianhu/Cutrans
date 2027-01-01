@@ -210,7 +210,7 @@ def run(release, work, proof):
                    cwd=work, check=True, env=env)
     install_services(host, home, release / "Plugins", env=env, services=["mcp", "gui"])
     result = dict(desktop=digest(desktop.read_bytes()), headless=digest(host.read_bytes()),
-                  sdk=digest((release / "Cutrans-SDK-0.46.zip").read_bytes()), package=digest(package.read_bytes()))
+                  sdk=digest((release / "Cutrans-SDK-0.49.zip").read_bytes()), package=digest(package.read_bytes()))
 
     def connect(mode="attach"):
         c = Client(host, home=home, mode=mode)

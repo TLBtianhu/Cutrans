@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "fault.section",
   "title": "断层测点",
   "formats": {"fault.height": {"present": "value"}},

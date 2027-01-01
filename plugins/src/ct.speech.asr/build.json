@@ -1,0 +1,8 @@
+{
+  "modules": {
+    "mlx": "../../shared/speech/MLX.zig",
+    "recognition": "../../shared/speech/Recognition.zig",
+    "files": "../../shared/speech/base.zig",
+    "session": "../../shared/speech/Session.zig"
+  }
+}

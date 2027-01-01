@@ -54,7 +54,7 @@ def run(work, sdk):
     # A third root exercises a transitive requires → link edge and repeated imports.
     (work / "entry").mkdir()
     (work / "entry/plugin.json").write_text(
-        '{"abi":46,"name":"demo.entry","title":"Entry","requires":["demo.dial"]}')
+        '{"abi":49,"name":"demo.entry","title":"Entry","requires":["demo.dial"]}')
     cli("pack", "entry", "entry.cti", "--lib", "SDK/example/demo.dial", "--lib", "SDK/example/demo.scale")
     all_inputs = ["entry.cti", "library.cti", *[target + ".cti" for target in TARGETS], "library.cti"]
     summary = cli("bundle", "create", "dist", *all_inputs)
@@ -114,12 +114,12 @@ def run(work, sdk):
     reject("invalidDigest", "对象摘要无效")
     index_file.write_text(json.dumps(index))
     # Even a correctly hashed archive may carry a foreign or noninteger ABI.
-    for key, abi in (("oldAbi", 45), ("floatAbi", 46.0), ("textAbi", "46")):
+    for key, abi in (("oldAbi", 48), ("floatAbi", 49.0), ("textAbi", "49")):
         index_file.write_text(json.dumps(dict(index, abi=abi)))
         reject(key + "Index", "分发目录格式错误")
         index_file.write_text(json.dumps(index))
         variant(work / "library.cti", work / "wrong-abi.cti", abi=abi)
-        reject(key + "Archive", "ABI 46", "wrong-abi.cti")
+        reject(key + "Archive", "ABI 49", "wrong-abi.cti")
     reject("missingDependency", "demo.scale", MAC + ".cti")
     (work / "bad.cti").write_bytes(library.replace(b"demo.scale", b"demo.other"))
     reject("badArchive", "内容摘要不符", "bad.cti")

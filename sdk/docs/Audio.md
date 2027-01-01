@@ -1,4 +1,4 @@
-# Cutrans 0.46 音频与关键帧
+# Cutrans 0.49 音频与关键帧
 
 使用 Zig 时先看[取样、处理器和分轨示例](../api/audio/Zig.md)。两种语言共用以下时间和投影约定。
 
@@ -21,7 +21,7 @@
 
 ## 分轨与重加
 
-`ct.multitrack` 是 opaque 投影。同一份投影提供按键取样和全量取样。生产者用 `publish` 将集合 tracks 映射到顶层 identity 数组。读取者可先用 `c->catalog(c,id,"tracks")` 得到按目录顺序的 `[{"$id":"vox","name":"人声"}]`，无需计算 PCM。多格式来源先用 `c->format(c,id)` 确认实际格式。在逻辑中用 `{"type":"member","source":"/source","collection":"tracks"}` 保存相应 ref 的选择，见[投影对象](Projection.md)。
+`ct.multitrack` 是 opaque 投影。同一份投影提供按键取样和全量取样。自建目录的生产者用 `publish` 将集合 tracks 映射到顶层 identity 数组。读取者可先用 `c->catalog(c,id,"tracks")` 得到按目录顺序的 `[{"$id":"vox","name":"人声"}]`，无需计算 PCM。多格式来源先用 `c->format(c,id)` 确认实际格式。在逻辑中用 `{"type":"member","source":"/source","collection":"tracks"}` 保存相应 ref 的选择，见[投影对象](Projection.md)。
 
 请求的 `trackKeys` 是稳定键数组，省略或空数组表示全部。未知、空串、重复键报错。非空请求按**目录顺序**返回指定项。单取某轨与全量中的这一轨，PCM、布局和时延应相同。只算被请求的轨及其真正需要的路由、侧链和控制输入，未请求的依赖轨不随结果返回。宿主自动记录实际读取的成员、顺序和字段。
 
@@ -40,11 +40,36 @@
 
 可用 `observe(stats=True)` 检查每次请求的实际键与时间范围。对同一窗口分别取单轨、整组，按公开键核对 PCM 字节、布局和该轨时延，再看单轨调用链是否省掉了与结果无关的来源。额外验证静音、发送、侧链、旁通、跨起点和分块。目录查询不会触发投影渲染，详见[观察统计](Runtime.md#核对一次观察实际取了什么)。
 
+### 在指定轨上插入效果
+
+保持 `ct.multitrack` 格式、所有轨的键、名称和顺序时，可以沿用必填的顶层来源目录。下面是清单片段。
+
+```json
+{
+  "requires":["ct.multitrack","ct.processor","ct.media"],"projection":"ct.multitrack",
+  "publish":{"tracks":{"source":"/source"}},
+  "schema":{"type":"object","fields":{
+    "source":{"type":"ref","format":"ct.multitrack","required":true},
+    "inserts":{"type":"array","identity":true,"default":[],"items":{"type":"object","fields":{
+      "track":{"type":"member","source":"/source","collection":"tracks","required":true},
+      "effect":{"type":"ref","format":"ct.processor","required":true},
+      "bypass":{"type":"boolean"},"side":{"type":"ref","format":"ct.audio"}
+    }}}
+  }}
+}
+```
+
+新建时只指定 `source` 即可。若 3 号合成提供分轨，4 号合成提供均衡器，`{"source":3,"inserts":[{"track":"vox","effect":4}]}` 只为人声添加一个槽位。槽位自身的 `$id` 用于重排，`track` 是来源轨的键。同一轨的多个槽位按行顺序串联。上游增删未绑定的轨、改名或换序都不需要改写这份表。
+
+下游向插入效果的合成取样。它只为选中且未旁通的槽位读取[处理器](#任意作者的效果器)，按每条轨各自所需的历史和前瞻扩展输入窗口，侧链只读接入级所需的区间。其余选中轨直接借用原窗口的数据。按原顺序交付各轨，保留声道布局与来源的 `additive`，重新计算本次返回的最大时延。若人声原有 5 帧时延，插入 3 帧前瞻后，人声的时延为 8 帧。其他轨的样本位置不变，混合时仍按同帧相加。
+
+### 自建分轨目录
+
 下面的单声道分轨生产者给每条轨指定一个音频合成，两轨允许同名。用 `ct_tracks_select` 校验未知键和重复键，按选择结果逐行读取。拖动一条未选轨道经过人声和钢琴，只要人声和钢琴的相对顺序不变，它们的合计结果就可以复用。
 
 ```json
 {
-  "abi":46,"name":"example.stems","title":"单声道分轨",
+  "abi":49,"name":"example.stems","title":"单声道分轨",
   "requires":["ct.media","ct.multitrack"],
   "projection":"ct.multitrack","publish":{"tracks":{"path":"/tracks"}},
   "schema":{"type":"object","fields":{
@@ -111,7 +136,7 @@ CTV ct_render(CT *c, CTV values) {
 
 ```json
 {
-  "abi":46,"name":"example.level","title":"增益",
+  "abi":49,"name":"example.level","title":"增益",
   "requires":["ct.processor"],"projection":"ct.processor",
   "schema":{"type":"object","fields":{"gain":{"type":"number","default":1,"min":0,"max":8}}}
 }
@@ -157,7 +182,7 @@ CTV ct_render(CT *c, CTV values) {
 
 ```json
 {
-  "abi":46,"name":"example.rack","title":"效果链",
+  "abi":49,"name":"example.rack","title":"效果链",
   "requires":["ct.media","ct.processor"],"projection":"ct.audio",
   "schema":{"type":"object","fields":{
     "source":{"type":"ref","format":"ct.audio","required":true},

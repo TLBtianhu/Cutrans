@@ -129,7 +129,7 @@ def build(sdk, work, env):
     rule = dict(field="tool", cases=dict(frequency="self", object="none"))
     editor = dict(target=DEMO, title="镜头", schema=obj(tool=tool, key=dict(type="number")),
                   presentation=dict(ruler=rule), pointer=True, tools=["tool"], **{"as": "image"})
-    manifest = dict(abi=46, name=DEMO, title="镜头", projection="trial.depth",
+    manifest = dict(abi=49, name=DEMO, title="镜头", projection="trial.depth",
                     formats={"trial.depth": dict(present="value", request=obj(t=dict(type="number")))},
                     editors=dict(main=editor), schema=obj())
     path = folder / "plugin.json"
@@ -252,7 +252,7 @@ def run(paths, work, proof):
                   editor=sha(paths.services / "ct.subtitle.editor.cti"), rulers={})
     with connect("isolated") as c:
         c.call("install", path=str(package))
-        for name in ("ct.media", "ct.speech", "ct.subtitle", "ct.subtitle.editor"):
+        for name in ("ct.media", "ct.mlx", "ct.speech.asr", "ct.subtitle", "ct.subtitle.editor"):
             c.call("install", path=str(paths.services / (name + ".cti")))
         c.call("env.create", environment=LABEL)
         space = c.call("open", environment=LABEL)["space"]

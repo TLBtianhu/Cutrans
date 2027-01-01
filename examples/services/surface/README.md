@@ -1,6 +1,6 @@
 # 航标路线与右上取景
 
-本例使用 0.46 的公开 SDK。安装 `ink.route` 就能创建航标路线合成。可选的 `ink.margin` 提供 `canvas` 服务，无须改动合成。启动桌面前设 `CUTRANS_PROVIDERS='{"canvas":"ink.margin"}'` 可选用它。
+本例使用 0.49 的公开 SDK。安装 `ink.route` 就能创建航标路线合成。可选的 `ink.margin` 提供 `canvas` 服务，无须改动合成。启动桌面前设 `CUTRANS_PROVIDERS='{"canvas":"ink.margin"}'` 可选用它。
 
 - **右上取景**保留上方 8%、右侧 5% 的空白，内容最多占容器宽度的 76%、高度的 80%，按内容宽高比等比缩放。留白故意不对称，便于检查画面和可拖动区域是否对齐。
 - **航标路线**的唯一投影是按顺序排列的航标数组。每个航标在 0 至 1 的横纵坐标系里有稳定的 `$id`。编辑器支持单击选中、点空白取消选择、拖动改位置。按 Esc 放弃这次拖动。打开「放大中心」把中心一半范围映到同一块画布。标尺、选中轮廓和放大倍数只影响本次观察。
@@ -12,7 +12,7 @@
 
 ```sh
 python3 -B tools/dev_task.py start route-check
-python3 -B tools/dev_task.py run route-check -- python3 -B examples/services/surface/verify.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run route-check -- python3 -B examples/services/surface/verify.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 每个窗口中的标记都须能在显示位置拖动，留白区域不能发起拖动。

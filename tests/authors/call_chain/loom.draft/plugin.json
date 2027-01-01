@@ -1,0 +1,4 @@
+{
+  "name": "loom.draft", "title": "穿孔纹板", "abi": 49,
+  "requires": ["loom.lifts"], "link": ["loom.lifts"]
+}

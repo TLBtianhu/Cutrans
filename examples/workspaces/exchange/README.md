@@ -12,7 +12,7 @@
 
 ## 复验
 
-在项目根目录运行。用新的任务名替换下文的 `exchange89-repeat`，保持两条命令名称一致。脚本默认读 `out/releases/Cutrans 0.46 · 构建 109`，可设置 `CUTRANS_RELEASE` 指向含 SDK、SDK 压缩包、已签名应用和 Plugins 的同一套发行文件。编译器版本见该 SDK 的 README。
+在项目根目录运行。用新的任务名替换下文的 `exchange89-repeat`，保持两条命令名称一致。脚本默认读 `out/releases/Cutrans 0.49 · 构建 116`，可设置 `CUTRANS_RELEASE` 指向含 SDK、SDK 压缩包、已签名应用和 Plugins 的同一套发行文件。编译器版本见该 SDK 的 README。
 
 ```sh
 python3 -B tools/dev_task.py list

@@ -93,10 +93,10 @@ def verify(kit, deliver, services, proof, tmp):
     sys.path.insert(0, str(kit / "SDK"))
     from client import Client, ToolError, install_services
 
-    app = kit / "Cutrans 0.46.app" / "Contents" / "MacOS"
+    app = kit / "Cutrans 0.49.app" / "Contents" / "MacOS"
     host, desktop = app / "cutrans-headless", app / "cutrans"
     packages = deliver / "aarch64-macos"
-    report = dict(host=digest(host), desktop=digest(desktop), sdk=digest(kit / "Cutrans-SDK-0.46.zip"))
+    report = dict(host=digest(host), desktop=digest(desktop), sdk=digest(kit / "Cutrans-SDK-0.49.zip"))
     expected = json.loads((deliver / "hashes.json").read_text())
     for target in TARGETS:
         assert hashes(deliver / target / f"{LIB}.cti") == expected[LIB]

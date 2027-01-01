@@ -21,7 +21,7 @@ temp = tempfile.TemporaryDirectory(prefix="echo-", dir=scratch)
 folder = Path(temp.name)
 profile = folder / "home"
 os.environ.update(CUTRANS_HOME=str(profile), TMPDIR=str(folder))
-mac = release / "Cutrans 0.46.app/Contents/MacOS"
+mac = release / "Cutrans 0.49.app/Contents/MacOS"
 host = mac / "cutrans-headless"
 plugin = "echo.survey"
 editor = plugin + "/chart"

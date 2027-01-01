@@ -1,0 +1,9 @@
+{
+  "abi": 49,
+  "name": "demo.query",
+  "title": "查表",
+  "requires": ["demo.lookup"],
+  "schema": {"type":"object","fields":{"index":{"type":"integer","min":0,"max":255,"default":13}}},
+  "formats": {"demo.result":{"present":"value"}},
+  "projection": "demo.result"
+}

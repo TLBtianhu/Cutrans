@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.multiband.editor",
   "title": "多段压缩编辑器",
   "description": "在多段压缩中显示输入与输出。",

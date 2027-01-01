@@ -13,7 +13,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 RELEASE = Path(sys.argv[1]).resolve()
 SDK = RELEASE / "SDK"
-HOST = RELEASE / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+HOST = RELEASE / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
 sys.path.insert(0, str(SDK))
 from client import Client
 

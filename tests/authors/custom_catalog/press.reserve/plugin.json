@@ -1,0 +1,9 @@
+{
+  "abi": 49, "name": "press.reserve", "title": "留样",
+  "requires": ["press.stock"], "projection": "press.stock",
+  "publish": {"lots": {"source": "/rack"}},
+  "schema": {"type": "object", "fields": {
+    "rack": {"type": "ref", "format": "press.stock", "required": true, "title": "纸库"},
+    "hold": {"type": "integer", "title": "每批预留张数", "min": 0}
+  }}
+}

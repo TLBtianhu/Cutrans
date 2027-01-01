@@ -17,15 +17,17 @@ import sys
 import tempfile
 import time
 
-from voice_resources import probe_adapter
-
 RATE = 48000
 PROBE = dict(bpm=120, notes=[dict(beat=0.25, duration=1.5, pitch=63, lyric="な")])
 LINE = "大家好，欢迎来到海边。"
 MODELS = "ct.speech.models"
+GSV = "ct.speech.gsv5"
+ASR = "ct.speech.asr"
+ASSETS = "ct.speech.assets"
+GSV_PACKAGES = ("ct.mlx", ASR, "ct.speech", ASSETS, GSV, "ct.speech.samples", "ct.tts")
 BANKS = "probe.banks"
 TITLE = "复用与回收"
-RECOGNITION = {"silero-vad/1", "qwen3-asr/2", "qwen3-forced-aligner/2",
+RECOGNITION = {"allocator/1", "silero-vad/1", "qwen3-asr/2", "qwen3-forced-aligner/2",
                "qwen3-asr-vocabulary/1", "qwen3-align-bpe/1"}
 
 
@@ -33,11 +35,8 @@ def package(root, plugins, name, provider, exports, files):
     import pack
     source = root / ("source-" + name)
     source.mkdir()
-    api = source / "api"
-    api.mkdir()
-    declaration = json.loads((plugins / (provider + ".cti")).read_bytes())["manifest"]
-    (api / "plugin.json").write_text(declaration)
-    manifest = dict(abi=46, name=name, title=name, requires=[provider], exports=exports)
+    api = plugins / "Schemas" / provider
+    manifest = dict(abi=49, name=name, title=name, requires=[provider], exports=exports)
     (source / "plugin.json").write_bytes(pack.encode(manifest))
     output = root / name
     pack.folder(pack.build(source, libraries=[api]), files, output)
@@ -45,6 +44,8 @@ def package(root, plugins, name, provider, exports, files):
 
 
 def fixtures(root, plugins, banks, models):
+    from voice_resources import probe_adapter
+
     data = root / "banks"
     data.mkdir()
     exports = {}
@@ -55,7 +56,7 @@ def fixtures(root, plugins, banks, models):
     yield package(root, plugins, BANKS, "ct.singing.voice", exports, data)
     exports = {key: dict(format="ct.speech.gsv5", title="GSV5", path="speech")
                for key in ("turbo", "dev")}
-    yield package(root, plugins, MODELS, "ct.speech", exports, models)
+    yield package(root, plugins, MODELS, ASSETS, exports, models)
     adapters = root / "adapters"
     adapters.mkdir()
     sample = adapters / "test.safetensors"
@@ -66,14 +67,14 @@ def fixtures(root, plugins, banks, models):
     (adapters / "bad.safetensors").write_bytes(bad)
     exports = {key: dict(format="ct.speech.lora", title="试验微调", path=key + ".safetensors")
                for key in ("test", "bad")}
-    yield package(root, plugins, "probe.adapter", "ct.speech", exports, adapters)
+    yield package(root, plugins, "probe.adapter", ASSETS, exports, adapters)
 
 
 def snapshot(c, report, label, *, trim=False, level=None):
     if level is None:
-        r = c.call("runtime.trim" if trim else "runtime.resources")
+        r = c.call("runtime.trim" if trim else "runtime.resources", instances="all")
     else:
-        r = c.call("runtime.trim", level=level)
+        r = c.call("runtime.trim", level=level, instances="all")
     assert not r["leases"] and not r["active"] and not r["creating"], r
     for field in ("managedBytes", "knownBytes", "estimatedBytes", "unknownCount", "bytes"):
         assert r[field] == sum(row[field] for row in r["entries"]), r
@@ -82,7 +83,7 @@ def snapshot(c, report, label, *, trim=False, level=None):
     for row in r["entries"]:
         assert row["status"] == "idle" and row["managedBytes"] > 0
         assert row["bytes"] == row["managedBytes"] + row["knownBytes"]
-        if row["kind"] in {"qwen3-asr/2", "qwen3-forced-aligner/2", "gsv5/4"}:
+        if row["kind"] in {"allocator/1", "qwen3-asr/2", "qwen3-forced-aligner/2", "gsv5/4"}:
             assert row["unknownCount"] == 1, row
             if row["kind"].startswith("qwen3-"):
                 assert row["knownBytes"] > 1 << 30, row
@@ -135,7 +136,7 @@ def banks(c, space, root, report):
         raw[key] = audio(c, space, ref)
         assert any(raw[key])
     assert raw["a"] != raw["b"]
-    assert not c.call("runtime.resources")["entries"]
+    assert not c.call("runtime.resources", instances="all")["entries"]
     report["bankPcm"] = {key: sha256(samples).hexdigest() for key, samples in raw.items()}
     assert audio(c, space, song) == raw["a"]
     cold = snapshot(c, report, "banks.cold")
@@ -191,14 +192,20 @@ def job(c, space, target, name, args, *, failure=None, trim_active=False):
     return round((time.monotonic() - started) * 1000, 2)
 
 
+def synthesis_args(sample, *, variant="turbo", adapter=""):
+    return dict(segment="one", provider=GSV,
+                options=dict(model=MODELS + "/" + variant, sample=sample, adapter=adapter))
+
+
 def synthesize(c, space, target, report, label, *, variant="turbo", adapter="", sample=0,
                trim_active=False):
-    params = dict(segment="one", model=MODELS + "/" + variant,
-                  sample=report["samples"][sample], adapter=adapter)
+    params = synthesis_args(report["samples"][sample], variant=variant, adapter=adapter)
     elapsed = job(c, space, target, "synthesize", params, trim_active=trim_active)
     row = c.call("read", space=space, id=target)["value"]["segments"][0]
     recipe = json.loads(row["recipe"])
-    assert all(recipe[k] == params[k] for k in ("model", "sample", "adapter"))
+    assert row["provider"] == recipe["provider"] == GSV
+    assert recipe["recording"] == 0
+    assert all(recipe[k] == value for k, value in params["options"].items())
     raw = audio(c, space, target, frames=RATE * 6)
     assert any(raw) and not any(raw[-RATE:])
     digest = sha256(raw).hexdigest()
@@ -220,16 +227,26 @@ def recognize(c, space, target, report, label):
 
 
 def speech(c, space, report):
+    def pool(state):
+        owner, = [entry for entry in state["entries"] if entry["provider"] == "ct.mlx"]
+        assert all(entry.get("pool") is None for entry in state["entries"] if entry is not owner)
+        reading = owner["pool"]
+        assert reading["idleDelayMs"] == 5000 and reading["reports"] >= 3
+        assert reading["activeBytes"] >= sum(e["knownBytes"] for e in state["entries"])
+        assert reading["idleBytes"] == reading["reclaimableBytes"]
+        return reading
+
     row = {"$id": "one", "text": LINE}
     target = c.call("create", space=space, plugin="ct.tts", values=dict(segments=[row]))["id"]
 
-    def choices(path):
-        r = c.call("candidates", space=space, id=target, action="synthesize", path=path)
+    def choices(path, **args):
+        r = c.call("candidates", space=space, id=target, action="synthesize", path=path, args=args)
         return sorted(item["value"] for item in r["items"] if item["value"])
 
-    report["samples"] = choices("/sample")
+    assert choices("/provider") == [GSV]
+    report["samples"] = choices("/options/sample", provider=GSV)
     assert len(report["samples"]) >= 2
-    assert choices("/model") == [MODELS + "/dev", MODELS + "/turbo"]
+    assert choices("/options/model", provider=GSV) == [MODELS + "/dev", MODELS + "/turbo"]
     assert not any(audio(c, space, target))
     captions = c.call("create", space=space, plugin="ct.subtitle", values=dict(audio=target))["id"]
     job(c, space, captions, "recognize", dict(end=1), failure="没有听出")
@@ -237,7 +254,7 @@ def speech(c, space, report):
     assert not before["entries"] and before["requests"] == report["events"][-2]["requests"]
     first, cold = synthesize(c, space, target, report, "gsv.cold", trim_active=True)
     assert [(e["provider"], e["kind"], e["mode"]) for e in cold["entries"]] == [
-        ("ct.speech", "gsv5/4", "exclusive")]
+        (GSV, "gsv5/4", "exclusive")]
     same, warm = synthesize(c, space, target, report, "gsv.warm")
     assert same == first and warm["hits"] == cold["hits"] + 1
     assert warm["bytes"] == cold["bytes"]
@@ -268,8 +285,8 @@ def speech(c, space, report):
     tuned, adapted = synthesize(c, space, target, report, "gsv.adapter", adapter="probe.adapter/test")
     assert tuned not in (first, dev) and adapted["creates"] == second["creates"] + 1
     saved = c.call("read", space=space, id=target)
-    job(c, space, target, "synthesize", dict(segment="one", model=MODELS + "/turbo",
-        sample=report["samples"][0], adapter="probe.adapter/bad"), failure="微调")
+    invalid = synthesis_args(report["samples"][0], adapter="probe.adapter/bad")
+    job(c, space, target, "synthesize", invalid, failure="微调")
     bad = snapshot(c, report, "gsv.invalid")
     assert bad["failures"] > adapted["failures"]
     assert bad["bytes"] <= adapted["bytes"] and bad["unknownCount"] <= adapted["unknownCount"]
@@ -282,29 +299,70 @@ def speech(c, space, report):
 
     timed, cold = recognize(c, space, captions, report, "asr.cold")
     assert {e["kind"] for e in cold["entries"]} == RECOGNITION
-    assert all(e["provider"] == "ct.speech" and e["mode"] == "shared" for e in cold["entries"])
+    assert len(cold["entries"]) == len(RECOGNITION)
+    assert all(e["provider"] == ("ct.mlx" if e["kind"] == "allocator/1" else ASR)
+               and e["mode"] == "shared" for e in cold["entries"])
     again, warm = recognize(c, space, captions, report, "asr.warm")
-    assert timed == again and warm["hits"] == cold["hits"] + len(RECOGNITION)
+    assert timed == again and warm["hits"] == cold["hits"] + len(RECOGNITION) + 1
     assert warm["creates"] == cold["creates"]
     assert warm["bytes"] == cold["bytes"]
+    # Both models are retained. The only idle shrink callback is the
+    # shared allocator. Dropping its free pages must preserve both models.
+    assert pool(warm)["idleBytes"] > 0 and pool(warm)["reports"] > pool(cold)["reports"]
+    shrunk = snapshot(c, report, "asr.shrunk", level="warning")
+    assert shrunk["shrunk"] == 1 and shrunk["bytes"] == warm["bytes"]
+    assert pool(shrunk)["idleBytes"] == 0
+    restored, reused = recognize(c, space, captions, report, "asr.afterShrink")
+    assert restored == timed and reused["creates"] == warm["creates"]
+    assert reused["hits"] == shrunk["hits"] + len(RECOGNITION) + 1
     cleared = snapshot(c, report, "asr.trim", trim=True)
     assert cleared["trimmed"] == len(RECOGNITION)
     rebuilt, after = recognize(c, space, captions, report, "asr.rebuilt")
     assert timed == rebuilt and after["creates"] == warm["creates"] + len(RECOGNITION)
-    snapshot(c, report, "asr.done", trim=True)
+    assert pool(after)["reclaimableBytes"] > 0
+    # Leave both networks loaded while waiting for the library's own idle
+    # policy, without a command to release memory.
+    start = time.monotonic()
+    time.sleep(5)
+    while pool(c.call("runtime.resources", instances="all"))["reclaimableBytes"]:
+        assert time.monotonic() - start < 12
+        time.sleep(.05)
+    report["quietSeconds"] = time.monotonic() - start
+    quiet = snapshot(c, report, "asr.quiet")
+    assert pool(quiet)["idleBytes"] == 0
+    assert quiet["creates"] == after["creates"] and quiet["bytes"] == after["bytes"]
+    resumed, reuse = recognize(c, space, captions, report, "asr.afterQuiet")
+    assert resumed == rebuilt and reuse["creates"] == quiet["creates"]
+    assert pool(reuse)["reclaimableBytes"] > 0
+    snapshot(c, report, "asr.done", level="critical")
     return target, captions
 
 
 def run(args, root):
     sys.path.insert(0, str(args.release / "SDK"))
     from client import Client, install_services
-    host = args.release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = args.release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     plugins = args.release / "Plugins"
     home = root / "profile"
     proof = Path(os.environ["CUTRANS_PROOF_DIR"]) / "voice-instances.json"
     report = dict(host=sha256(host.read_bytes()).hexdigest(), events=[],
                   takes={}, recognition={}, packages={})
     assert report["host"] == json.loads((args.release / "frozen.json").read_bytes())["headless"]
+    expected_requires = {
+        "ct.tts": ["ct.media", "ct.speech"],
+        "ct.subtitle": ["ct.media", ASR],
+        "ct.speech": [],
+        ASSETS: [],
+        ASR: ["ct.mlx"],
+        GSV: ["ct.speech", ASR, ASSETS],
+        "ct.speech.apple": ["ct.speech"],
+    }
+    report["speechRequires"] = {}
+    for name, required in expected_requires.items():
+        archive = json.loads((plugins / f"{name}.cti").read_bytes())
+        direct = json.loads(archive["manifest"]).get("requires", [])
+        report["speechRequires"][name] = direct
+        assert sorted(direct) == sorted(required), (name, direct)
 
     def connect(budget=None):
         c = Client(host, home=home, mode="isolated")
@@ -325,12 +383,14 @@ def run(args, root):
     with connect() as c:
         process = c.process
         for name in ("ct.media", "ct.singing.voice", "ct.score.sheet", "ct.listen", "ct.singing",
-                     "ct.timeline", "ct.singing.editor", "ct.speech", "ct.speech.samples", "ct.tts", "ct.subtitle"):
+                     "ct.timeline", "ct.singing.editor", *GSV_PACKAGES, "ct.subtitle"):
             receipt, = (args.release / "Packages" / name).glob("*/package.json")
             inputs.append(receipt.parent)
         inputs.extend(fixtures(root, plugins, args.banks, args.models))
         for folder in inputs:
             manifest = json.loads((folder / "package.json").read_bytes())
+            if manifest["name"] in (MODELS, "probe.adapter", "ct.speech.samples"):
+                assert manifest["requires"] == [ASSETS], manifest["name"]
             report["packages"][manifest["name"]] = manifest["digest"]
             c.call("install", path=str(folder))
         c.call("env.create", environment=TITLE)
@@ -341,7 +401,8 @@ def run(args, root):
         flushed = c.call("env.flush", space=space)
         environment = json.loads((home / "Environments" / TITLE / "environment.json").read_bytes())
         dependencies = report["dependencies"] = sorted(environment["plugins"])
-        assert BANKS in dependencies and not {MODELS, "probe.adapter", "ct.speech.samples"}.intersection(dependencies)
+        assert {BANKS, "ct.tts", "ct.speech", "ct.subtitle", ASR, "ct.mlx"} <= set(dependencies)
+        assert not {GSV, ASSETS, MODELS, "probe.adapter", "ct.speech.samples"}.intersection(dependencies)
         save()
     assert process.returncode == 0
 
@@ -378,7 +439,22 @@ def run(args, root):
         actual, fallback = recognize(c, space, captions, report, "partial.asr")
         assert actual == report["recognition"]["asr.cold"]["wordsAndTiming"]
         assert fallback["failures"] >= repeated["failures"] + 2
+        assert fallback["allocationDenied"] >= repeated["allocationDenied"] + 2
         assert not {row["kind"] for row in fallback["entries"]} & {"qwen3-asr/2", "qwen3-forced-aligner/2"}
+        # The host's 128 MiB budget applies to retained instances. Native
+        # cached buffers remain visible and obey the device pool's idle policy.
+        owner, = [row for row in fallback["entries"] if row["provider"] == "ct.mlx"]
+        if owner["pool"]["reclaimableBytes"]:
+            start = time.monotonic()
+            while True:
+                state = c.call("runtime.resources", instances="all")
+                pool, = [e["pool"] for e in state["entries"] if e["provider"] == "ct.mlx"]
+                if pool["idleBytes"] == 0:
+                    break
+                assert time.monotonic() - start < 12, pool
+                time.sleep(.05)
+            report["privateQuietSeconds"] = time.monotonic() - start
+            snapshot(c, report, "partial.quiet")
         snapshot(c, report, "partial.asr.trim", trim=True)
     assert process.returncode == 0
     report["complete"] = True

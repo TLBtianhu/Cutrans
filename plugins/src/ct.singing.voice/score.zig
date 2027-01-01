@@ -189,8 +189,9 @@ pub const Bank = struct {
             // package can export several banks, even under the same title.
             var buffer: [4096]u8 = undefined;
             const key = std.fmt.bufPrint(&buffer, "{s}{s}", .{ digest, selection }) catch return error.InvalidBank;
+            var status: ct.InstanceStatus = .unavailable;
             if (c.acquire(.{
-                .provider = "ct.singing.voice",
+                .status = &status,
                 .kind = "utau/2",
                 .key = key,
                 .hint_bytes = file.size + @sizeOf(Mapping),
@@ -198,6 +199,8 @@ pub const Bank = struct {
                 const item: *const Mapping = @ptrCast(@alignCast(lease.object));
                 return .{ .value = item.value, .owner = .{ .lease = lease } };
             }
+            if (status == .cancelled) return error.Cancelled;
+            if (status != .budget) return error.BankUnavailable;
         }
         if (c.cancelled()) return error.Cancelled;
         const mapping = try Mapping.open(file, c.memory());

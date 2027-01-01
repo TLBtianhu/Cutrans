@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.tracks",
   "title": "分轨编排",
   "description": "按起点编排单声道或立体声音轨，可取单轨或混合试听。",

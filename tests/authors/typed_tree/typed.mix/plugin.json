@@ -1,0 +1,4 @@
+{
+  "abi":49, "name":"typed.mix", "title":"倍率",
+  "requires":["typed.bias"], "link":["typed.bias"]
+}

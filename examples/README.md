@@ -1,6 +1,6 @@
 # 独立插件示例
 
-第一次写插件，先看 [SDK 的最小示例](../sdk/README.md)。这里按要验证的能力收录不同作者的实现。当前清单使用 [Cutrans 0.46 / ABI 46](../sdk/docs/Contract.md)。目录名用于找源码，安装、引用和选择编辑器时用各自 `plugin.json` 里的包名。
+第一次写插件，先看 [SDK 的最小示例](../sdk/README.md)。这里按要验证的能力收录不同作者的实现。当前清单使用 [Cutrans 0.49 / ABI 49](../sdk/docs/Contract.md)。目录名用于找源码，安装、引用和选择编辑器时用各自 `plugin.json` 里的包名。
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
@@ -20,7 +20,7 @@
 在仓库根目录，使用[已登记的开发任务](../docs/开发任务与构建回收.md)。例如修改镜头时长后，应看到 `cutFrames` 为 156、`totalFrames` 为 180。后者包含两端各 12 帧的预留。
 
 ```sh
-d="$PWD/out/releases/Cutrans 0.46 · 构建 109"
+d="$PWD/out/releases/Cutrans 0.49 · 构建 116"
 python3 -B tools/dev_task.py run "$task" -- python3 -B "$d/SDK/mock.py" examples/forms/auto --values '{"duration":6.5}'
 ```
 
@@ -28,7 +28,7 @@ python3 -B tools/dev_task.py run "$task" -- python3 -B "$d/SDK/mock.py" examples
 
 ```sh
 python3 -B tools/dev_task.py run "$task" -- python3 -B examples/compositions/sunset/verify.py "$d"
-python3 -B tools/dev_task.py run "$task" -- python3 -B examples/compositions/scope/verify.py "$d/SDK" "$d/Cutrans 0.46.app"
+python3 -B tools/dev_task.py run "$task" -- python3 -B examples/compositions/scope/verify.py "$d/SDK" "$d/Cutrans 0.49.app"
 ```
 
 [打包测试](../tests/system/authors/examples.py)使用四组基础用户验证安装和重开。同名变体各用独立空用户。两个工作区示例 `pair` 和 `single` 都把 GUI 包命名为 `tide.desk`，依赖的合成却不同，各自使用空用户。外部调音项目单独维护，测试只校验 `test.pitch32` 的声明。

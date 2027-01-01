@@ -43,7 +43,7 @@ export fn openReader(dir: [*:0]const u8) ?*Frontend {
 export fn phones(t: *Frontend, line: [*:0]const u8, out: [*]i64) usize {
     var arena = std.heap.ArenaAllocator.init(heap);
     defer arena.deinit();
-    const row = t.phonemes(arena.allocator(), std.mem.span(line), "zh") catch return 0;
+    const row = t.phonemes(arena.allocator(), std.mem.span(line), "zh", .{}) catch return 0;
     if (row.phones.len > 4096 or t.zh == null or t.zh.?.session == null) return 0;
     @memcpy(out[0..row.phones.len], row.phones);
     return row.phones.len;
@@ -87,7 +87,7 @@ def build(folder, packed):
         flag = '"session.disable_prepacking", "1"'
         assert original.count(flag) == 1
         target.write_text(original.replace(flag, '"session.disable_prepacking", "0"'))
-    shutil.copy(ROOT / "plugins/assets/ct.speech/libonnxruntime.dylib", folder)
+    shutil.copy(ROOT / "plugins/assets/ct.speech.gsv5/libonnxruntime.dylib", folder)
     subprocess.run(["zig", "build-lib", "-dynamic", "-O", "ReleaseFast", "--dep", "ort",
                     "-Mroot=voice/readings.zig", f"-Mort={vendor}/ort/ort.zig",
                     vendor / "jtalk/libctjtalk.a", "-lc", "-lc++", "-framework", "CoreFoundation",

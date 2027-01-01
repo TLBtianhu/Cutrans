@@ -46,6 +46,8 @@ def desktop(args, launch, report, save_report):
         # The first short and long trials each follow a measured idle gap.
         # The final short one reuses a process which has just played 0.9 s.
         replay = index == 2 * args.rounds
+        if index < 2:
+            print("Idle interval", time.time(), "UTC", time.strftime("%H:%M:%S", time.gmtime()), flush=True)
         start = now_ns()
         if index < 2:
             time.sleep(args.idle_seconds)

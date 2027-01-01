@@ -20,8 +20,7 @@ const Draft = struct {
     focused: bool = false,
     submission: observation.Lane = .{},
     submitted: j.S = "",
-    message: [640]u8 = undefined,
-    message_len: usize = 0,
+    message: @import("diagnostic.zig").Notice = .{},
 
     fn deinit(self: *Draft) void {
         self.submission.cancel();
@@ -29,12 +28,11 @@ const Draft = struct {
         heap.free(self.space);
         heap.free(self.original);
         self.input.deinit();
+        self.message.deinit();
     }
 
     fn problem(self: *Draft, comptime fmt: j.S, args: anytype) void {
-        const message = std.fmt.bufPrint(&self.message, fmt, args) catch
-            std.fmt.bufPrint(&self.message, "操作未完成，已保留原稿", .{}) catch unreachable;
-        self.message_len = message.len;
+        self.message.print(fmt, args);
     }
 
     fn failed(self: *Draft, err: anyerror, detail: ?j.S) void {
@@ -72,7 +70,7 @@ const Draft = struct {
         else
             try session.queue(&self.submission, args);
         self.submitted = copy;
-        self.message_len = 0;
+        self.message.clear();
     }
 
     fn complete(self: *Draft, c: *ui.Context, session: anytype) !void {
@@ -179,6 +177,7 @@ pub const TextCut = struct {
             if (previous.id == id and j.eq(previous.space, space)) return previous;
             previous.input.retireField(c);
             previous.focused = false;
+            previous.message.expanded = false;
             if (!previous.dirty and previous.submission.task == null) {
                 previous.deinit();
                 _ = self.drafts.swapRemove(index);
@@ -209,7 +208,7 @@ pub const TextCut = struct {
         draft.revision = revision;
         draft.dirty = false;
         draft.conflict = false;
-        draft.message_len = 0;
+        draft.message.clear();
         // A reload starts a fresh local text undo stack, independent of CUT undo.
         draft.input.retireField(c);
         draft.input.want_caret = 0;
@@ -315,20 +314,19 @@ pub const TextCut = struct {
             if (edit.changed) {
                 draft.dirty = !j.eq(draft.input.text(), draft.original);
                 if (!draft.dirty) draft.conflict = false;
-                draft.message_len = 0;
+                draft.message.clear();
                 c.changed = true;
             }
         }
-        if (draft.focused or draft.message_len != 0) box.focus(draft.message_len != 0);
+        const failed = draft.message.text().len != 0;
+        if (draft.focused or failed) box.focus(failed);
         box.end();
 
         const foot = ui.div(c).row().wFull().h(36).itemsCenter().gap(8).clip();
         defer foot.end();
-        if (draft.message_len != 0) {
-            const problem = draft.message[0..draft.message_len];
-            _ = foot.tooltip(problem, .{});
+        if (failed) {
             ui.icon(c, "exclamationmark.triangle", .{ .size = 13, .color = ink.error_text });
-            ui.text(c, problem, theme.tint(ink.detail, ink.error_text));
+            draft.message.show(c, "cut", draft.message.text(), null);
         } else if (draft.submission.task != null) {
             ctl.led(c, ink.accent);
             ui.text(c, "正在校验，后续输入保留在草稿中", ink.detail);
@@ -378,7 +376,8 @@ test "CUT input survives a target switch and conflict, reload discards only the 
             self.writes += 1;
             self.observed = (try j.field(args, "revision")).integer;
             if (self.conflict) {
-                detail.* = "/n";
+                const lines: [110]j.S = @splat("冲突发生在相同字段，之前的输入仍在。");
+                detail.* = try a.print("/n\n{s}\n冲突记录末行", .{try std.mem.join(a, "\n", &lines)});
                 return error.Conflict;
             }
             self.saved = try j.number(try j.field(try j.field(args, "values"), "n"));
@@ -478,6 +477,19 @@ test "CUT input survives a target switch and conflict, reload discards only the 
     try t.expectEqual(TextCut.Summary{}, h.cut.summary("s2"));
     try t.expectEqualStrings(" · 冲突", h.cut.badge("s1", 1));
     try t.expect(tester.containsText("/n"));
+    try tester.clickText("详情");
+    tester.settle(3);
+    try t.expect(tester.containsText("修改冲突"));
+    try t.expect(!tester.containsText("冲突记录末行"));
+    try tester.clickText("末尾");
+    tester.settle(2);
+    try t.expect(tester.containsText("冲突记录末行"));
+    try tester.clickText("首行");
+    tester.settle(2);
+    try t.expect(!tester.containsText("冲突记录末行"));
+    try tester.clickText("关闭");
+    tester.settle(2);
+    try t.expectEqual(1, h.writes);
     try t.expectEqual(10, h.observed);
     try t.expectEqualStrings("{\"n\":4}", h.cut.drafts.items[h.cut.active.?].input.text());
     try tester.clickText("放弃并重载");

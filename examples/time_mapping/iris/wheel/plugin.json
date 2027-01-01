@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "iris.wheel", "title": "旋转标定靶", "icon": "motion",
+  "abi": 49, "name": "iris.wheel", "title": "旋转标定靶", "icon": "motion",
   "requires": ["ct.media"], "projection": "ct.video",
   "schema": {"type": "object", "fields": {
     "rps": {"type": "number", "title": "每秒转数", "default": 0.75, "min": -10, "max": 10}

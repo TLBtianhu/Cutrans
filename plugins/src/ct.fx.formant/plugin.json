@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.formant",
   "title": "共振峰",
   "description": "不改音高，只改嗓音的粗细。",

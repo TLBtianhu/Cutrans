@@ -47,6 +47,14 @@ pub fn validName(s: Str) !void {
     if (!schema.formatName(s)) return error.InvalidName;
 }
 
+/// Exported C symbols can start with an underscore. Package and format
+/// names, in contrast, may include dots and hyphens.
+pub fn validSymbol(s: Str) bool {
+    if (s.len == 0 or (!std.ascii.isAlphabetic(s[0]) and s[0] != '_')) return false;
+    for (s[1..]) |ch| if (!std.ascii.isAlphanumeric(ch) and ch != '_') return false;
+    return true;
+}
+
 fn names(a: Allocator, obj: Value, key: Str) ![]const Str {
     return namesAt(a, obj, key, null);
 }
@@ -266,7 +274,12 @@ fn checkFormats(a: Allocator, formats: Map, location: *Str) !void {
         const base = try a.print("formats.{s}", .{name});
         location.* = base;
         try validName(name);
-        try fields(spec, &.{ "present", "collections", "request" });
+        try fields(spec, &.{ "present", "collections", "request", "entry" });
+        if (spec.object.get("entry")) |entry| {
+            location.* = try a.print("{s}.entry", .{base});
+            if (!validSymbol(try string(entry))) return error.InvalidSymbol;
+            location.* = base;
+        }
         if (spec.object.get("present")) |p| {
             const as = try string(p);
             if (!eq(as, "opaque") and !contains(presentations, as)) return error.InvalidPresentation;
@@ -316,6 +329,23 @@ fn checkFormats(a: Allocator, formats: Map, location: *Str) !void {
     }
 }
 
+fn checkImplementations(a: Allocator, m: Value, used: *std.ArrayList(Str), location: *Str) !void {
+    location.* = "implements";
+    const implementations = try map(m, "implements");
+    for (implementations.keys(), implementations.values()) |fmt, implementation| {
+        location.* = try a.print("implements.{s}", .{fmt});
+        try validName(fmt);
+        try used.append(a, fmt);
+        try fields(implementation, &.{"args"});
+        location.* = try a.print("implements.{s}.args", .{fmt});
+        const args = implementation.object.get("args") orelse return error.MissingArgs;
+        // Options have no access to the caller's logic schema. They can
+        // still refer to public formats owned by the implementation's deps.
+        try schema.checkImplementationAt(a, args, location);
+        try collect(a, args, used, false);
+    }
+}
+
 /// File paths are portable, relative to the provider's files directory.
 fn exportPath(path: Str) !void {
     if (std.mem.findAny(u8, path, "\\\x00") != null) return error.InvalidExportPath;
@@ -352,6 +382,20 @@ pub fn checkPublish(m: Value, spec: ?Value) !void {
     if (spec != null and collections.count() != publish.count()) return error.CollectionMismatch;
     for (publish.keys(), publish.values()) |key, mapping| {
         try fieldName(key);
+        const definition = collections.get(key);
+        if (spec != null and definition == null) return error.CollectionMismatch;
+        // A forwarded catalog preserves the entire public contract. It
+        // cannot redefine a field, a parent, or the name of the collection.
+        if (j.get(mapping, "source")) |source| {
+            if (mapping.object.count() != 1) return error.InvalidPublish;
+            const path = try string(source);
+            if (path.len < 2 or path[0] != '/' or !schema.fieldName(path[1..])) return error.InvalidPublish;
+            const ref = (try map(try j.field(m, "schema"), "fields")).get(path[1..]) orelse return error.InvalidPublish;
+            if (!eq(try text(ref, "type"), "ref") or !try flag(ref, "required")) return error.InvalidPublish;
+            const format = try j.field(ref, "format");
+            if (format != .string or !eq(format.string, try text(m, "projection"))) return error.InvalidPublish;
+            continue;
+        }
         try fields(mapping, &.{ "path", "parent", "fields" });
         const path = try text(mapping, "path");
         if (path.len < 2 or path[0] != '/') return error.InvalidPublish;
@@ -366,8 +410,7 @@ pub fn checkPublish(m: Value, spec: ?Value) !void {
         }
         const sources = try map(mapping, "fields");
         var declared: Map = .empty;
-        if (spec != null) {
-            const collection = collections.get(key) orelse return error.CollectionMismatch;
+        if (definition) |collection| {
             declared = try map(collection, "fields");
             if ((try flag(collection, "hierarchy")) != (parent != null) or declared.count() != sources.count())
                 return error.CollectionMismatch;
@@ -404,13 +447,13 @@ pub const Declaration = struct {
 
     pub fn check(a: Allocator, m: Value, location: *Str) !Declaration {
         location.* = "plugin.json";
-        try fields(m, &.{ "abi", "name", "title", "description", "icon", "requires", "link", "data", "frameworks", "formats", "projection", "schema", "player", "actions", "editors", "publish", "exports", "ui", "services", "uses", "viewTypes", "presentation" });
+        try fields(m, &.{ "abi", "name", "title", "description", "icon", "requires", "link", "data", "frameworks", "formats", "implements", "projection", "schema", "player", "actions", "editors", "publish", "exports", "ui", "services", "uses", "viewTypes", "presentation" });
         location.* = "name";
         const name = try text(m, "name");
         try validName(name);
         location.* = "abi";
         const abi = m.object.get("abi") orelse return error.WrongAbi;
-        if (abi != .integer or abi.integer != 46) return error.WrongAbi;
+        if (abi != .integer or abi.integer != 49) return error.WrongAbi;
         location.* = "title/description";
         try title(m);
         location.* = "icon";
@@ -445,6 +488,7 @@ pub const Declaration = struct {
         try checkFormats(a, formats, location);
         try checkViewTypes(a, m, location);
         var used: std.ArrayList(Str) = .empty;
+        try checkImplementations(a, m, &used, location);
         location.* = "exports";
         try checkExports(a, try map(m, "exports"), &used, location);
         const logic = m.object.get("schema");
@@ -473,13 +517,26 @@ pub const Declaration = struct {
         for (actions.keys(), actions.values()) |key, action| {
             location.* = try a.print("actions.{s}", .{key});
             try validName(key);
-            try fields(action, &.{ "title", "description", "args", "background" });
+            try fields(action, &.{ "title", "description", "args", "background", "output", "capability" });
             try title(action);
-            _ = try flag(action, "background");
+            const background = try flag(action, "background");
+            if (try flag(action, "output") and !background) return error.OutputRequiresBackground;
             const args = action.object.get("args") orelse return error.MissingArgs;
             location.* = try a.print("actions.{s}.args", .{key});
             try schema.checkAt(a, args, logic orelse return error.MissingSchema, location);
             try collect(a, args, &used, false);
+            if (action.object.get("capability")) |capability| {
+                location.* = try a.print("actions.{s}.capability", .{key});
+                const fmt = try string(capability);
+                try validName(fmt);
+                try used.append(a, fmt);
+                const declared = try map(args, "fields");
+                for ([_]Str{ "provider", "options" }) |reserved| {
+                    if (!declared.contains(reserved)) continue;
+                    location.* = try a.print("actions.{s}.args.fields.{s}", .{ key, reserved });
+                    return error.ReservedCapabilityField;
+                }
+            }
         }
         location.* = "editors";
         const editors = try map(m, "editors");
@@ -547,13 +604,24 @@ pub const Declaration = struct {
 
 pub fn canLink(m: Value, has_code: bool) bool {
     const editors = j.get(m, "editors") orelse Value{ .object = .empty };
-    return has_code and !m.object.contains("services") and !m.object.contains("schema") and !m.object.contains("player") and editors.object.count() == 0;
+    const implementations = j.get(m, "implements") orelse Value{ .object = .empty };
+    return has_code and !m.object.contains("services") and !m.object.contains("schema") and !m.object.contains("player") and
+        editors.object.count() == 0 and implementations.object.count() == 0;
 }
 
 pub fn checkEditor(a: Allocator, editor: Value, target: Value, location: *Str) !void {
     const logic = j.get(target, "schema") orelse return error.InvalidEditorTarget;
     const view = try j.field(editor, "schema");
     try schema.checkAt(a, view, logic, location);
+}
+
+fn checkCapability(owners: anytype, fmt: Str, location: *Str) !void {
+    // The ordinary format pass checks visibility and direct dependencies.
+    const owner = owners.get(fmt) orelse return;
+    if (j.get(owner.pkg.formats.get(fmt).?, "entry") == null) {
+        location.* = fmt;
+        return error.MissingCapabilityEntry;
+    }
 }
 
 /// A direct dependency can supply a format that is not visible yet. Once
@@ -570,6 +638,10 @@ pub fn checkBindings(pkg: anytype, owners: anytype, incomplete: bool, location: 
             location.* = name;
             return error.UndeclaredFormatDependency;
         }
+    }
+    for ((try map(pkg.manifest, "implements")).keys()) |fmt| try checkCapability(owners, fmt, location);
+    for ((try map(pkg.manifest, "actions")).values()) |action| {
+        if (action.object.get("capability")) |fmt| try checkCapability(owners, fmt.string, location);
     }
     if (pkg.manifest.object.get("projection")) |projection| {
         if (owners.get(projection.string)) |owner| {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack one ABI 46 plugin for one target with Zig and its bundled LLVM."""
+"""Pack one ABI 49 plugin for one target with Zig and its bundled LLVM."""
 
 import argparse
 import base64
@@ -217,6 +217,51 @@ def required_entries(manifest):
     return entries
 
 
+def capability_entries(manifest, libraries, *, complete):
+    """An implementation imports the entry name from the contract's manifest."""
+    pending = set(manifest.get("implements", {}))
+    if not pending:
+        return set()
+    entries = set()
+    for package in (manifest, *libraries):
+        for fmt, spec in package.get("formats", {}).items():
+            if fmt in pending:
+                entries.add(spec["entry"])
+                pending.remove(fmt)
+    if complete and pending:
+        raise ValueError(f"{manifest['name']} · implements.{min(pending)} 缺少格式声明，请用 --lib 提供格式包")
+    return entries
+
+
+def functions(ir):
+    """Report C exports and the signature shared by selectable implementations.
+
+    LLVM pointer attributes can include parenthesized alignment/size data.
+    Retain the full argument list instead of stopping at the first such ')'.
+    """
+    exports = {}
+    header = r"^define ([^@\n]+)@([A-Za-z_]\w*)\(((?:[^()\n]|\([^()\n]*\))*)\)"
+    for prefix, name, args in re.findall(header, ir, re.MULTILINE | re.ASCII):
+        if re.search(r"\b(internal|private|hidden|protected|available_externally)\b", prefix):
+            continue
+        # captures(ret: address, provenance) contains a non-separating comma.
+        params = re.sub(r"\([^()]*\)", "", args).split(",")
+        exports[name] = (prefix.rstrip().endswith("ptr") and len(params) == 3
+                         and all(re.match(r"\s*ptr\b", param) for param in params)
+                         and not re.search(r"\b(\w+cc|cc)\b", prefix.replace("ccc ", ""))
+                         and not re.search(r"\b(byval|sret|inalloca|byref|addrspace)\b", args))
+    return exports
+
+
+def check_capability_entries(name, entries, symbols):
+    for entry in sorted(entries):
+        if entry not in symbols:
+            raise ValueError(f"{name} · implements · MissingSymbol · 缺少入口 {entry}")
+        if not symbols[entry]:
+            raise ValueError(f"{name} · implements · InvalidCapabilitySignature · "
+                             f"{entry} 应为 CTV {entry}(CT *, CTV, CTV)")
+
+
 def llvm_path(path):
     """LLVM quotes non-ASCII filename bytes with hexadecimal escapes."""
     return "".join(chr(b) if 32 <= b < 127 and b not in (34, 92) else f"\\{b:02X}"
@@ -260,7 +305,7 @@ def c_ir(directory, unit, target, tmp, frameworks, *, bridge=False):
     return ir
 
 
-def compile_unit(directory, unit, target, tmp, required, frameworks, modules):
+def compile_unit(directory, unit, target, tmp, required, frameworks, modules, name, capabilities):
     out = tmp / "plugin.bc"
     if unit == "plugin.zig":
         ir = zig_ir(directory, target, tmp, modules)
@@ -274,6 +319,8 @@ def compile_unit(directory, unit, target, tmp, required, frameworks, modules):
     defined = set(re.findall(r"^define .*?@(ct_\w+)\(", ir, re.MULTILINE))
     if required - defined:
         raise ValueError("缺少清单声明的入口 " + ", ".join(sorted(required - defined)))
+    if capabilities:
+        check_capability_entries(name, capabilities, functions(ir))
     triple = re.search(r'^target triple = "([^"]+)"$', ir, re.MULTILINE)
     if not triple:
         raise ValueError("LLVM 模块没有目标平台")
@@ -296,10 +343,84 @@ def encode(value):
                       allow_nan=False).encode("utf-8")
 
 
-def preflight(directory, libraries=()):
+# LLVM 22 places its version and triple together in the module string table.
+# This is only a candidate. Require the LLVM reader to confirm the exact triple.
+TRIPLES = re.compile(rb"22\.1\.8((?:aarch64|arm64)-apple-macosx[\d.]+(?:-unknown)?"
+                     rb"|(?:x86_64|aarch64)-unknown-linux[\d.]*-gnu[\d.]*"
+                     rb"|x86_64-unknown-windows-msvc[\d.]*|riscv64-unknown-none)")
+
+
+def identify(code, *, symbols=None):
+    if not code:
+        return "declaration"
+    matches = set(TRIPLES.findall(code))
+    if len(matches) != 1:
+        raise ValueError("缺少唯一的 LLVM 22.1.8 目标")
+    triple = matches.pop().decode()
+    with tempfile.TemporaryDirectory(dir=os.getenv("CUTRANS_SCRATCH_DIR")) as temp:
+        result = subprocess.run([ZIG, "-cc1", "-triple", triple, "-Werror=override-module",
+                                 "-emit-llvm", "-x", "ir", "-", "-o", "-"],
+                                cwd=temp, input=code, capture_output=True)
+    if result.returncode:
+        raise ValueError("LLVM 无法核对目标 " + result.stderr.decode(errors="replace")[:240])
+    ir = result.stdout.decode()
+    if symbols is not None:
+        symbols.update(functions(ir))
+    if triple == portable.TRIPLE:
+        flags = re.findall(r"^!llvm.module.flags = !\{!(\d+)\}$", ir, re.MULTILINE)
+        if (len(flags) != 1 or f"!{flags[0]} = {portable.FLAG}" not in ir.splitlines()
+                or f'target datalayout = "{portable.LAYOUT}"' not in ir.splitlines()):
+            raise ValueError("portable64 模块标志或布局不符")
+        return "portable64"
+    if '!"cutrans.portable64"' in ir:
+        raise ValueError("平台位码不能携带 portable64 标志")
+    if "-apple-" in triple:
+        return "aarch64-macos"
+    if "-windows-" in triple:
+        return "x86_64-windows-msvc"
+    return triple.split("-")[0] + "-linux-gnu"
+
+
+def inspect_archive(data):
+    """Validate CTI bytes once for both --lib and multi-target collections."""
+    archive = json.loads(data, object_pairs_hook=unique_object)
+    if (not isinstance(archive, dict) or archive.keys() != {"manifest", "bitcode", "sha256"}
+            or not all(isinstance(value, str) for value in archive.values())):
+        raise ValueError("CTI 结构无效")
+    raw = archive["manifest"]
+    code = base64.b64decode(archive["bitcode"], validate=True)
+    if hashlib.sha256(raw.encode() + b"\0" + code).hexdigest() != archive["sha256"]:
+        raise ValueError("CTI 内容摘要不符")
+    manifest = json.loads(raw, object_pairs_hook=unique_object)
+    if not isinstance(manifest, dict) or type(manifest.get("abi")) is not int or manifest["abi"] != 49:
+        raise ValueError("需要 ABI 49")
+    name = manifest.get("name")
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,179}", name):
+        raise ValueError("包名不合法")
+    item = dict(manifest=manifest, code=bool(code))
+    if manifest.get("implements"):
+        item["symbols"] = {}
+    target = identify(code, symbols=item.get("symbols"))
+    if target in ("portable64", "declaration") and any(manifest.get(key) for key in ("schema", "player", "editors", "services", "actions", "implements")):
+        raise ValueError(f"{name} 的宿主入口需要平台位码")
+    if target == "portable64" and (manifest.get("link") or manifest.get("frameworks")):
+        raise ValueError(f"{name} 的公共计算库不能含有 link 或 frameworks")
+    return name, target, item
+
+
+def preflight(directory, libraries=(), *, target=None):
     """Run the installer's declaration checks on the exact JSON to be packed."""
     inputs = []
-    for path in (directory, *libraries):
+    for index, path in enumerate((directory, *libraries)):
+        if index and path.suffix == ".cti" and path.is_file():
+            try:
+                name, platform, item = inspect_archive(path.read_bytes())
+            except ValueError as exc:
+                raise ValueError(f"{path} · {exc}") from exc
+            if target and platform not in ("declaration", "portable64", target):
+                raise ValueError(f"{path} · {name} 的目标为 {platform}，需要 {target}")
+            inputs.append(item)
+            continue
         source = path / "plugin.json"
         try:
             manifest = json.loads(source.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
@@ -309,8 +430,11 @@ def preflight(directory, libraries=()):
 
     missing = validate_manifests(inputs)
     for item in missing:
-        print(f'{item["package"]} · requires · MissingDependency · 未提供 {item["dependency"]}，'
-              "相关声明待核对，可用 --lib 提供依赖目录", file=sys.stderr)
+        indirect = item['package'] != inputs[0]['manifest']['name']
+        hint = ("这是间接依赖，无需改本包清单。完整核对时用 --lib 补充其声明或 CTI。"
+                if indirect else "完整核对时用 --lib 提供依赖目录或 .cti 文件。")
+        print(f'{item["package"]} · requires · MissingDependency · 未提供 {item["dependency"]}。'
+              + hint, file=sys.stderr)
     return [item["manifest"] for item in inputs], missing
 
 
@@ -321,17 +445,22 @@ def validate_manifests(inputs):
     with tempfile.TemporaryDirectory(dir=os.getenv("CUTRANS_SCRATCH_DIR")) as temp:
         check_tools(temp)
         cmd = [ZIG, "run", SDK / "validator/check.zig", "-fstrip"]
-        result = subprocess.run(cmd, input=encode(inputs), cwd=temp, capture_output=True)
+        declarations = [dict(manifest=item["manifest"], code=item["code"]) for item in inputs]
+        result = subprocess.run(cmd, input=encode(declarations), cwd=temp, capture_output=True)
         if result.returncode:
             raise ValueError("无法运行 SDK 清单检查器 · " + result.stderr.decode(errors="replace").strip())
         report = json.loads(result.stdout)
     if "err" in report:
-        hint = {"WrongAbi": "，当前 SDK 要求整数 46，请使用同一版 SDK 和清单重新打包",
+        hint = {"WrongAbi": "，当前 SDK 要求整数 49，请使用同一版 SDK 和清单重新打包",
                 "EmptyServices": "，请声明至少一个提供的服务名，或省略 services",
                 "EmptyUses": "，请声明至少一个使用的服务名，或省略 uses",
                 "UsesWithoutServices": "，仅提供服务的包可以声明 uses",
                 "SelfServiceDependency": "，请从 uses 中移除本包自己提供的服务",
                 "UndeclaredLink": "，link 须直接列入 requires",
+                "InvalidSymbol": "，entry 使用 C 函数标识符，以英文字母或下划线开头",
+                "MissingCapabilityEntry": "，该格式需在 formats 中声明 entry",
+                "ReservedCapabilityField": "，provider 和 options 由宿主按选择的实现补充",
+                "InvalidCapabilityField": "，实现参数不能包含 local、member 或 identity 数组",
                 "UndeclaredEditorTarget": "，外部编辑器目标须直接列入 requires",
                 "InvalidMonitorPresentation": "，启用监听的编辑器须声明 as 为 audio 或 av",
                 "UndeclaredViewTypeDependency": "，状态类型提供包须直接列入 requires",
@@ -345,12 +474,20 @@ def validate_manifests(inputs):
                 "InvalidRequestSize": "，布局字段用 integer 并声明正整数默认值，画幅不得超过 536870911 像素",
                 "DuplicatePackage": "，重复的 --lib 包名"}.get(report["err"], "")
         raise ValueError(f'{report["name"]} · {report["location"]} · {report["err"]}{hint}')
+    for item in inputs:
+        if "symbols" in item:
+            manifest = item["manifest"]
+            needed = capability_entries(manifest, (other["manifest"] for other in inputs), complete=False)
+            check_capability_entries(manifest["name"], needed, item["symbols"])
     return report["missing"]
 
 
 def build(directory, target=None, libraries=()):
-    manifests, _ = preflight(directory, libraries)
-    return _pack(directory, target, manifests[0])
+    libraries = tuple(libraries)
+    if any(path.suffix == ".cti" and path.is_file() for path in libraries):
+        target, _ = build_options(directory, target)
+    manifests, _ = preflight(directory, libraries, target=target)
+    return _pack(directory, target, manifests[0], manifests[1:])
 
 
 def target_manifest(manifest, target, config):
@@ -359,7 +496,7 @@ def target_manifest(manifest, target, config):
     return manifest
 
 
-def _pack(directory, target, manifest):
+def _pack(directory, target, manifest, libraries=()):
     """Compile a validated snapshot shared by the packer and simulator."""
     directory = directory.resolve()
     target, config = build_options(directory, target)
@@ -368,6 +505,7 @@ def _pack(directory, target, manifest):
     name = manifest["name"]
     frameworks = manifest.get("frameworks", [])
     required = required_entries(manifest)
+    capabilities = capability_entries(manifest, libraries, complete=True)
     text = encode(manifest)
     bitcode = b""
     units = [file for file in UNITS if (directory / file).is_file()]
@@ -375,17 +513,17 @@ def _pack(directory, target, manifest):
         raise ValueError("每包只允许一个编译单元")
     if (modules or "bridge" in config) and "plugin.zig" not in units:
         raise ValueError(f"{name} 只有 plugin.zig 可用 build.json 中的 modules 和 bridge")
-    if target == "portable64" and ("plugin.zig" not in units or required or manifest.get("link") or frameworks):
+    if target == "portable64" and ("plugin.zig" not in units or required or capabilities or manifest.get("link") or frameworks):
         raise ValueError(f"{name} 的 portable64 仅支持独立的 Zig 计算库，不能有宿主入口、link 或 frameworks")
     if ("plugin.m" in units or frameworks) and target != "aarch64-macos":
         raise ValueError(f"{name} 的 Objective-C 或系统框架需要 macOS，无法用于 {target}")
     if units:
         with tempfile.TemporaryDirectory(dir=os.getenv("CUTRANS_SCRATCH_DIR")) as temp:
-            bitcode = compile_unit(directory, units[0], target, Path(temp), required, frameworks, modules)
+            bitcode = compile_unit(directory, units[0], target, Path(temp), required, frameworks, modules, name, capabilities)
         if "bridge" in config:
             bitcode = native_bridge.link_bridge(directory, target, frameworks, bitcode,
                                                 config["bridge"], c_ir, ENTRY_ARITY)
-    elif required:
+    elif required or capabilities:
         raise ValueError(f"{name} 声明了可执行入口，缺少 {'、'.join(UNITS)}")
     return encode({
         "manifest": text.decode("utf-8"),
@@ -456,13 +594,13 @@ def folder(archive, files, output, release=1):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="打包 Cutrans 0.46 插件（ABI 46）")
+    parser = argparse.ArgumentParser(description="打包 Cutrans 0.49 插件（ABI 49）")
     parser.add_argument("directory", type=Path, help="含 plugin.json 和可选的单个编译单元 " + "、".join(UNITS))
     parser.add_argument("output", nargs="?", type=Path, help="目标 .cti 文件。带 --files 时为新的包文件夹")
     parser.add_argument("--files", type=Path, help="要附带的文件所在目录，插件用 c->file 取得它们的位置")
     parser.add_argument("--release", type=int, default=1, help="第几版，写进包文件夹的收据")
     parser.add_argument("--check", action="store_true", help="只检查清单和布局，不编译插件或写入安装包")
-    parser.add_argument("--lib", action="append", type=Path, default=[], help="用于检查的依赖包目录，可重复")
+    parser.add_argument("--lib", action="append", type=Path, default=[], help="用于检查的依赖包目录或已编译的 .cti 文件，可重复")
     parser.add_argument("--target", choices=TARGETS, help="native 默认按 build.json 或当前平台，portable64 仅用于 Zig 计算库")
     args = parser.parse_args()
     if args.check and (args.output or args.target):

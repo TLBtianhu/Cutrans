@@ -10,6 +10,8 @@ const Graph = @import("../evaluation/evaluate.zig").Graph;
 const locate = @import("locate.zig");
 const views = @import("../views/views.zig");
 const document = @import("../views/document.zig");
+const origins = @import("../views/member_sources.zig");
+const catalog = @import("../registry/catalog.zig");
 const protocol = @import("../protocol.zig");
 const schema = @import("../validator/schema.zig");
 const Reads = @import("../editing/reads.zig").Reads;
@@ -42,9 +44,23 @@ fn ambiguous(a: A, result: V, depth: usize) !V {
 // the producer can the editor use its corresponding private row path.
 fn selection(g: *Graph, id: i64, out: *V) !void {
     const member = j.get(out.*, "member") orelse return;
-    const comp = try j.comp(g.a, g.snapshot, id);
-    const manifest = g.modules.manifest(try j.str(comp, "plugin")) orelse return error.MissingPackage;
-    try out.object.put(g.a, "selectionPath", j.string(try locate.memberPath(g.a, manifest, member)));
+    const origin = try catalog.resolve(g.a, g.snapshot, g.modules, id, try j.str(member, "collection"));
+    if (origin.hops.len != 0) return;
+    const path = try g.a.print("{s}/@{s}", .{ origin.path, try j.str(member, "key") });
+    try out.object.put(g.a, "selectionPath", j.string(path));
+}
+
+const source_fields = [_]S{ "requestSources", "hitSources" };
+
+fn memberSources(a: A, snap: V, modules: *const Modules, parent: i64, source: i64, q: V, hit: V) !V {
+    var result = j.empty;
+    for (source_fields, [_]i64{ parent, source }, [_]V{ q, hit }) |name, id, pos| {
+        if (j.get(pos, "member")) |member| {
+            const chain = try origins.chain(a, snap, modules, id, try j.str(member, "collection"));
+            try result.object.put(a, name, chain);
+        }
+    }
+    return result;
 }
 
 const Step = struct {
@@ -61,6 +77,7 @@ const Step = struct {
     revision: V,
     query: V,
     hit: V,
+    sources: V = j.empty,
     cursor: V = j.empty,
     cursor_arena: std.heap.ArenaAllocator = .init(heap),
     mapped: bool,
@@ -114,13 +131,14 @@ const Step = struct {
         if (self.return_entry) |key| copy.return_entry = try a.dupe(u8, key);
         copy.query = try j.clone(a, self.query);
         copy.hit = try j.clone(a, self.hit);
+        copy.sources = try j.clone(a, self.sources);
         copy.cursor_arena = .init(heap);
         copy.cursor = try j.clone(a, self.cursor);
         if (self.slot.shared) copy.saved = try self.saved.clone();
         return copy;
     }
 
-    fn linked(self: *const Step, a: A, snapshot: V) !bool {
+    fn linked(self: *const Step, a: A, snapshot: V, modules: *const Modules) !bool {
         const parent = j.comp(a, snapshot, self.parent) catch |err| switch (err) {
             error.MissingComposition => return false,
             else => return err,
@@ -129,10 +147,21 @@ const Step = struct {
             error.PathNotFound => return false,
             else => return err,
         };
-        return (j.number(actual) catch return false) == self.source;
+        if ((j.number(actual) catch return false) != self.source) return false;
+        if (self.sources.object.count() == 0) return true;
+        const current = memberSources(a, snapshot, modules, self.parent, self.source, self.query, self.hit) catch |err| switch (err) {
+            error.OutOfMemory => return err,
+            else => return false,
+        };
+        return merge.equal(current, self.sources);
     }
 
-    fn describe(self: *const Step, a: A, snapshot: V) !V {
+    fn observeMembers(self: *const Step, reads: *Reads) !void {
+        try locate.verifyMember(reads, self.parent, self.query);
+        try locate.verifyMember(reads, self.source, self.hit);
+    }
+
+    fn describe(self: *const Step, a: A, snapshot: V, modules: *const Modules) !V {
         return j.obj(a, .{
             .id = j.int(self.parent),
             .source = j.int(self.source),
@@ -141,7 +170,7 @@ const Step = struct {
             .request = try j.clone(a, self.query),
             .hit = try j.clone(a, self.hit),
             .mapped = V{ .bool = self.mapped },
-            .linked = V{ .bool = try self.linked(a, snapshot) },
+            .linked = V{ .bool = try self.linked(a, snapshot, modules) },
         });
     }
 
@@ -158,6 +187,9 @@ const Step = struct {
         try layer.object.put(a, "mapped", .{ .bool = self.mapped });
         try layer.object.put(a, "request", try j.clone(a, self.query));
         try layer.object.put(a, "hit", try j.clone(a, self.hit));
+        for (self.sources.object.keys(), self.sources.object.values()) |name, ids| {
+            try layer.object.put(a, try a.dupe(u8, name), try j.clone(a, ids));
+        }
         if (self.return_entry) |key| try layer.object.put(a, "returnEntry", j.string(try a.dupe(u8, key)));
         return layer;
     }
@@ -217,6 +249,10 @@ const Step = struct {
                 digest.update(j.str(member, "key") catch "");
                 digest.update("\x00");
             }
+            for (step.sources.object.values()) |ids| {
+                for (ids.array.items) |id| digest.update(std.mem.asBytes(&id.integer));
+                digest.update("\x00");
+            }
         }
         return digest.final();
     }
@@ -224,8 +260,8 @@ const Step = struct {
 
 /// Restore a recorded occurrence, without replaying the locator. Its result
 /// describes the original entry, not the user's current position on either side.
-fn checkOccurrence(session: anytype, a: A, slot: Slot, item: V, request: V, hit: V, mapped: bool) !V {
-    const position = try j.field(request, "position");
+fn checkOccurrence(session: anytype, a: A, slot: Slot, item: V, request: V, hit: V, mapped: bool) !struct { edge: V, sources: V } {
+    _ = try j.field(request, "position");
     if (try schema.flag(request, "reverse")) return error.InvalidDirection;
     if (hit != .object or (!mapped and hit.object.count() != 0)) return error.InvalidLocationResult;
     var args = try j.obj(a, .{
@@ -237,12 +273,17 @@ fn checkOccurrence(session: anytype, a: A, slot: Slot, item: V, request: V, hit:
     var detail: ?S = null;
     const edge = try locate.resolve(session, a, args, &detail, false);
     if (!merge.equal(try j.field(edge, "source"), try j.field(item, "source"))) return error.StaleReference;
-    if (!mapped) return edge;
+    const space = session.spaces.get(slot.space) orelse return error.MissingSpace;
+    const snapshot = space.store.current();
+    const parent = try j.id(try j.field(item, "target"));
+    const source = try j.id(try j.field(item, "source"));
     const mode = try j.str(edge, "mode");
-    if (j.eq(mode, "identity")) {
-        if (j.get(request, "branch") != null or !merge.equal(hit, try j.obj(a, .{ .position = position })))
+    if (mapped and j.eq(mode, "identity")) {
+        const owner = try j.comp(a, snapshot, parent);
+        const manifest = space.modules.manifest(try j.str(owner, "plugin")) orelse return error.MissingPackage;
+        if (j.get(request, "branch") != null or !merge.equal(hit, try locate.identity(a, manifest, try j.str(item, "path"), request)))
             return error.InvalidLocationResult;
-    } else if (j.eq(mode, "custom")) {
+    } else if (mapped and j.eq(mode, "custom")) {
         var positions = try std.json.Array.initCapacity(a, 1);
         positions.appendAssumeCapacity(hit);
         try locate.checkPositions(.{ .array = positions }, request);
@@ -252,8 +293,13 @@ fn checkOccurrence(session: anytype, a: A, slot: Slot, item: V, request: V, hit:
             try args.object.put(a, "request", try j.obj(a, .{ .reverse = V{ .bool = true }, .member = member }));
             _ = try locate.resolve(session, a, args, &detail, false);
         }
-    } else return error.InvalidLocationResult;
-    return edge;
+    } else if (mapped) return error.InvalidLocationResult;
+    const expected = try memberSources(a, snapshot, &space.modules, parent, source, request, hit);
+    for (source_fields) |name| {
+        if (j.get(item, name)) |ids| try origins.checkChain(ids, false);
+        if (!merge.equal(j.valueOrNull(item, name), j.valueOrNull(expected, name))) return error.StaleReference;
+    }
+    return .{ .edge = edge, .sources = expected };
 }
 
 pub const Navigation = struct {
@@ -324,6 +370,7 @@ pub const Navigation = struct {
             for ([_]S{ "path", "source", "mapped", "request", "hit" }) |field| {
                 if (!layer.object.orderedRemove(field)) return error.MissingField;
             }
+            for (source_fields) |field| _ = layer.object.orderedRemove(field);
             if (j.get(item, "returnEntry")) |key| {
                 const name = try j.text(key);
                 if (name.len == 0 or std.mem.findScalar(u8, name, 0) != null) return error.InvalidViewName;
@@ -335,7 +382,7 @@ pub const Navigation = struct {
             const request = try j.field(item, "request");
             const hit = try j.field(item, "hit");
             const mapped = try schema.flag(item, "mapped");
-            const edge = checkOccurrence(session, a, slot, item, request, hit, mapped) catch |err| switch (err) {
+            const occurrence = checkOccurrence(session, a, slot, item, request, hit, mapped) catch |err| switch (err) {
                 error.MissingComposition, error.MissingLocationMember, error.InvalidReferencePath, error.NotReference, error.PathNotFound, error.StaleReference => {
                     if (!check.restore) return err;
                     try check.at(i, true).warn(a, "path", "", try a.print("{s} → {d}", .{ try j.str(item, "path"), source }), err);
@@ -346,8 +393,9 @@ pub const Navigation = struct {
             };
             var prepared = try document.prepareLayer(session, a, slot, layer, local, check.at(i, true));
             errdefer prepared.saved.deinit();
-            const step = try Step.create(slot, previous, prepared.editor, edge, request, if (mapped) hit else null);
+            const step = try Step.create(slot, previous, prepared.editor, occurrence.edge, request, if (mapped) hit else null);
             errdefer step.destroy();
+            step.sources = try j.clone(step.arena.allocator(), occurrence.sources);
             if (j.get(item, "returnEntry")) |key| step.return_entry = try step.arena.allocator().dupe(u8, key.string);
             step.saved = prepared.saved;
             if (previous == null) next.heads.appendAssumeCapacity(step) else next.heads.items[0] = step;
@@ -362,6 +410,17 @@ pub const Navigation = struct {
         const i = self.find(slot) orelse return .{};
         const step = self.heads.items[i];
         return .{ .depth = step.depth, .parent = step.parent, .mapped = step.mapped, .parent_generation = step.saved.status.generation, .route = step.route() };
+    }
+
+    /// Ordinary back parks the still-live outer steps even when an inner
+    /// rebind invalidated their member. Reopening them from disk would
+    /// stop at the first broken edge instead of returning exactly one step.
+    pub fn linkedTrail(self: *const Navigation, slot: Slot, a: A, snap: V, modules: *const Modules) !bool {
+        var cursor: ?*const Step = self.heads.items[self.find(slot) orelse return true];
+        while (cursor) |step| : (cursor = step.previous) {
+            if (!try step.linked(a, snap, modules)) return false;
+        }
+        return true;
     }
 
     const Path = struct {
@@ -421,6 +480,14 @@ pub const Navigation = struct {
         var modules = try space.modules.fork(a);
         defer modules.deinit();
         var reads = Reads{ .a = a, .base = base.value, .pinned = base, .id = from, .modules = &modules };
+        // Capture both endpoints before releasing the gate. A custom
+        // reverse locator need not repeat the member in its answer.
+        item = route.head;
+        for (0..legs.len) |i| {
+            if (!try item.linked(a, base.value, &modules)) return error.StaleReference;
+            try item.observeMembers(&reads);
+            if (i + 1 < legs.len) item = item.previous.?;
+        }
         var detail: ?S = null;
         {
             if (session.gate) |gate| gate.unlock(session.io);
@@ -570,12 +637,12 @@ pub const Navigation = struct {
         return if (head) |s| s.cursor else j.empty;
     }
 
-    fn state(a: A, snapshot: V, head: ?*Step, position: V) !V {
+    fn state(a: A, snapshot: V, modules: *const Modules, head: ?*Step, position: V) !V {
         const depth = if (head) |s| s.depth else 0;
         var history = try std.json.Array.initCapacity(a, depth);
         var item = head;
         while (item) |step| {
-            history.appendAssumeCapacity(try step.describe(a, snapshot));
+            history.appendAssumeCapacity(try step.describe(a, snapshot, modules));
             item = step.previous;
         }
         std.mem.reverse(V, history.items);
@@ -600,9 +667,9 @@ pub const Navigation = struct {
         if (self.slot) |owned| if (!owned.matches(slot)) return error.NavigationMismatch;
         const index = self.find(slot) orelse self.heads.items.len;
         const head = if (index == self.heads.items.len) null else self.heads.items[index];
-        if (j.eq(op, "nav.state")) return state(a, snap, head, if (head) |s| self.current(session, slot, s.source, head) else j.empty);
+        if (j.eq(op, "nav.state")) return state(a, snap, &space.modules, head, if (head) |s| self.current(session, slot, s.source, head) else j.empty);
         if (j.eq(op, "nav.clear")) {
-            const out = try state(a, snap, null, j.empty);
+            const out = try state(a, snap, &space.modules, null, j.empty);
             session.gestures.cancelSlot(slot);
             if (head != null) self.remove(index);
             self.touch(null);
@@ -623,9 +690,27 @@ pub const Navigation = struct {
             _ = q.object.orderedRemove("openOnly");
             _ = q.object.orderedRemove("choice");
             if (!q.object.contains("position")) try q.object.put(a, "position", self.current(session, slot, id, head));
+            var continued: ?*const Step = null;
+            if (!only) if (head) |previous| {
+                if (j.get(previous.hit, "member")) |member| {
+                    const owner = try j.comp(a, snap, id);
+                    const manifest = space.modules.manifest(try j.str(owner, "plugin")) orelse return error.MissingPackage;
+                    if (locate.forwards(manifest, try j.str(args, "path"), member) and
+                        merge.equal(member, j.get(q, "member") orelse member))
+                    {
+                        if (!try previous.linked(a, snap, &space.modules)) return error.StaleReference;
+                        try q.object.put(a, "member", member);
+                        continued = previous;
+                    }
+                }
+            };
             var input = try j.copy(a, args);
             try input.object.put(a, "request", q);
             const hit = try locate.resolve(session, a, input, detail, !only);
+            if (continued) |previous| if (self.evidence) |*reads| {
+                try reads.observe(previous.parent, previous.path, .field);
+                try previous.observeMembers(reads);
+            };
             const mode = try j.str(hit, "mode");
             const mapped = !only and (j.eq(mode, "identity") or j.eq(mode, "custom"));
             if (!mapped and choice != null) return error.InvalidChoice;
@@ -634,6 +719,8 @@ pub const Navigation = struct {
             const editor = session.gestures.selectedEditor(slot, id);
             const step = try Step.create(slot, head, editor, hit, q, selected);
             errdefer step.destroy();
+            const sources = try memberSources(a, snap, &space.modules, id, step.source, q, step.hit);
+            step.sources = try j.clone(step.arena.allocator(), sources);
             var out = try step.reply(a, revision, false, true, step.hit);
             try selection(&graph, step.source, &out);
             if (head == null) try self.heads.ensureUnusedCapacity(heap, 1);
@@ -665,7 +752,7 @@ pub const Navigation = struct {
             } else return error.InvalidNavigationRequest;
         }
         _ = try j.comp(a, snap, top.parent);
-        const is_linked = try top.linked(a, snap);
+        const is_linked = try top.linked(a, snap, &space.modules);
         // Sampling a different position to enter a child is allowed. Ordinary
         // back restores the actual parked view rather than that sample.
         const parked = slot.shared and top.saved.status.id == top.parent;
@@ -675,6 +762,7 @@ pub const Navigation = struct {
             if (!is_linked) return error.StaleReference;
             const position = j.get(request, "position") orelse self.current(session, slot, top.source, head);
             const hit = try top.reverse(session, a, position, detail);
+            if (self.evidence) |*reads| try top.observeMembers(reads);
             pos = try choose(hit, choice) orelse return ambiguous(a, hit, top.depth);
         } else if (self.beginReads(a, space.store.head, top.parent, &space.modules)) |reads| {
             try reads.owner(top.parent);

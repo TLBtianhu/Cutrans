@@ -1,6 +1,6 @@
 const std = @import("std");
 const ct = @import("cutrans");
-const speech = @import("speech");
+const recognition = @import("recognition");
 const unicode = caption.unicode;
 const hearing = @import("hearing");
 const graphics = caption.graphics;
@@ -66,14 +66,19 @@ fn replace(c: Call, v: V, lines: V) V {
     return next;
 }
 fn hear(c: Call, v: V, args: V, script: V, old: V) V {
-    const lines = speech.entry(c, speech.Lines, "lines") orelse return c.fail("缺少本机语音识别插件 ct.speech");
+    const lines = recognition.Lines.dynamic(c) orelse return c.fail("缺少本机语音识别插件 ct.speech.asr");
     const begin = c.number(args, "start");
     const found = blk: {
         var sound: hearing.Samples = .{};
         defer sound.deinit();
         if (hearing.read(c, @intFromFloat(c.number(v, "audio")), begin, c.number(args, "end"), .mono, &sound)) |msg| return c.fail(msg);
         const samples = sound.list.items;
-        break :blk lines(c.raw, samples.ptr, samples.len, begin, c.text(c.get(args, "language")) orelse "auto", @intFromBool(c.number(args, "sung") != 0), if (script != null) 200 else @intFromFloat(c.number(args, "width")), @intFromBool(c.number(args, "tidy") != 0), script) orelse return null;
+        const width: c_int = if (script != null) 200 else @intFromFloat(c.number(args, "width"));
+        break :blk lines.invoke(.{
+            samples.ptr,                               samples.len, begin,                                     c.text(c.get(args, "language")) orelse "auto",
+            @intFromBool(c.number(args, "sung") != 0), width,       @intFromBool(c.number(args, "tidy") != 0), script,
+            0,                                         1,
+        }) orelse return null;
     };
     if (c.count(found) == 0) return c.fail("没有听出可以写成字幕的内容");
     if (c.count(found) > 2048) return c.fail("结果超过 2048 句，请分段识别");

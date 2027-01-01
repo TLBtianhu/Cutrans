@@ -204,7 +204,8 @@ test "borrowed scalar reads and row counts allocate independently of unread tabl
             defer f.deinit();
             const root = try f.borrow(values);
             try f.attach(root, "");
-            const ct = CT{ .user = &f, .memory = f.scratch.api(), .request = null, .state = null };
+            var binding = @import("abi.zig").Binding.init(&f, f.temp);
+            const ct = CT{ .user = &binding, .memory = f.scratch.api(), .request = null, .state = null };
             const level = ct.get(root, "level");
             try testing.expectEqual(31, ct.number(level));
             try testing.expect(ct.get(root, "level") == level);
@@ -248,7 +249,8 @@ test "snapshot index covers hits and misses in render and edit calls without cop
             f.ctx.rows = dir;
             const input = try f.borrow(rows);
             try f.attach(input, "/tracks");
-            const ct = CT{ .user = &f, .memory = f.scratch.api(), .request = null, .state = null };
+            var binding = @import("abi.zig").Binding.init(&f, f.temp);
+            const ct = CT{ .user = &binding, .memory = f.scratch.api(), .request = null, .state = null };
             try testing.expect(ct.byKey(input, "missing") == null);
             const selected = ct.byKey(input, "r99");
             try testing.expectEqual(99, ct.number(ct.get(selected, "gain")));
@@ -311,7 +313,8 @@ test "writable and staged row lists cannot inherit stale positions from their or
     f.ctx.rows = &directory;
     const root = try f.borrow(input);
     try f.attach(root, "/tracks");
-    var ct = CT{ .user = &f, .memory = f.scratch.api(), .request = null, .state = null };
+    var binding = @import("abi.zig").Binding.init(&f, f.temp);
+    var ct = CT{ .user = &binding, .memory = f.scratch.api(), .request = null, .state = null };
     const draft = ct.clone(&ct, root);
     const first = ct.byKey(root, "r0");
     const last = ct.byKey(root, "r15");

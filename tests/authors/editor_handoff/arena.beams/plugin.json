@@ -1,0 +1,15 @@
+{
+  "abi": 49,
+  "name": "arena.beams",
+  "title": "舞台灯阵",
+  "formats": {
+    "arena.beams": {
+      "present": "value",
+      "collections": {"spots": {"title": "灯位"}},
+      "request": {"type":"object","fields":{
+        "spot":{"type":"string","default":"","title":"单取灯位"}
+      }}
+    }
+  },
+  "player": {"for":"arena.beams","as":"image"}
+}

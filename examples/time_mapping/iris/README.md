@@ -21,7 +21,7 @@
 在仓库根的托管任务内运行。脚本只使用发行版 SDK、同版本应用和 Python 标准库。首个参数是 SDK 路径，需有 SDK 要求的 Zig 工具链。
 
 ```sh
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/time_mapping/iris/check.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/time_mapping/iris/check.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 需要重新运行时用自己的新任务名。脚本从空的临时用户目录开始，打包并安装三个包，先用 MCP 验证，再关闭该连接，用 NanoUI 从磁盘重开环境。测试结束后临时目录自动移除。任务验收资料中的 `iris.json` 记录了 194 个像素的双层取样核对、边界反查、多解选择、断链和旧修订拒绝，以及桌面最终时间和深度。`wheel.png`、`horizontal.png`、`matrix.png` 分别为源图、单层和双层结果。`innerchoices.png` 与 `iris-narrow.png` 展示桌面分支选择和窄窗口到达状态。

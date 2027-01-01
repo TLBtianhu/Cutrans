@@ -32,10 +32,10 @@
 
 两种同步路线只改第一条路径，最终回到不同位置。用 `observe(stats=True)` 核过三层实际取样坐标与导航一致，`aA` 路线的信号是 0.2990527775236263。手势取消、跨分支拒绝、无解直接打开后返回、单个切点确认、同观察者不同视图隔离及保存重开均通过，作品修订始终为 3。桌面点选坐标有浮点误差，脚本允许 10⁻⁵ 格，对实测落点再独立反算的容差为 10⁻¹⁰ 格。
 
-[验收脚本](verify.py) 接收发行根目录。目录内须有 `SDK`、`Plugins` 和 `Cutrans 0.46.app`。从项目根在已登记的托管任务运行，替换任务名和发行目录即可。
+[验收脚本](verify.py) 接收发行根目录。目录内须有 `SDK`、`Plugins` 和 `Cutrans 0.49.app`。从项目根在已登记的托管任务运行，替换任务名和发行目录即可。
 
 ```sh
-d="$PWD/out/releases/Cutrans 0.46 · 构建 109"
+d="$PWD/out/releases/Cutrans 0.49 · 构建 116"
 python3 -B tools/dev_task.py run "$task" -- python3 -B examples/navigation/nav/verify.py "$d"
 ```
 

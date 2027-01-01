@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 RELEASE = Path(sys.argv[1]).resolve()
 SDK = Path(os.environ.get("WAVE_SDK", RELEASE/"SDK"))
-APP = RELEASE / "Cutrans 0.46.app/Contents/MacOS"
+APP = RELEASE / "Cutrans 0.49.app/Contents/MacOS"
 DESKTOP = Path(os.environ.get("WAVE_DESKTOP", APP/"cutrans"))
 HOST = Path(os.environ.get("WAVE_HOST", APP/"cutrans-headless"))
 sys.path.insert(0, str(SDK))
@@ -403,7 +403,7 @@ def main(tmp):
     report["gui"] = [gui(tmp, home, effect, dark) for dark in (True, False)]
     report["mcp"] = reopening(tmp, home, effect, probe, revision)
     report.update(changes=changes(), completed=utc(), run_seconds=time.perf_counter()-START)
-    report["abi"] = 46
+    report["abi"] = 49
     report["workflow"] = {
         "independent_start_utc": "2026-12-31T09:26:51Z",
         "independent_frozen_utc": "2026-12-31T09:30:23.582341Z",

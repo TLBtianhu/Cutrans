@@ -27,6 +27,7 @@ pub const Request = struct {
     pub fn parse(args: j.V) !Request {
         // Reject malformed metadata requests before replacing an observation.
         _ = try @import("../editing/target_query.zig").Query.parse(args);
+        _ = try @import("../delivery/value_pages.zig").Range.parse(args);
         const mode = if (j.get(args, "demand")) |v| j.text(v) catch return error.InvalidDemand else "exact";
         if (j.eq(mode, "exact")) {
             if (j.get(args, "demandTarget") != null) return error.InvalidDemand;

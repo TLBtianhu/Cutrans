@@ -31,21 +31,30 @@ fn jobButton(c: *ui.Context, key: S, label: S, action: S, icon: S) bool {
 fn statusName(status: S) S {
     if (eq(status, "queued")) return "排队中";
     if (eq(status, "running")) return "计算中";
+    if (eq(status, "prepared")) return "已准备";
     if (eq(status, "ready")) return "待采纳";
     if (eq(status, "committed")) return "已采纳";
+    if (eq(status, "exported")) return "已导出";
     if (eq(status, "cancelled")) return "已取消";
     if (eq(status, "failed")) return "失败";
     return status;
 }
 
+fn isPreparation(job: V) bool {
+    return eq(j.str(job, "kind") catch "", "prepare");
+}
+
 fn title(c: *ui.Context, session: *host.Session, space: S, job: V) !S {
     const id = try j.id(try j.field(job, "id"));
-    const name = try j.str(job, "name");
+    const prepare = isPreparation(job);
+    const name = if (prepare) (if (eq(try j.str(job, "phase"), "code")) "预热代码" else "预热取样") else try j.str(job, "name");
     const snapshot = (session.borrow(space) orelse return error.MissingSpace).value;
     const comp = j.comp(c.alloc(), snapshot, id) catch return c.print("#{d} · {s}", .{ id, name });
+    if (prepare) return c.print("{s}  ·  #{d} {s}", .{ name, id, try j.str(comp, "title") });
     const manifest = session.modulesOf(space).manifest(try j.str(comp, "plugin")) orelse return name;
     const action = j.get(j.get(manifest, "actions") orelse .null, name) orelse return name;
-    return c.print("{s}  ·  #{d} {s}", .{ try j.str(action, "title"), id, try j.str(comp, "title") });
+    const prefix: S = if (j.get(job, "output") != null) "导出 " else if ((j.get(action, "output") orelse V{ .bool = false }).bool) "生成素材 · " else "";
+    return c.print("{s}{s}  ·  #{d} {s}", .{ prefix, try j.str(action, "title"), id, try j.str(comp, "title") });
 }
 
 fn progressBar(c: *ui.Context, amount: f32, color: ui.Color) void {
@@ -188,8 +197,14 @@ pub const Tasks = struct {
         const state = try j.str(job, "status");
         const stale = (try j.field(job, "stale")).bool;
         const ready = eq(state, "ready") and !stale;
+        const prepared = eq(state, "prepared");
+        const prepare = isPreparation(job);
+        const base = (try j.field(job, "baseRevision")).integer;
+        const revision = (try j.field(job, "revision")).integer;
+        const prior = prepare and revision != base;
+        const exported = eq(state, "exported");
         const running = eq(state, "running");
-        const color = if (eq(state, "failed")) ink.error_text else if (stale) ink.selected else if (ready or running) ink.accent else ink.quiet;
+        const color = if (eq(state, "failed")) ink.error_text else if (stale) ink.selected else if (prior) ink.quiet else if (ready or prepared or running or exported) ink.accent else ink.quiet;
         ui.key(c, key);
         const card = theme.surface(ui.div(c).wFull().h(118), .panel, 8, null);
         defer card.end();
@@ -201,16 +216,33 @@ pub const Tasks = struct {
         caption.end();
         const fraction: f32 = @floatCast((try j.field(job, "progress")).float);
         ctl.led(c, color);
-        ui.text(c, if (running) c.print("计算中 {d}%", .{@as(u32, @intFromFloat(@round(fraction * 100)))}) else if (stale) "已过期" else statusName(state), theme.tint(ink.detail, color));
+        ui.text(c, if (running and prepare) "预热中" else if (running) c.print("计算中 {d}%", .{@as(u32, @intFromFloat(@round(fraction * 100)))}) else if (stale) "已过期" else statusName(state), theme.tint(ink.detail, color));
         head.end();
         progressBar(c, fraction, color);
         const message = j.str(job, "staleReason") catch j.str(job, "error") catch try j.str(job, "message");
         const staged = (try j.field(job, "stagedCount")).integer;
-        const base = (try j.field(job, "baseRevision")).integer;
-        const info = if (message.len > 0) message else c.print("基于修订 {d}", .{base});
+        // A completed preparation describes the sample that ran. A later
+        // revision may still reuse it, so never infer a stale output here.
+        const basis = if (prior) c.print("基于修订 {d} · 当前修订 {d}", .{ base, revision }) else c.print("基于修订 {d}", .{base});
+        const info = if (exported) try j.str(job, "output") else if (message.len == 0) basis else if (prepare) c.print("{s} · {s}", .{ basis, message }) else message;
         const reason = ui.div(c).wFull().h(20).row().gap(6).itemsCenter().tooltip(info, .{});
         const desc = ui.div(c).grow().clip();
-        ui.text(c, info, ink.detail);
+        if (prepared) {
+            const code: f64 = @floatFromInt((try j.field(job, "codeNs")).integer);
+            const sample: f64 = @floatFromInt((try j.field(job, "sampleNs")).integer);
+            const merged: S = if ((try j.field(job, "merged")).bool) "共用计算 · " else "";
+            const summary = if (eq(try j.str(job, "phase"), "code"))
+                c.print("{s} · {s}代码 {d:.2} ms", .{ basis, merged, code / 1e6 })
+            else
+                c.print("{s} · {s}代码 {d:.2} ms · 取样 {d:.2} ms", .{ basis, merged, code / 1e6, sample / 1e6 });
+            ui.access.describe(c, desc.index, .{ .role = .static_text, .label = summary, .value = info, .target = .{ .id = c.print("prepare/{s}", .{key}), .scope = "tasks", .action = "prepared" } });
+            ui.text(c, summary, ink.detail);
+        } else if (exported) {
+            const files = try j.list(try j.field(job, "files"));
+            const summary = c.print("已导出 {d} 个文件", .{files.len});
+            ui.access.describe(c, desc.index, .{ .role = .static_text, .label = summary, .value = info, .target = .{ .id = c.print("output/{s}", .{key}), .scope = "tasks", .action = "exported" } });
+            ui.text(c, c.print("{s}  ·  {s}", .{ summary, std.fs.path.basename(info) }), ink.detail);
+        } else ui.text(c, info, ink.detail);
         desc.end();
         if (staged > 0) ui.textf(c, ink.detail, "{d} 份素材", .{staged});
         reason.end();
@@ -224,6 +256,7 @@ pub const Tasks = struct {
             }
             if (jobButton(c, key, "采纳", "commit", "checkmark")) try self.command(c, session, space, key, "job.commit");
         }
+        if (exported) ui.text(c, c.print("基于修订 {d}，移除记录会保留文件", .{base}), ink.detail);
         ui.div(c).grow().end();
         if (running or eq(state, "queued")) {
             if (jobButton(c, key, "取消", "cancel", "xmark")) try self.command(c, session, space, key, "job.cancel");
@@ -335,8 +368,24 @@ pub const Tasks = struct {
             }
             self.deinit();
         }
+        // Keep the public list in submission order. New speculative samples
+        // go below author actions without moving their rows or changing IDs.
+        const order = try a.alloc(usize, jobs.len);
+        var actions: usize = 0;
+        var end = jobs.len;
+        for (jobs, 0..) |job, i| {
+            if (isPreparation(job)) {
+                end -= 1;
+                order[end] = i;
+            } else {
+                order[actions] = i;
+                actions += 1;
+            }
+        }
+        std.mem.reverse(usize, order[0..actions]);
         const bar = ui.div(c).wFull().h(44).px(8).row().itemsCenter();
-        ui.textf(c, ink.section, "本空间任务  {d}", .{jobs.len});
+        ui.textf(c, ink.section, "后台操作  {d}", .{actions});
+        if (actions < jobs.len) ui.textf(c, ink.detail, "    预热  {d}", .{jobs.len - actions});
         ui.div(c).grow().end();
         self.resources.open = ctl.button(c, "运行资源", .{ .icon = "speedometer", .target = ctl.target("runtime", "resources") });
         bar.end();
@@ -358,6 +407,6 @@ pub const Tasks = struct {
         ui.key(c, "queue");
         var rows = ui.list(c, .{ .count = jobs.len, .row_height = 118, .gap = 8, .overscan = 1, .padding = .all(8) });
         defer rows.end();
-        while (rows.next()) |i| try self.row(c, session, space, jobs[jobs.len - 1 - i]);
+        while (rows.next()) |i| try self.row(c, session, space, jobs[order[i]]);
     }
 };

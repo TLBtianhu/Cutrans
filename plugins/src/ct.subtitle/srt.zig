@@ -85,12 +85,14 @@ pub fn parse(c: Call, bytes: S) !V {
 fn stamp(buf: []u8, ms: u32) S {
     return std.fmt.bufPrint(buf, "{d:0>2}:{d:0>2}:{d:0>2},{d:0>3}", .{ ms / 3600000, ms / 60000 % 60, ms / 1000 % 60, ms % 1000 }) catch unreachable;
 }
-pub fn save(c: Call, v: V, cues: V) !V {
+pub fn save(c: Call, v: V, cues: V) V {
     if (c.count(cues) == 0) return c.fail("时间轴为空");
-    var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(c.allocator());
+    var out: @import("output") = .{ .call = c, .name = "字幕.srt" };
+    defer out.deinit();
     var last: f64 = 0;
-    for (0..c.count(cues)) |i| {
+    const count = c.count(cues);
+    for (0..count) |i| {
+        if (i % 32 == 0 and !c.progress(@as(f64, @floatFromInt(i)) / @as(f64, @floatFromInt(count)), "正在写入字幕")) return c.fail("已取消");
         const cue = c.at(cues, i);
         const n = i + 1;
         const start = c.number(cue, "start");
@@ -101,24 +103,20 @@ pub fn save(c: Call, v: V, cues: V) !V {
         if (a >= b) return problem(c, n, "取整到毫秒后时长为零");
         var left: [13]u8 = undefined;
         var right: [13]u8 = undefined;
-        try out.print(c.allocator(), "{d}\r\n{s} --> {s}\r\n", .{ n, stamp(&left, a), stamp(&right, b) });
+        var header: [64]u8 = undefined;
+        out.bytes(std.fmt.bufPrint(&header, "{d}\r\n{s} --> {s}\r\n", .{ n, stamp(&left, a), stamp(&right, b) }) catch return problem(c, n, "时间行过长"));
         const text = c.slice(c.get(cue, "text")) orelse "";
         if (text.len == 0) return problem(c, n, "正文不能为空");
         var lines = mem.splitScalar(u8, text, '\n');
         while (lines.next()) |row| {
             if (unicode.trim(row).len == 0) return problem(c, n, "正文不能含空行");
             if (timing(row) != null) return problem(c, n, "正文中不能出现独立时间行");
-            try out.appendSlice(c.allocator(), row);
-            try out.appendSlice(c.allocator(), "\r\n");
+            out.bytes(row);
+            out.bytes("\r\n");
+            if (out.failed) return c.fail(out.reason);
         }
-        try out.appendSlice(c.allocator(), "\r\n");
+        out.bytes("\r\n");
         last = end;
     }
-    const blob = c.buffer(out.items.len) orelse return c.fail("分配 SRT 素材失败");
-    @memcpy(blob.bytes, out.items);
-    const id = c.store("字幕.srt", blob.value);
-    if (id == 0) return c.fail("保存 SRT 素材失败");
-    const next = c.clone(v) orelse return null;
-    _ = c.putNumber(next, "srt", @floatFromInt(id));
-    return next;
+    return out.finish(v, "srt");
 }

@@ -13,8 +13,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from service_fixture import prepare_services
 
 
+OFFSET = r"""
+#include "Cutrans.h"
+double probe_shift(CT *c, double t) {
+    if (t < 0) c->progress(c,.5,"not allowed in a location helper");
+    return t + 3;
+}
+"""
+
 PLUGIN = r"""
 #include "media/Location.h"
+extern double probe_shift(CT *, double);
 CTV ct_render(CT *c, CTV values) {
     return c->fail(c, "unexpected render");
 }
@@ -49,7 +58,17 @@ CTV ct_locate(CT *c, CTV values) {
     if (t==-15) c->put(c,p,"member",ct_location_member(c,"rows",c->str(c,"")));
     if (t==-16) return c->fail(c,"bad map");
     if (t==-17) c->file(c,NULL,"query.bin");
-    if (t==-18) c->symbol(c,"probe.locate","ct_render");
+    if (t==-18 || t==9) {
+        CT *bound = NULL;
+        double (*shift)(CT *, double) = c->symbol(c,"probe.offset","probe_shift",&bound);
+        if (!shift || !bound) return c->fail(c,"no dynamic helper");
+        t = shift(bound, t);
+    }
+    if (t==-30 || t==10) {
+        CT *bound = c->linked(c,"probe.offset");
+        if (!bound) return c->fail(c,"no linked helper");
+        t = probe_shift(bound, t);
+    }
     if (t==-19) {
         void *bytes;
         c->put(c,point,"binary",c->buffer(c,4,&bytes));
@@ -106,6 +125,12 @@ def check(host, runtime, work):
     sys.path.insert(0, str(sdk))
     from client import Client, ToolError
     name, fmt = "probe.locate", "probe.location"
+    library = work / "probe.offset"
+    library.mkdir()
+    (library / "plugin.json").write_text(json.dumps(dict(name=library.name, title=library.name, abi=49)))
+    (library / "plugin.c").write_text(OFFSET)
+    helper = work / "probe.offset.cti"
+    subprocess.run([sys.executable, "-B", sdk / "pack.py", library, helper], cwd=work, check=True)
     src = work / name
     src.mkdir()
     ref = dict(type="ref", format=fmt)
@@ -113,13 +138,14 @@ def check(host, runtime, work):
     fields = dict(same=dict(ref, locate="identity"), still=dict(ref, locate="origin"),
                   unknown=ref, offset=dict(type="number", default=2),
                   tracks=dict(type="array", identity=True, items=item))
-    manifest = dict(name=name, title=name, abi=46, schema=dict(type="object", fields=fields),
+    manifest = dict(name=name, title=name, abi=49, requires=[library.name], link=[library.name],
+                    schema=dict(type="object", fields=fields),
                     formats={fmt: dict(present="opaque", collections=dict(rows=dict(title="Rows")))},
                     publish=dict(rows=dict(path="/tracks")), projection=fmt)
     (src / "plugin.json").write_text(json.dumps(manifest))
     (src / "plugin.c").write_text(PLUGIN)
     package = work / (name + ".cti")
-    pack = [sys.executable, "-B", sdk / "pack.py", src]
+    pack = [sys.executable, "-B", sdk / "pack.py", "--lib", library, src]
     source = item["fields"]["source"]
     # Reject removed manual dependencies even when nested in a reference.
     invalids = [dict(source, locate=mode, reads=declaration)
@@ -153,6 +179,7 @@ def check(host, runtime, work):
     client.env.update(CUTRANS_RUNTIME=str(runtime), HOME=str(work), TMPDIR=str(work) + "/")
     rejected = []
     with client as c:
+        c.call("install", path=str(helper))
         try:
             c.call("install", path=str(missing))
         except ToolError as exc:
@@ -177,7 +204,7 @@ def check(host, runtime, work):
 
         def mock(path, q, *, invalid=False):
             mock_counts["rejections" if invalid else "matches"] += 1
-            cmd = [sys.executable, "-B", sdk / "mock.py", src, "--locate", path,
+            cmd = [sys.executable, "-B", sdk / "mock.py", src, "--lib", library, "--locate", path,
                    "--id", str(owner), "--revision", str(revision), "--values", json.dumps(values),
                    "--request", json.dumps(q), "--asset", "1=must-not-open.wav",
                    "--catalog", '1={"rows":[{"$id":"abc","name":"Source"}]}',
@@ -223,6 +250,11 @@ def check(host, runtime, work):
         coords = dict(t=4, x=1, y=2, width=8, height=6)
         assert hit(position=coords, member=parent) == [dict(position=dict(t=2, x=2, y=1), member=child)]
         assert hit(position=dict(t=8)) == [dict(position=dict(t=6), label="Anonymous branch")]
+        # A direct dependency may compute a position by either route. Both
+        # routes still reject progress inside the helper (-18 and -30).
+        for t in (9, 10):
+            q = dict(position=dict(t=t))
+            assert hit(**q) == mock(a, q)["positions"] == [dict(position=dict(t=t+1))]
         assert hit(position=dict(t=4), reverse=True) == [
             dict(position=dict(t=6), branch="left"), dict(position=dict(t=16), branch="right")]
         reverse = dict(position=dict(t=4), reverse=True, branch="right", anchor=dict(t=18))
@@ -242,7 +274,7 @@ def check(host, runtime, work):
         mock("/tracks/0/source", {}, invalid=True)
         for q in (dict(position=dict(x=1)), dict(position=dict(t=0), branch="left"), dict(extra=0), dict(position=dict(rate=0))):
             mock(a, q, invalid=True)
-        for n in (1, 2, 4, 5, 12, 15, *range(17, 30)):
+        for n in (1, 2, 4, 5, 12, 15, *range(17, 31)):
             mock(a, dict(position=dict(t=-n)), invalid=True)
         reject("/tracks/0/source", match="UnstablePath")
         reject("/tracks/@gone/source")
@@ -257,7 +289,7 @@ def check(host, runtime, work):
         for position in (dict(signal="invalid"), dict(rate=0), dict(rate=44100.5),
                          dict(rate=2**31), dict(t="0"), dict(x=1, y=0, width=1, height=1), dict(y=0)):
             reject(position=position, match="invalid media parameters")
-        for n in range(1, 30):
+        for n in range(1, 31):
             reject(position=dict(t=-n), match="bad map" if n == 16 else "ct_locate",
                    **(dict(branch="left") if n == 9 else {}))
         assert c.call("state", space=s) == before

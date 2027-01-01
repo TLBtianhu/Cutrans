@@ -1,4 +1,4 @@
-"""Assemble independent authors' unmodified compositions. ABI 46. No frontend package
+"""Assemble independent authors' unmodified compositions. ABI 49. No frontend package
 belongs to the environment. Reopen under another profile and render in NanoUI.
 """
 import argparse

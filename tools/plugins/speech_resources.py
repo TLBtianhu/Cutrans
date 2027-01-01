@@ -2,8 +2,8 @@
 """构建语音资源。公开示范音色先写作者 dist，再通过 publish.py 发布。
 
 --samples 指向含 AISHELL-3 的作者素材目录。
---dist 只构建 ct.speech.samples，须用 --speech-api 提供 Plugins/Schemas/ct.speech。
---root 安装本机资源，尚未安装 ct.speech 时也需 --speech-api。
+--dist 只构建 ct.speech.samples，须用 --speech-api 提供 Plugins/Schemas/ct.speech.assets。
+--root 安装本机资源，尚未安装 ct.speech.assets 时也需 --speech-api。
 --models 指向含 Frontend 和 Models 的目录。
 --adapter 指向 cutrans.gsv5.lora/1 的 .safetensors 文件，按音色指定独立包名和标题。
 """
@@ -21,7 +21,7 @@ from plugins.profile_root import clone, digest
 
 
 def declaration(name, title, items):
-    return dict(abi=repo.ABI, name=name, title=title, icon="voice", requires=["ct.speech"], exports=items)
+    return dict(abi=repo.ABI, name=name, title=title, icon="voice", requires=["ct.speech.assets"], exports=items)
 
 
 def emit(root, name, title, items, sources, api):
@@ -35,12 +35,14 @@ def emit(root, name, title, items, sources, api):
         (base / "plugin.json").write_bytes(repo.encode(spec))
         # Resource authors need only the published contract from their target package.
         if api is None:
-            archives = list((root / "Packages/ct.speech").glob("*/ct.speech.cti"))
+            from plugins.factory import PUBLIC
+            archives = list((root / "Packages/ct.speech.assets").glob("*/ct.speech.assets.cti"))
             if len(archives) != 1:
-                raise ValueError("请用 --speech-api 指定发行目录下 Plugins/Schemas/ct.speech")
+                raise ValueError("请用 --speech-api 指定发行目录下 Plugins/Schemas/ct.speech.assets")
             api = base / "speech-api"
             api.mkdir()
-            (api / "plugin.json").write_text(json.loads(archives[0].read_bytes())["manifest"], encoding="utf8")
+            contract = json.loads(json.loads(archives[0].read_bytes())["manifest"])
+            (api / "plugin.json").write_bytes(repo.encode({k: contract[k] for k in PUBLIC if k in contract}))
         blob = pack.build(base, None, [api])
     pack.check_exports(spec, set(sources))
     rows = []
@@ -130,8 +132,8 @@ def build_samples(dist, src, api, sdk=None):
     if any((p / "package.json").is_file() and (p / "files").is_dir() for p in src.parents):
         raise ValueError(f"示范音色需要作者的原始素材目录，不能读取安装包 {src}")
     api_file = api / "plugin.json"
-    if api_file.is_symlink() or factory.read(api_file).get("name") != "ct.speech":
-        raise ValueError(f"需要 ct.speech 的公开声明 {api}")
+    if api_file.is_symlink() or factory.read(api_file).get("name") != "ct.speech.assets":
+        raise ValueError(f"需要 ct.speech.assets 的公开声明 {api}")
     packer = plugin.load_packer(sdk)
     collection = src / "AISHELL-3"
     if collection.is_symlink() or any(p.is_symlink() for p in collection.rglob("*")):
@@ -162,7 +164,7 @@ def main():
     destination.add_argument("--root", type=Path, help="安装到本机用户目录")
     destination.add_argument("--dist", type=Path, help="生成作者的 ct.speech.samples 产物，不安装或发布")
     p.add_argument("--sdk", type=Path, help="--dist 使用的公开 SDK 目录")
-    p.add_argument("--speech-api", type=Path, help="发行目录中的 Plugins/Schemas/ct.speech")
+    p.add_argument("--speech-api", type=Path, help="发行目录中的 Plugins/Schemas/ct.speech.assets")
     p.add_argument("--samples", type=Path)
     p.add_argument("--models", type=Path)
     p.add_argument("--adapter", type=Path)

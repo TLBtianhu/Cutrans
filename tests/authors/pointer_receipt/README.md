@@ -3,7 +3,7 @@
 在托管任务中执行，最后一个参数是含 SDK、应用包和 Plugins 的冻结发行目录。
 
 ```sh
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/authors/pointer_receipt/probe.py 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/authors/pointer_receipt/probe.py 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 脚本从空用户开始，只安装 MCP 服务和现场打包的游标尺。编辑图直接交付 RGBA，不需要 PNG 服务。游标尺只把百分数交给下游，完整逻辑还含一条不随指针改动的备注。

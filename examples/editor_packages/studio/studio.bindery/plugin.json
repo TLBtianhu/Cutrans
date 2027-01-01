@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "studio.bindery",
   "title": "装订台",
   "requires": ["studio.folio"],

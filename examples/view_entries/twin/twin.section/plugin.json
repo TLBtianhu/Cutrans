@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "twin.section",
   "title": "拱桥立面",
   "requires": ["twin.bridge", "twin.range"],

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.wavefx.width",
   "title": "立体声宽度函数",
   "description": "保持中置信号不变，调整一对声道的侧向信号幅度。",

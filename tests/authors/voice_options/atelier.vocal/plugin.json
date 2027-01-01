@@ -1,0 +1,9 @@
+{
+  "abi": 49,
+  "name": "atelier.vocal",
+  "title": "拟声参数格式",
+  "formats": {
+    "atelier.vocal.grain": {},
+    "atelier.vocal.gate": {}
+  }
+}

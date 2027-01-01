@@ -1,5 +1,6 @@
 //! The task panel and attached clients use the same process-wide commands.
 //! Keep just one completed snapshot while this page is visible.
+const std = @import("std");
 const ui = @import("nanoui").ui;
 const theme = @import("inspector").theme;
 const ctl = @import("controls.zig");
@@ -9,7 +10,8 @@ const j = host.j;
 const V = j.V;
 const S = j.S;
 
-const row_height = 132;
+const row_height = 174;
+const page_size = 16;
 const Page = enum { overview, instances, memory };
 const Cleanup = enum { shrink, trim };
 const Feedback = union(Cleanup) {
@@ -21,7 +23,7 @@ const Feedback = union(Cleanup) {
             .shrink => |x| if (x.count == 0)
                 "当前没有可收缩的闲置实例"
             else
-                c.print("已通知 {d} 个闲置实例收缩，占用减少 {Bi:.1}", .{ x.count, x.bytes }),
+                c.print("已通知 {d} 个闲置实例收缩，账面占用减少 {Bi:.1}", .{ x.count, x.bytes }),
             .trim => |x| c.print("上次清理释放了 {d} 个实例{s}", .{ x.count, if (x.device) "，已请求关闭设备" else "" }),
         };
     }
@@ -36,34 +38,64 @@ pub const Panel = struct {
     refresh: f64 = 0,
     action: Cleanup = .trim,
     feedback: ?Feedback = null,
+    stale: bool = false,
+    history: std.ArrayList(i64) = .empty,
+    provider: [180]u8 = undefined,
+    provider_len: usize = 0,
+    instance_id: ?i64 = null,
 
     pub fn deinit(self: *Panel) void {
         self.pending.cancel();
         self.cleanup.cancel();
         if (self.sample) |r| r.release();
+        self.history.deinit(std.heap.c_allocator);
         self.* = .{};
+    }
+
+    fn args(self: *Panel, a: j.A) !V {
+        if (self.page != .instances) return j.empty;
+        var query = try j.obj(a, .{ .limit = j.int(page_size), .after = j.int(self.history.getLastOrNull() orelse 0) });
+        if (self.provider_len != 0) try query.object.put(a, "provider", j.string(self.provider[0..self.provider_len]));
+        if (self.instance_id) |id| try query.object.put(a, "instance", j.int(id));
+        return j.obj(a, .{ .instances = query });
+    }
+
+    fn filter(self: *Panel, name: S, id: ?i64) void {
+        @memcpy(self.provider[0..name.len], name);
+        self.provider_len = name.len;
+        self.instance_id = id;
+        self.history.clearRetainingCapacity();
+        self.stale = true;
     }
 
     fn update(self: *Panel, c: *ui.Context, session: *host.Session, action: ?Cleanup) !void {
         // A slow destructor can hold a trim request. Continue sampling resources
         // on a separate lane and discard any pre-completion read after the trim.
         if (action) |op| {
-            const args = switch (op) {
+            const command = switch (op) {
                 .shrink => try j.obj(c.alloc(), .{ .level = j.string("warning") }),
                 .trim => j.empty,
             };
-            try self.cleanup.submit(session, "runtime.trim", args, false);
+            try self.cleanup.submit(session, "runtime.trim", command, false);
             self.action = op;
             self.feedback = null;
         }
+        if (self.stale) {
+            self.pending.cancel();
+            if (self.sample) |r| r.release();
+            self.sample = null;
+            self.refresh = 0;
+            self.stale = false;
+        }
         if (self.pending.task == null and c.time >= self.refresh)
-            try self.pending.submit(session, "runtime.resources", j.empty, false);
+            try self.pending.submit(session, "runtime.resources", try self.args(c.alloc()), false);
         const finished = self.cleanup.poll(c);
         const done = finished orelse self.pending.poll(c) orelse return;
         errdefer done.release();
         const report = try done.result;
         if (finished != null) {
             self.pending.cancel();
+            if (self.page == .instances) self.stale = true;
             self.feedback = switch (self.action) {
                 .shrink => .{ .shrink = .{
                     .count = try count(report, "shrunk"),
@@ -114,24 +146,22 @@ pub const Panel = struct {
             ui.access.describe(c, note.index, .{ .role = .static_text, .label = feedback, .target = ctl.target("runtime", "result") });
             ui.text(c, feedback, theme.tint(ink.detail, ink.accent));
             note.end();
-        } else ui.text(c, "收缩保留实例。清理会释放闲置实例和空闲设备。", ink.detail);
+        } else ui.text(c, "收缩和清理作用于整个进程，筛选仅影响显示。", ink.detail);
 
-        const sample = self.sample orelse return ui.text(c, "正在读取…", ink.body);
-        const report = try sample.result;
-        const entries = try j.list(try j.field(report, "entries"));
         const tabs = ui.div(c).row().wFull().itemsCenter().gap(4);
         inline for (.{ Page.overview, Page.instances, Page.memory }, .{ "概览", "实例明细", "调用与缓存" }) |page, label| {
-            if (ctl.button(c, label, .{ .tab = true, .selected = self.page == page, .target = ctl.target("runtime", @tagName(page)) }))
+            if (ctl.button(c, label, .{ .tab = true, .selected = self.page == page, .target = ctl.target("runtime", @tagName(page)) })) {
+                if ((self.page == .instances) != (page == .instances)) self.stale = true;
                 self.page = page;
+            }
         }
         tabs.end();
+        const sample = self.sample orelse return ui.text(c, "正在读取…", ink.body);
+        const report = try sample.result;
         ui.key(c, @tagName(self.page));
         if (self.page == .instances) {
-            if (entries.len == 0) return ui.text(c, "当前没有插件实例", ink.detail);
-            var rows = ui.list(c, .{ .count = entries.len, .row_height = row_height, .gap = 7, .overscan = 1, .padding = .{ .right = 8 } });
-            defer rows.end();
-            while (rows.next()) |i| try instance(c, entries[i], i);
-            return;
+            if (self.stale) return ui.text(c, "正在读取…", ink.body);
+            return self.details(c, report);
         }
         const body = ui.div(c).wFull().grow().gap(8).pr(8).scrollY();
         defer body.end();
@@ -139,6 +169,46 @@ pub const Panel = struct {
         try pressure(c, report);
         try summary(c, report);
         try device(c, try j.field(report, "device"));
+    }
+
+    fn details(self: *Panel, c: *ui.Context, report: V) !void {
+        const ink = theme.palette(c);
+        const page = try j.field(report, "entryPage");
+        const entries = try j.list(try j.field(report, "entries"));
+        const offset = try count(page, "offset");
+        const total = try count(page, "total");
+        const after = try j.field(page, "nextAfter");
+        const filtered = self.provider_len != 0 or self.instance_id != null;
+        const heading = ui.div(c).row().wFull().itemsCenter().gap(4);
+        const scope = if (self.instance_id) |id| c.print("#{d}", .{id}) else self.provider[0..self.provider_len];
+        const range = if (entries.len == 0) c.print("0 / {d}", .{total}) else c.print("{d}–{d} / {d}", .{ offset + 1, offset + entries.len, total });
+        if (filtered) {
+            if (ctl.button(c, "全部", .{ .target = ctl.target("runtime", "reset") })) self.filter("", null);
+            const text = ui.div(c).grow().clip().tooltip(scope, .{});
+            ui.text(c, scope, ink.detail);
+            text.end();
+        } else ui.div(c).grow().end();
+        const meter = ui.div(c);
+        describe(c, meter, "range", "实例范围", c.print("{s} {s}", .{ scope, range }));
+        ui.text(c, range, ink.number);
+        meter.end();
+        if (ctl.button(c, "上一页", .{ .enabled = self.history.items.len != 0, .target = ctl.target("runtime", "previous") })) {
+            _ = self.history.pop();
+            self.stale = true;
+        }
+        if (ctl.button(c, "下一页", .{ .enabled = after == .integer, .target = ctl.target("runtime", "next") })) {
+            try self.history.append(std.heap.c_allocator, after.integer);
+            self.stale = true;
+        }
+        heading.end();
+        if (entries.len == 0) {
+            const empty = if (self.history.items.len != 0) "本页已空，可返回上一页" else if (filtered) "未找到匹配的实例" else "当前没有插件实例";
+            return ui.text(c, empty, ink.detail);
+        }
+        ui.key(c, c.print("rows/{d}", .{self.history.getLastOrNull() orelse 0}));
+        var rows = ui.list(c, .{ .count = entries.len, .row_height = row_height, .gap = 7, .overscan = 1, .padding = .{ .right = 8 } });
+        defer rows.end();
+        while (rows.next()) |i| try instance(self, c, entries[i], i);
     }
 
     fn summary(c: *ui.Context, report: V) !void {
@@ -306,7 +376,7 @@ fn memory(c: *ui.Context, report: V) !void {
     pair(c, "峰值", amount(c, try count(cache, "peakBytes")), "单空间上限", amount(c, try count(cache, "spaceLimitBytes")));
     ctl.divider(c);
     const output = c.print("当前 {Bi:.1}   ·   峰值 {Bi:.1}", .{ try count(cache, "outputBytes"), try count(cache, "outputPeakBytes") });
-    const shared = c.print("其中 {Bi:.1} 与投影缓存共用，不能重复相加。", .{try count(cache, "sharedBytes")});
+    const shared = c.print("{Bi:.1} 与投影缓存共用，合并后 {Bi:.1}", .{ try count(cache, "sharedBytes"), try count(cache, "uniqueBytes") });
     const buffers = ui.div(c).wFull().gap(4);
     describe(c, buffers, "output", "输出缓冲", c.print("{s}   ·   {s}", .{ output, shared }));
     ui.text(c, "输出缓冲", ink.section);
@@ -354,14 +424,17 @@ fn instanceState(state: S) S {
     return state;
 }
 
-fn instance(c: *ui.Context, entry: V, i: usize) !void {
+fn instance(panel: *Panel, c: *ui.Context, entry: V, i: usize) !void {
     const ink = theme.palette(c);
+    const id = try j.number(try j.field(entry, "instance"));
+    const provider = try j.str(entry, "provider");
+    ui.key(c, c.print("instance/{d}", .{id}));
     const row = theme.surface(ui.div(c).wFull().h(row_height), .panel, 7, null);
     defer row.end();
     _ = row.content.p(10).gap(6).clip();
     const scales = try Sources.read(c, entry);
     const state = try j.str(entry, "status");
-    const title = c.print("{s}   /   {s}", .{ try j.str(entry, "provider"), try j.str(entry, "kind") });
+    const title = c.print("#{d}  {s} / {s}", .{ id, provider, try j.str(entry, "kind") });
     const digest = try j.str(entry, "digest");
     const full = c.print("{s} · {s}", .{ title, digest });
     const line = ui.div(c).wFull().row().itemsCenter().gap(6);
@@ -369,6 +442,10 @@ fn instance(c: *ui.Context, entry: V, i: usize) !void {
     ui.text(c, title, ink.section);
     caption.end();
     ui.text(c, instanceState(state), theme.tint(ink.detail, if (j.eq(state, "idle")) ink.quiet else ink.accent));
+    if (ctl.button(c, "同包", .{ .target = .{ .id = c.print("runtime/provider/{d}", .{id}), .scope = "runtime", .action = "provider" } }))
+        panel.filter(provider, null);
+    if (ctl.button(c, "单项", .{ .target = .{ .id = c.print("runtime/only/{d}", .{id}), .scope = "runtime", .action = "only" } }))
+        panel.filter("", id);
     line.end();
     const mode = if (j.eq(try j.str(entry, "mode"), "shared")) "共享" else "独占";
     const use = c.print("{s}   ·   {d} 份借用   ·   {Bi:.1}", .{ mode, try count(entry, "leases"), try count(entry, "bytes") });
@@ -381,12 +458,22 @@ fn instance(c: *ui.Context, entry: V, i: usize) !void {
         @as(f64, @floatFromInt(try count(entry, "createNs"))) / 1e6, try count(entry, "hits"),
     });
     if (!j.eq(state, "creating")) ui.text(c, creation, ink.detail);
-    ui.access.describe(c, row.content.index, .{
+    const pool = try j.field(entry, "pool");
+    const native = if (pool == .null) "" else c.print("池内在用 {Bi:.1} · 空闲 {Bi:.1} · 可收缩 {Bi:.1}", .{
+        try count(pool, "activeBytes"), try count(pool, "idleBytes"), try count(pool, "reclaimableBytes"),
+    });
+    ui.access.describe(c, caption.index, .{
         .role = .static_text,
         .label = full,
-        .value = c.print("{s} · {s} · {s}", .{ instanceState(state), use, scales.caption(c) }),
+        .value = c.print("{s} · {s} · {s}{s}{s}", .{ instanceState(state), use, scales.caption(c), if (pool == .null) "" else " · ", native }),
         .target = .{ .id = c.print("runtime/instance/{d}", .{i}), .scope = "runtime", .action = "instance" },
     });
     ctl.divider(c);
     scales.draw(c);
+    if (pool != .null) {
+        const note = c.print("库报告的第 {d} 次读数，可能包含上方已计量的分配。", .{try count(pool, "reports")});
+        const detail = ui.div(c).wFull().clip().tooltip(note, .{});
+        ui.text(c, native, theme.tint(ink.detail, ink.accent));
+        detail.end();
+    }
 }

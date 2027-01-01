@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ink.route",
   "title": "航标路线",
   "formats": {"ink.path": {"present": "value"}},

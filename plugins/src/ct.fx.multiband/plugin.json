@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.multiband",
   "title": "多段压缩",
   "description": "低、中、高三段分别压缩。",

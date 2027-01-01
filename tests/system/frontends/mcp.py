@@ -107,7 +107,7 @@ def check(config, work):
     shutil.copytree(PLUGIN, default)
     other = source / "zz.other"
     other.mkdir()
-    (other / "plugin.json").write_text(json.dumps(dict(abi=46, name="zz.other", title="Independent", services=["mcp"])))
+    (other / "plugin.json").write_text(json.dumps(dict(abi=49, name="zz.other", title="Independent", services=["mcp"])))
     (other / "plugin.c").write_text(OTHER)
     spec = importlib.util.spec_from_file_location("spec37", sdk / "protocol.py")
     protocol = importlib.util.module_from_spec(spec)
@@ -162,7 +162,7 @@ def check(config, work):
     results = send(inputs)
     require([p["id"] for p in results] == [1, "p", 2, 3, 4, 5] and all(p["jsonrpc"] == "2.0" for p in results), results)
     init, pong, listing, fallback, created, duplicate = [r["result"] for r in results]
-    require(init["protocolVersion"] == "2025-03-26" and init["serverInfo"]["version"] == "0.46.0", init)
+    require(init["protocolVersion"] == "2025-03-26" and init["serverInfo"]["version"] == "0.49.0", init)
     require(fallback["protocolVersion"] == "2025-11-25" and pong == {} and listing["tools"] == tools, "tool catalog / negotiation")
     require(not created["isError"] and duplicate["isError"] and json.loads(duplicate["content"][0]["text"])["err"], [created,duplicate])
     report["tools"] = len(tools)

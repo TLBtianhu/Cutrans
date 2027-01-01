@@ -1,0 +1,11 @@
+{
+  "abi":49, "name":"typed.panel", "title":"整数曲线试验",
+  "requires":["typed.mix"],
+  "formats":{"typed.result":{"present":"value","request":{"type":"object","fields":{
+    "phase":{"type":"integer","min":0,"max":10,"default":0}
+  }}}},
+  "projection":"typed.result",
+  "schema":{"type":"object","fields":{
+    "input":{"type":"integer","title":"输入","min":0,"max":100,"default":4}
+  }}
+}

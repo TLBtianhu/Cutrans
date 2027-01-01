@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"field.sampler", "title":"换瓶采样器",
+  "abi":49, "name":"field.sampler", "title":"换瓶采样器",
   "description":"按实际泵送进度回看等体积记录。启动流量线性上升，换瓶停泵，冲洗液丢弃。",
   "requires":["field.meter"], "projection":"field.conductivity",
   "schema":{"type":"object","fields":{

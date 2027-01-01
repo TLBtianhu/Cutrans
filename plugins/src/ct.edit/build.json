@@ -1,6 +1,7 @@
 {
   "appleOnlyFrameworks": true,
   "modules": {
+    "output": "../../shared/output/Writer.zig",
     "clips": "../../shared/timing/Clips.zig"
   }
 }

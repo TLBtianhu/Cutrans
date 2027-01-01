@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.singing.voice",
   "title": "歌声引擎",
   "description": "按音符和歌词拼接 UTAU 声库的录音。供「歌声」调用。",

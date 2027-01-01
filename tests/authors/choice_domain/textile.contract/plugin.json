@@ -1,0 +1,6 @@
+{
+  "abi": 49,
+  "name": "textile.contract",
+  "title": "织物图样约定",
+  "formats": {"textile.grid": {"entry": "weave_grid"}}
+}

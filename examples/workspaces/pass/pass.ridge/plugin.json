@@ -1,5 +1,5 @@
 {
-  "abi":46,"name":"pass.ridge","title":"山口剪影","requires":["pass.sky"],
+  "abi":49,"name":"pass.ridge","title":"山口剪影","requires":["pass.sky"],
   "projection":"pass.frame",
   "schema":{"type":"object","fields":{
     "sky":{"type":"ref","format":"pass.frame","title":"天空","required":true,"locate":"identity"},

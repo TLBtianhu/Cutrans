@@ -34,6 +34,8 @@ CTV ct_render(CT *c, CTV values) {
     int kind = c->number(c->get(values, "kind"));
     int frames = c->number(c->get(c->request, "frames"));
     double t = c->number(c->get(c->request, "t"));
+    if (kind == 6 && !((t == 0 && frames == 3072) || (t == .064 && frames == 1)))
+        return c->fail(c, "fixed playback read outside the requested range");
     if (((kind == 1 || kind == 3 || (kind == 4 && frames == 3072)) && t == 0) ||
         (kind == 2 && t > 0 && t < .09)) {
         uint64_t start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
@@ -60,10 +62,10 @@ def packages(sdk, work, env):
     src = work / "probe"
     src.mkdir()
     (src / "plugin.c").write_text(PROBE)
-    save(src / "plugin.json", dict(name="test.warmup", abi=46, title="试听预热",
+    save(src / "plugin.json", dict(name="test.warmup", abi=49, title="试听预热",
          requires=["ct.media"], projection="ct.audio",
          schema=dict(type="object", fields=dict(
-             kind=dict(type="integer", title="测试位置", default=0, min=0, max=5),
+             kind=dict(type="integer", title="测试位置", default=0, min=0, max=6),
              note=dict(type="number", title="备注", default=0)))))
     for directory in (sdk / "deps/ct.media", src):
         dest = work / (directory.name + ".cti")
@@ -187,20 +189,47 @@ def isolated_and_window(args, env, work):
         start = now_ns()
         reply = c.call("playback.start", space=space, id=ident, waitReady=False, silent=True)
         assert reply["phase"] == "preparing" and reply["playing"]
+        fixed = c.call("playback.start", space=space, id=ident, waitReady=False, silent=True, lengthFrames=14400)
+        assert fixed["waitingFor"] == "firstBlock" and fixed["consumedFrames"] == 0, fixed
         key = reply["session"]
         while True:
             state = c.call("playback.status", session=key)
             assert state["phase"] == "preparing" and state["t"] == 0
-            if state["firstRenderNs"] is not None:
+            fixed = c.call("playback.status", session=fixed["session"])
+            if state["firstRenderNs"] is not None and fixed["firstRenderNs"] is not None:
                 break
             assert now_ns() - start < 1_000_000_000
             time.sleep(.005)
         # Allow the probe to enter its deliberately long render.
         time.sleep(.05)
         stop = c.call("playback.stop", session=key)
+        cancelled = c.call("playback.stop", session=fixed["session"])
+        assert cancelled["phase"] == "stopped" and cancelled["waitingFor"] is None, cancelled
+        assert cancelled["lengthFrames"] == 14400 and cancelled["consumedFrames"] == cancelled["callbacks"] == 0
+        assert cancelled["firstBlockNs"] is None and cancelled["completedNs"] is None, cancelled
         elapsed = now_ns() - start
         assert elapsed < 2_000_000_000 and stop["phase"] == "stopped" and not stop["outputFrames"], stop
         assert not c.call("playback.list")["sessions"]
+        # The final call must ask for just one sample. Trimming a full
+        # window only at the device would fail inside this provider.
+        probe = c.call("blank")["space"]
+        bounded = c.call("create", space=probe, plugin="test.warmup", values={"kind": 6})["id"]
+        tiny = c.call("playback.start", space=probe, id=bounded, lengthFrames=3073, silent=True)
+        wait_frames(c, tiny["session"], 3073)
+        tail = c.call("playback.stop", session=tiny["session"])
+        assert tail["phase"] == "completed" and tail["blocks"] == 2 and tail["consumedFrames"] == 3073, tail
+        assert tail["firstSignalNs"] == tail["firstCallbackNs"] and tail["peak"] == 7/1024
+        # The default synchronous start has already returned. A different
+        # producer call now stalls for 5 s and must not block cancellation.
+        blocked = c.call("create", space=probe, plugin="test.warmup", values={"kind": 2})["id"]
+        active = c.call("playback.start", space=probe, id=blocked, lengthFrames=14400, silent=True)
+        wait_frames(c, active["session"], 3072)
+        sent = now_ns()
+        partial = c.call("playback.stop", session=active["session"])
+        partial_ns = now_ns() - sent
+        assert partial["phase"] == "stopped" and partial_ns < 2_000_000_000, partial
+        assert partial["consumedFrames"] == 3072 and partial["position"] == 3072 / 48000, partial
+        assert partial["completedNs"] is None and not c.call("playback.list")["sessions"]
     assert process.returncode == 0
     screenshot = Path(os.environ["CUTRANS_PROOF_DIR"]) / "preparing.png"
     targets = work / "targets.json"
@@ -214,7 +243,8 @@ def isolated_and_window(args, env, work):
     assert gui["time"] == 0 and gui["audio"]["first_render_ns"] is not None
     assert not gui["audio"]["callbacks"] and not gui["audio"]["output_frames"]
     assert gui["audio"]["stopped_ns"] < 2_000_000_000 and gui["audio"]["first_block_ns"] is None
-    return (dict(stopped=stop, elapsedNs=elapsed, returncode=process.returncode),
+    return (dict(stopped=stop, cancelledRange=cancelled, elapsedNs=elapsed, returncode=process.returncode,
+                 tail=tail, partial=partial, cancelDuringRenderNs=partial_ns),
             dict(time=gui["time"], audio=gui["audio"], cancel=cancel, path=screenshot.name, sha256=sha(screenshot)))
 
 

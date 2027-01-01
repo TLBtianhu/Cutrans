@@ -1,5 +1,5 @@
 {
-  "abi":46,
+  "abi":49,
   "name":"lab.contrast",
   "title":"左右反差",
   "requires":["lab.table"],

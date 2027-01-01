@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"quietspan.fixture", "title":"QuietSpan 测试噪声",
+  "abi":49, "name":"quietspan.fixture", "title":"QuietSpan 测试噪声",
   "requires":["ct.media"], "projection":"ct.audio",
   "schema":{"type":"object","fields":{"transient":{"type":"boolean"},"file":{"type":"asset","required":true}}}
 }

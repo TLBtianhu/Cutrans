@@ -54,14 +54,14 @@ def metadata(bitcode, tmp, *, require_asm):
 def metal(tmp, sdk):
     # Move the actual SDK tree. A symlink would resolve to the same directory.
     author = shutil.copytree(ROOT/"examples/metal", tmp/"测试作者")
-    if any(json.loads((author/k/"plugin.json").read_text())["abi"] != 46 for k in TARGET):
-        raise AssertionError("Metal examples must target ABI 46")
+    if any(json.loads((author/k/"plugin.json").read_text())["abi"] != 49 for k in TARGET):
+        raise AssertionError("Metal examples must target ABI 49")
     # The Metal examples no longer use dispatch_once. Keep the exact
     # memory-barrier probe independent of their implementation and verify
     # that -include Cutrans.h preserves its location in all six SDK paths.
     probe = author/"barrier"
     probe.mkdir()
-    (probe/"plugin.json").write_text(json.dumps(dict(abi=46, name="test.barrier",
+    (probe/"plugin.json").write_text(json.dumps(dict(abi=49, name="test.barrier",
                                                     title="定位", services=["test.barrier"])))
     (probe/"plugin.m").write_text('CTV ct_service(CT *c, CTV value) {\n    __asm__ volatile("" ::: "memory");\n    return value;\n}\n')
     records, originals = {}, {}
@@ -116,7 +116,7 @@ def service(tmp, sdk):
     execute(build,tmp)
     client = tmp/"client"
     client.mkdir()
-    manifest = dict(name="demo.client", abi=46, title="服务使用者", requires=["demo.tools"])
+    manifest = dict(name="demo.client", abi=49, title="服务使用者", requires=["demo.tools"])
     check = [*PYTHON, kit/"pack.py", client, "--lib", p, "--check"]
     def validate(**extra):
         (client/"plugin.json").write_text(json.dumps(dict(manifest, **extra)))

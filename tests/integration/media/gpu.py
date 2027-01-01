@@ -48,7 +48,7 @@ def pack_example(work):
     (source / "platform/apple.m").write_text(next(code for code in objc if "CTV showSurface(" in code))
     (source / "build.json").write_text(json.dumps({"bridge": "platform/apple.m"}))
     (source / "plugin.json").write_text(json.dumps({
-        "abi": 46, "name": "test.monitor", "title": "Metal display",
+        "abi": 49, "name": "test.monitor", "title": "Metal display",
         "frameworks": ["Foundation", "Metal"], "formats": {"demo.surface": {"present": "opaque"}},
         "player": {"for": "demo.surface", "as": "image"},
     }))

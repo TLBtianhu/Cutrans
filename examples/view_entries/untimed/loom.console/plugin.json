@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "loom.console",
   "title": "织机结综台",
   "requires": ["loom.tie", "loom.station"],

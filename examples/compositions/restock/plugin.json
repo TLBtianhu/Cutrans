@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "independent.restock",
   "title": "补货单",
   "description": "分仓登记物料。发出补货单时选定仓库和物料，按目标库存计算缺口。",

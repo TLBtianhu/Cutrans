@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "scope.ruler", "title": "秒尺",
+  "abi": 49, "name": "scope.ruler", "title": "秒尺",
   "requires": ["scope.calibration", "ct.timeline"],
   "editors": {"main": {
     "target": "scope.calibration", "title": "秒尺", "as": "image",

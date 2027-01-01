@@ -50,7 +50,7 @@ def trial(release, source, work, proof, first):
     sys.path.insert(0,str(sdk))
     from client import Client, install_services
     from desktop.handover import prepare, NAME
-    binary=release/"Cutrans 0.46.app/Contents/MacOS"
+    binary=release/"Cutrans 0.49.app/Contents/MacOS"
     exe=binary/"cutrans-headless"
     home=work/"user"
     env=dict(os.environ,HOME=str(work),TMPDIR=str(work)+"/",CFFIXED_USER_HOME=str(work),CUTRANS_HOME=str(home))
@@ -83,7 +83,7 @@ def trial(release, source, work, proof, first):
     install_services(exe,home,source,env=env,services=["gui"])
     folder=work/"alt.pause"
     folder.mkdir()
-    (folder/"plugin.json").write_text(json.dumps(dict(abi=46,name=folder.name,title="暂停界面",services=["gui"],uses=["schema"])))
+    (folder/"plugin.json").write_text(json.dumps(dict(abi=49,name=folder.name,title="暂停界面",services=["gui"],uses=["schema"])))
     (folder/"plugin.c").write_text(PROGRAM)
     package=work/"alt.pause.cti"
     subprocess.run([sys.executable,"-B",sdk/"pack.py",folder,package],env=env,cwd=work,check=True)

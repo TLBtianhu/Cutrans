@@ -75,9 +75,9 @@ pub fn dispatch(self: *Gestures, session: anytype, g: *Graph, store: anytype, sl
     if (down) {
         try reads.verify(a, current, g.detail);
         if (self.ticket) |t| t.hit = try t.save(reads);
-        // The picture establishes the hit. Subsequent concurrency checks
-        // use only inputs read by the gesture and its synchronous actions.
-        reads.inputs.clearRetainingCapacity();
+        // Keep the identities underlying the hit. The gesture can carry
+        // a key in private memory without reading the directory again.
+        reads.keepOrigins();
     }
     const comp = try j.comp(a, draft, id);
     const before = try field(comp, "values");
@@ -102,11 +102,10 @@ pub fn dispatch(self: *Gestures, session: anytype, g: *Graph, store: anytype, sl
     const start = (try field(draft, "next")).integer;
     g.pinned = snapshot;
     g.snapshot = draft;
+    const old_sources = try selection_rules.sourceIds(g, view_spec, before);
     g.draft = &draft;
     g.scope = eval.Scope.tracking(&reads);
     const reply = try g.interact(id, f.request, c.editor, view_value, event, memory);
-    f.inputs = reads.inputs;
-    if (self.ticket) |t| t.reads = if (up) try t.save(reads) else reads;
     const manifest = g.modules.manifest(try j.str(comp, "plugin")) orelse return error.MissingPackage;
     const spec = try field(manifest, "schema");
     const values = if (j.get(reply, "values")) |v| try schema.normalizeAt(a, spec, v, null, g.detail) else before;
@@ -117,12 +116,14 @@ pub fn dispatch(self: *Gestures, session: anytype, g: *Graph, store: anytype, sl
     g.draft = null;
     g.scope = null;
     if (changed) _ = try g.verifyEdit(previous, &.{id});
-    const sources = try selection_rules.sourceIds(a, view_spec, values);
-    const old_sources = try selection_rules.sourceIds(a, view_spec, before);
+    const sources = try selection_rules.sourceIds(g, view_spec, values);
     const settings = if (j.get(reply, "view")) |explicit|
         try selection_rules.submitted(g, view_spec, view_value, try bindings.inherit(a, editor_entry, view_value, explicit), values, old_sources, sources)
     else
         try selection_rules.restored(g, view_spec, view_value, values, old_sources, sources);
+    if (sources.object.count() != 0) try selection_rules.trackSources(&reads, view_spec, settings);
+    f.inputs = reads.inputs;
+    if (self.ticket) |t| t.reads = if (up) try t.save(reads) else reads;
     try f.stage(start, draft);
     if (!up) {
         const result = try previewReply(a, id, token, revision, if (include.bool) values else null);
@@ -158,8 +159,8 @@ pub fn dispatch(self: *Gestures, session: anytype, g: *Graph, store: anytype, sl
     var pending = if (self.ticket == null) try session.views.prepareBindings(a, slot, id, own.changes, focus, position) else null;
     defer if (pending) |*p| p.deinit();
     var result = try j.obj(a, .{ .id = j.int(id), .revision = revision });
+    if (write or sources.object.count() != 0) try reads.verify(a, current, g.detail);
     if (write) {
-        try reads.verify(a, current, g.detail);
         if (f.staged.object.count() > 0) {
             result = try session.jobResult(a, slot.space, snapshot, id, values, try f.outputs(a, draft), "job.commit", args, g.detail);
         } else {

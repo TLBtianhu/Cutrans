@@ -326,7 +326,7 @@ def verify(release, work, proof):
     sdk = release / "SDK"
     sys.path.insert(0, str(sdk))
     from client import Client, install_services
-    gui = release / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+    gui = release / "Cutrans 0.49.app/Contents/MacOS/cutrans"
     exe = gui.with_name("cutrans-headless")
     home = work / "profile"
     path = home / "Views" / (FILE + ".view")

@@ -79,7 +79,7 @@ def validate(raw, stderr, arch, names, cold, reopened):
     if len(rows) != cold + 2 * reopened or errors:
         raise RuntimeError(f"Invalid host replies ({len(rows)}) {errors[:2]}")
     installed = [(r.get("abi"), r.get("name")) for r in rows[:2]]
-    if installed != [(46, name) for name in names]:
+    if installed != [(48, name) for name in names]:
         raise RuntimeError(f"Unexpected plugin ABI or name {installed}")
     if rows[cold:cold + reopened] != rows[cold + reopened:]:
         raise RuntimeError("Deleting the native images changed the replay results")
@@ -87,7 +87,7 @@ def validate(raw, stderr, arch, names, cold, reopened):
                   "kernelSha256": KERNEL_SHA256, "rosetta": arch == "x86_64",
                   "imagesCreated": int(first[1]), "imagesRetained": int(first[2]),
                   "imagesRemoved": int(images[1]), "imagesRebuilt": int(images[2]),
-                  "abi": 46, "replies": len(rows)}
+                  "abi": 49, "replies": len(rows)}
 
 
 def check_dial(rows, cold, _reopened):

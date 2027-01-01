@@ -1,6 +1,6 @@
 # 雾港灯标
 
-本例最初使用构建 100 的冻结 SDK，现已按 0.46 更新。作者只读公开 SDK，用其中的打包器、MCP 客户端、签名桌面和无窗口程序验证。空用户从发行仓库装入 `ct.mcp` 和 `ct.ui.canvas`。下面五个包由作者独立提供，均不改宿主。
+本例最初使用构建 100 的冻结 SDK，现已按 0.49 更新。作者只读公开 SDK，用其中的打包器、MCP 客户端、签名桌面和无窗口程序验证。空用户从发行仓库装入 `ct.mcp` 和 `ct.ui.canvas`。下面五个包由作者独立提供，均不改宿主。
 
 | 包 | 作用 |
 | --- | --- |
@@ -17,7 +17,7 @@
 从仓库根目录用一个新登记的托管任务运行。下面的 `任务名` 换成该任务的名字。脚本只把临时用户、CTI、环境、导出副本和原始控件表写入该任务的临时目录。退出时删除临时目录。
 
 ```sh
-python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/editor_packages/ruler/verify.py 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/editor_packages/ruler/verify.py 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 [verify.py](verify.py) 用 SDK 的 `pack.py` 编译每个包，依赖通过 `--lib` 逐项传入。结果放在该任务的 `$CUTRANS_PROOF_DIR`。其中 `ruler.json` 记录两个可执行程序和 `SDK/client.py` 的 SHA-256、取景、修订、外尺实测读数和缺件提示。`curve.png`、`samples.png` 分别是浅色和深色桌面截图。测试使用签名桌面的离屏 NanoUI 脚本，窗口大小 840 × 600 点。未验证人工拖动、扬声器和连续播放。
@@ -27,7 +27,7 @@ python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/editor_package
 3. 等桌面和连接全部退出，直接编辑 VIEW 文本，把共享取景改为从 1.375 秒开始、长 5.25 秒，关闭曲线辅助线，游标改到 2.625 秒。新 MCP 进程重开后两个编辑器都读到这份取景，概览仍从 −5 秒开始、长 25 秒。再用 `view.patch` 把共享起点改成 0.375 秒，重用旧 token 得到 `StaleView`。
 4. 连包导出只含 `harbor.beacon`，没有 VIEW 文件。卸载 GUI、两个编辑包和类型后，峰值投影仍为 80%。恢复时按缺件列出警告，原文件保留。单独装回各个编辑包和类型，分别实际取图。最后补齐所有包，再次恢复时共享起点为 0.375 秒，CUT 和 VIEW 的文件摘要均与卸载前相同。
 
-0.46 中编辑器用 `withPlot` 发布实际绘图区。复验脚本核对外尺的 `plot` 和画面使用相同的范围与映射，检查 7 处横坐标。840 点宽的窗口中，点在 630 点处应得到 6.71875 秒。
+0.49 中编辑器用 `withPlot` 发布实际绘图区。复验脚本核对外尺的 `plot` 和画面使用相同的范围与映射，检查 7 处横坐标。840 点宽的窗口中，点在 630 点处应得到 6.71875 秒。
 
 ## 构建 100 的外尺和画面坐标
 

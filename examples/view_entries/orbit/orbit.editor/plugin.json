@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "orbit.editor",
   "title": "观星台",
   "requires": ["orbit.world"],

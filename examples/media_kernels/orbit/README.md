@@ -27,7 +27,7 @@ python3 -B "$SDK/pack.py" . "$OUTPUT/orbit.eclipse.cti"
 
 ```sh
 python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/media_kernels/orbit/baseline.py
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/media_kernels/orbit/verify.py "out/releases/Cutrans 0.46 · 构建 109"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/media_kernels/orbit/verify.py "out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 - `baseline.json` 记录独立源码、工具链、输入、原始像素摘要以及进程内和 CLI 管道计时。不同编译器和数学库的舍入可能影响摘要，跨平台复测先在目标机生成自己的基线。

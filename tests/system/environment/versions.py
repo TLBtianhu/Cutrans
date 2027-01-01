@@ -55,7 +55,7 @@ def main(exe, runtime, tmp):
     def pack(label, source, name, title, *flags, **more):
         folder = tmp / label
         folder.mkdir()
-        manifest = dict(abi=46, name=name, title=title, formats={name + ".v": dict(present="value")}, projection=name + ".v",
+        manifest = dict(abi=49, name=name, title=title, formats={name + ".v": dict(present="value")}, projection=name + ".v",
                         schema=dict(type="object", fields=dict(n=dict(type="number", default=1)))) | more
         (folder / "plugin.json").write_text(json.dumps(manifest))
         (folder / "plugin.c").write_text(source)
@@ -164,11 +164,11 @@ def main(exe, runtime, tmp):
     for word in ("rows", "items"):
         folder = tmp / ("base-" + word)
         folder.mkdir()
-        (folder / "plugin.json").write_text(json.dumps(dict(abi=46, name="pair.base", title=word, formats={"pair.list": dict(present="value", collections={word: dict(title="行")})})))
+        (folder / "plugin.json").write_text(json.dumps(dict(abi=49, name="pair.base", title=word, formats={"pair.list": dict(present="value", collections={word: dict(title="行")})})))
         subprocess.run([sys.executable, "-B", SDK / "pack.py", folder, tmp / f"base-{word}.cti"], check=True, cwd=tmp, stdout=subprocess.DEVNULL)
         user = tmp / ("user-" + word)
         user.mkdir()
-        (user / "plugin.json").write_text(json.dumps(dict(abi=46, name="pair.user", title=word, requires=["pair.base"], projection="pair.list",
+        (user / "plugin.json").write_text(json.dumps(dict(abi=49, name="pair.user", title=word, requires=["pair.base"], projection="pair.list",
                                                          publish={word: dict(path="/list")}, schema=dict(type="object", fields=dict(list=row)))))
         (user / "plugin.c").write_text(maker)
         subprocess.run([sys.executable, "-B", SDK / "pack.py", user, tmp / f"user-{word}.cti", "--lib", folder], check=True, cwd=tmp, stdout=subprocess.DEVNULL)

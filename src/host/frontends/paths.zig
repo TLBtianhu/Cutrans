@@ -5,7 +5,7 @@ const macos = @import("builtin").os.tag == .macos;
 pub fn profile(init: std.process.Init) !S {
     if (init.environ_map.get("CUTRANS_HOME")) |p| return p;
     const home = init.environ_map.get("HOME") orelse return error.SetCutransHome;
-    const suffix = if (macos) "/Library/Application Support/Cutrans-46" else "/.local/share/cutrans46";
+    const suffix = if (macos) "/Library/Application Support/Cutrans-49" else "/.local/share/cutrans49";
     return init.arena.allocator().print("{s}{s}", .{ home, suffix });
 }
 

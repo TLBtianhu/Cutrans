@@ -42,7 +42,7 @@ def sample(i, key):
     return (i * 137 % 4093) - 2046 if key == "a" else 1535 - i * 37 % 3071
 
 
-def fixture(c, work):
+def fixture(c, work, *, decoder="ct.decode.audio"):
     c.call("env.create", environment=ENV)
     space = c.call("open", environment=ENV)["space"]
 
@@ -56,7 +56,7 @@ def fixture(c, work):
             wav.setparams((1, 2, RATE, 0, "NONE", ""))
             wav.writeframes(b"".join(struct.pack("<h", sample(i, key)) for i in range(RATE * 12)))
         asset = c.call("asset.import", space=space, path=str(path))["id"]
-        rows.append({"$id": key, "name": "同名", "source": make("ct.decode.audio", asset=asset), "pan": pan})
+        rows.append({"$id": key, "name": "同名", "source": make(decoder, asset=asset), "pan": pan})
     tracks = make("ct.tracks", tracks=rows)
     mix = make("ct.mixer", groups=[{"$id": k, "name": "同名"} for k in "ab"],
                tracks=[{"$id": k, "name": "同名", "source": tracks, "member": k, "group": k} for k in "ab"])

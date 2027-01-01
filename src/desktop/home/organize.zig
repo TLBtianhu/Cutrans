@@ -51,7 +51,7 @@ pub const Organize = struct {
     revision: i64 = 0,
     stamp: S = "",
     chosen: std.AutoArrayHashMapUnmanaged(i64, void) = .empty,
-    message: ui.TextBuffer = .{},
+    message: @import("../diagnostic.zig").Notice = .{},
     failed: bool = false,
 
     pub fn deinit(self: *Organize) void {
@@ -96,7 +96,7 @@ pub const Organize = struct {
             if (err == error.StaleInput or err == error.StaleRevision or err == error.MissingSpace) {
                 self.clearSource();
                 self.message.set("复制前的内容已改变。请刷新来源，重新勾选合成。");
-            } else self.message.set(@import("../errors.zig").message(c.alloc(), err, done.detail orelse ""));
+            } else self.message.failure(c.alloc(), err, done.detail orelse "");
             self.failed = true;
             return null;
         };
@@ -155,12 +155,14 @@ pub const Organize = struct {
             const body = ui.div(c).wFull().grow().gap(10).clip();
             defer body.end();
             f.draw() catch |err| {
-                f.note("{s}", .{@import("../errors.zig").message(f.a, err, f.detail orelse session.modules.diagnostic)});
+                self.message.failure(f.a, err, f.detail orelse session.modules.diagnostic);
                 self.failed = true;
+                c.changed = true;
             };
             jump = f.jump;
         }
-        const status = ui.div(c).row().wFull().h(23).itemsCenter().gap(8).clip();
+        const failed = self.failed and self.message.text().len != 0;
+        const status = ui.div(c).row().wFull().h(if (failed) 32 else 23).itemsCenter().gap(8).clip();
         defer status.end();
         const text = if (self.message.text().len > 0) self.message.text() else switch (self.tab) {
             .groups => "输入或选择组名，勾选合成与素材。移出分组会保留原件。",
@@ -170,6 +172,10 @@ pub const Organize = struct {
         };
         const color = if (self.message.text().len == 0) ink.quiet else if (self.failed) ink.error_text else ink.accent;
         ui.icon(c, "info.circle", .{ .size = 12, .color = color });
+        if (failed) {
+            self.message.show(c, "organize", text, null);
+            return jump;
+        }
         _ = status.tooltip(text, .{});
         ui.text(c, text, theme.tint(ink.detail, color));
         return jump;

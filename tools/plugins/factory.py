@@ -14,11 +14,15 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-ABI = 46
+ABI = 49
 TARGET = "aarch64-macos"
-PUBLIC = ("abi", "name", "title", "description", "projection", "schema", "formats", "viewTypes", "actions", "services", "uses")
-PUBLIC_TYPES = ("schema", "formats", "viewTypes", "services", "uses")
-FACTORY_COUNT = 116  # Release inventory check. Service discovery follows the manifests.
+PUBLIC = ("abi", "name", "title", "description", "projection", "schema", "formats", "viewTypes",
+          "actions", "implements", "services", "uses")
+PUBLIC_TYPES = ("schema", "formats", "viewTypes", "implements", "services", "uses")
+FACTORY_COUNT = 123  # Release inventory check. Service discovery follows the manifests.
+# Package name → source under plugins/native. Attachments are staged under the package name.
+NATIVE_PACKAGES = {"ct.mlx": "ct.mlx", "ct.speech.asr": "ct.speech/qwen.cpp",
+                   "ct.speech.gsv5": "ct.speech/voice"}
 # Publisher choices live in the catalogue only. The same CTI works with
 # another catalogue or a provider installed by the author.
 INSTALL_WITH = {"ct.gui": {"schema": "ct.ui.schema", "canvas": "ct.ui.canvas"}}

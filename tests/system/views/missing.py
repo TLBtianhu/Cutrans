@@ -36,7 +36,7 @@ class Recovery(Check):
         folder = work / "probe.gauge"
         folder.mkdir()
         typ = dict(type="object", fields={"n": dict(type="integer", min=0)})
-        write_text(folder / "plugin.json", dict(name=folder.name, title="Gauge", abi=46,
+        write_text(folder / "plugin.json", dict(name=folder.name, title="Gauge", abi=49,
                                                 viewTypes={"index": typ}))
         archive = work / "probe.gauge.cti"
         subprocess.run([sys.executable, "-B", sdk / "pack.py", folder, archive],
@@ -79,7 +79,7 @@ class Recovery(Check):
         for i, layer in enumerate([*current["trail"], current]):
             assert layer["states"] == dict(main=extent(10 + i), gauge=gauge(i)), layer
             assert layer["editor"] == LENS and layer["editors"][LENS]["remote"] == "east", layer
-            assert layer["sources"][LENS] == {"/source": self.ids[i + 1]}, layer
+            assert layer["sources"][LENS] == {"/source#stops": [self.ids[i + 1]]}, layer
         self.expected = deepcopy(self.original)
         return key
 
@@ -154,7 +154,7 @@ class Recovery(Check):
         for name, location, value in (
             ("instance", "/states/main/value/start", 17),
             ("editor", "/trail/1/editors/probe.lens~1main/remote", "north"),
-            ("source", "/sources/probe.lens~1main/~1source", self.ids[1]),
+            ("source", "/sources/probe.lens~1main/~1source#stops/0", self.ids[1]),
         ):
             self.reject(name, b, "view.patch", "UnavailableViewField", **key,
                         patches=[replace(location, value)], token=v["token"])

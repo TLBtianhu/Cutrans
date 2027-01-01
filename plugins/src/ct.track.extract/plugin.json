@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.track.extract",
   "title": "提取单轨",
   "description": "在分轨来源中按键选择一轨，原样输出这轨的音频，也可用于相互重叠的编组。",

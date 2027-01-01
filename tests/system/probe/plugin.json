@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"test.probe", "title":"传递读数",
+  "abi":49, "name":"test.probe", "title":"传递读数",
   "requires":["demo.dial","demo.rows"],
   "formats":{"test.measurement":{"present":"value","collections":{"parts":{"title":"部件","hierarchy":true}}}},
   "projection":"test.measurement",

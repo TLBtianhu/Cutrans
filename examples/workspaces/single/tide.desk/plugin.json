@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "tide.desk",
   "title": "一页渡口",
   "services": ["gui"],

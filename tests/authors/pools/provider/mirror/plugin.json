@@ -1,5 +1,5 @@
 {
-  "name": "glass.sheet", "abi": 46, "title": "冷暖交换色表",
+  "name": "glass.sheet", "abi": 49, "title": "冷暖交换色表",
   "requires": ["glass.curve"], "link": ["glass.curve"],
   "formats": {
     "glass.plane": {

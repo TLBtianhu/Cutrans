@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "field.maps",
   "title": "两组观测码",
   "requires": ["field.codebook"],

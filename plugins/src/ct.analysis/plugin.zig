@@ -83,7 +83,7 @@ fn measure(c: Call, v: V) V {
         .shortest = @floatCast(c.number(v, "shortest")),
         .sure = @floatCast(c.number(v, "sure")),
     };
-    const r = study(c.raw, sound.list.items.ptr, sound.list.items.len / 2, &options) orelse return null;
+    const r = study.invoke(hearing.Study, .{ sound.list.items.ptr, sound.list.items.len / 2, &options }) orelse return null;
     const id = c.store("分析曲线.ctdata", c.get(r, "overview"));
     if (id == 0) return null;
     const out = c.clone(v) orelse return null;

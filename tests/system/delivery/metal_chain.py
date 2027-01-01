@@ -207,13 +207,13 @@ def simultaneous(work, sdk, host, env):
                 futures = [pool.submit(client.call,"observe",**args) for client,(args,_) in zip((a,b),inputs)]
                 deadline = time.monotonic() + 10
                 while True:
-                    state = owner.call("runtime.resources")
+                    state = owner.call("runtime.resources", instances="all")
                     if any(e["provider"] == "atelier.duotone" and e["leases"] == 2 for e in state["entries"]):
                         break
                     assert time.monotonic() < deadline and not any(f.done() for f in futures), state
                     time.sleep(.005)
                 assert state["unknownCount"] == 4 and state["detached"]["unknownCount"] == 0, state
-                protected = owner.call("runtime.trim")
+                protected = owner.call("runtime.trim", instances="all")
                 assert protected["trimmed"] == 1 and protected["leases"] == 2
                 assert protected["active"] == 1
                 verify_instances(protected, {"atelier.duotone": 2}, leases=2, detached=2)
@@ -221,7 +221,7 @@ def simultaneous(work, sdk, host, env):
                 gate.unlink()
             digests = [check(pixels(f.result(timeout=15)),expected) for f,(_,expected) in zip(futures,inputs)]
             assert digests[0] != digests[1]
-            final = owner.call("runtime.trim")
+            final = owner.call("runtime.trim", instances="all")
             assert final["trimmed"] == 2 and not final["leases"] and not final["entries"]
             verify_instances(final, {})
             assert final["creates"] == final["destroys"] == 3 and final["hits"] == 3
@@ -305,7 +305,7 @@ def verify_instances(snapshot, unknown, leases=0, detached=0):
 
 def resources(c, space, *, empty=False, trim=False):
     """Check the public ledger. Sample the process separately from allocated storage."""
-    snapshot = c.call("runtime.trim" if trim else "runtime.resources")
+    snapshot = c.call("runtime.trim" if trim else "runtime.resources", instances="all")
     verify_instances(snapshot, {} if empty else {"atelier.sunset": 2, "atelier.duotone": 2, MONITOR: 1})
     assert snapshot["leases"] == snapshot["active"] == snapshot["failures"] == 0, snapshot
     if trim:
@@ -343,7 +343,7 @@ def zero_budget(work, host, env, packages):
             assert r["stats"]["renders"] == 2
             hashes.append(check(pixels(r), reference(size, 63, [75])))
             assert c.call("frame.release", space=space, frame=r["frame"])["released"]
-        after = c.call("runtime.trim")
+        after = c.call("runtime.trim", instances="all")
         verify_instances(after, {})
         assert after["scratch"]["peakBytes"] >= STATE_BYTES, after
         assert after["scratch"]["bytes"] == after["scratch"]["unknownCount"] == 0, after

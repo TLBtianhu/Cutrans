@@ -580,6 +580,18 @@ pub const Storage = struct {
         } else if (k) |saved| {
             if (!try unchangedParent((try s.entry(saved)).page.value, previous)) k = null;
         }
+        if (!entering) {
+            const space = session.spaces.get(slot.space) orelse return error.MissingSpace;
+            if (!try session.navigation.linkedTrail(slot, a, space.store.current(), &space.modules)) {
+                // Ordinary back already restored the parked layer. Keep
+                // its older broken steps available for further back calls.
+                self.unbind(s);
+                s.active = k orelse try s.insert(a, live);
+                try s.capture(session);
+                s.dirty = true;
+                return;
+            }
+        }
         if (k) |dest| {
             const e = try s.entry(dest);
             var next = try j.copy(a, e.page.value);

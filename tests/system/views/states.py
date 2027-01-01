@@ -45,7 +45,7 @@ def build(sdk, work):
     def make(name, manifest, source="", libs=()):
         folder = work / name
         folder.mkdir()
-        (folder / "plugin.json").write_text(json.dumps(dict(manifest, abi=46, name=name, title=name)))
+        (folder / "plugin.json").write_text(json.dumps(dict(manifest, abi=49, name=name, title=name)))
         if source:
             (folder / "plugin.zig").write_text(source)
         output = work / (name + ".cti")

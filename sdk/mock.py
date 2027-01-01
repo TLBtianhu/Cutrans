@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the SDK's ABI 46 bitcode in a temporary process, without Cutrans."""
+"""Run the SDK's ABI 49 bitcode in a temporary process, without Cutrans."""
 import argparse
 import base64
 import copy
@@ -33,7 +33,7 @@ CALLS = [
     ("object", F(P,P)), ("array", F(P,P)), ("clone", F(P,P,P)),
     ("put", F(None,P,P,S,P)), ("append", F(None,P,P,P)), ("set", F(None,P,P,Z,P)),
     ("buffer", F(P,P,Z,C.POINTER(P))), ("read", F(P,P,U,P)), ("asset", F(P,P,U)),
-    ("store", F(U,P,S,P)), ("symbol", F(P,P,S,S)), ("fail", F(P,P,S)),
+    ("store", F(U,P,S,P)), ("symbol", F(P,P,S,S,C.POINTER(P))), ("fail", F(P,P,S)),
     ("progress", F(I,P,D,S)), ("resource", F(P,P,S,P,Z,P,P)), ("handle", F(P,P,P,S)),
     ("key", F(P,P,Z)), ("preview", F(P,P)),
     ("format", F(P,P,U)), ("catalog", F(P,P,U,S)),
@@ -47,14 +47,20 @@ EDITOR_CALLS = [
     ("appearance", F(P,P)),
 ]
 INSTANCE_CALLS = [
-    ("acquireInstance", F(P,P,S,S,P,Z,C.c_uint32,Z,P,P,P,P,C.POINTER(P))),
+    ("acquireInstance", F(P,P,S,S,P,Z,C.c_uint32,Z,P,P,P,P,C.POINTER(P),C.POINTER(C.c_uint32))),
     ("releaseInstance", F(None,P,P)),
     ("assetDigest", F(P,P,U)), ("fileDigest", F(P,P,S,S)), ("cancelled", F(I,P)),
 ]
+OUTPUT_CALLS = [
+    ("outputWrite", F(I,P,S,U,P,Z)), ("outputReset", F(I,P)),
+]
+BOUND_CALLS = [("linked", F(P,P,S))]
+OK, BUDGET, CANCELLED, FAILED, INVALID, UNAVAILABLE = range(6)
 
 
 Alloc, Free, External = F(P,P,Z,Z), F(None,P,P), F(P,P,Z,C.c_uint32)
 Retain, Release = F(P,P,P), F(None,P)
+ReportPool = F(None,P,U,U,U,C.c_uint32)
 
 
 class CTStorage(C.Structure):
@@ -63,7 +69,7 @@ class CTStorage(C.Structure):
 
 class CTMemory(C.Structure):
     _fields_ = [("context", P), ("alloc", Alloc), ("free", Free), ("external", External),
-                ("retain", Retain)]
+                ("retain", Retain), ("reportPool", ReportPool)]
 
 
 MemoryPtr = C.POINTER(CTMemory)
@@ -73,7 +79,7 @@ Create, Destroy = F(P,P,MemoryPtr), F(None,P,MemoryPtr)
 class CT(C.Structure):
     _fields_ = [("abi", C.c_uint32), ("user", P), ("request", P), ("state", P),
                 *CALLS, ("editor", S), *EDITOR_CALLS, ("accessHint", C.c_uint32), *INSTANCE_CALLS,
-                ("memory", MemoryPtr)]
+                ("memory", MemoryPtr), *OUTPUT_CALLS, *BOUND_CALLS]
 
 
 class Completion(C.Structure):
@@ -130,8 +136,18 @@ class Memory:
         self.pool, self.retained = pool, retained
         self.blocks = {}
         self.size = 0
+        self.snapshot = None
+        self.budget_denied = False
         self.api = C.pointer(CTMemory(id(self), Alloc(self.alloc), Free(self.free),
-                                      External(self.external), Retain(self.retain)))
+                                      External(self.external), Retain(self.retain), ReportPool(self.report_pool)))
+
+    def report_pool(self, memory, active, idle, reclaimable, delay):
+        if (not self.retained or memory != C.addressof(self.api.contents) or reclaimable > idle
+                or max(active, idle) > sys.maxsize):
+            return
+        with self.pool.lock:
+            self.snapshot = dict(activeBytes=active, idleBytes=idle, reclaimableBytes=reclaimable,
+                                 idleDelayMs=delay, reports=1 + (self.snapshot or {}).get("reports", 0))
 
     def alloc(self, context, size, alignment):
         if (context != id(self) or not size or not 1 <= alignment <= 1 << 20
@@ -150,6 +166,7 @@ class Memory:
         if size > sys.maxsize:
             return None
         if self.retained and not self.pool.reserve(size):
+            self.budget_denied = True
             return None
         try:
             if alignment:
@@ -173,6 +190,7 @@ class Memory:
             with self.pool.lock:
                 if self.retained:
                     self.pool.reserved -= size
+                    self.pool.stats["allocationDenied"] = self.pool.stats.get("allocationDenied", 0) + 1
                 self.pool.memory["denied"] += 1
             return None
 
@@ -323,6 +341,8 @@ class Instances:
                 idle = [i for i in self.entries if not i.leases and (needed <= 0 or i.memory.size)]
                 if not idle or sum(i.memory.size for i in idle) < needed:
                     self.memory["denied"] += 1
+                    if not opening:
+                        self.stats["allocationDenied"] = self.stats.get("allocationDenied", 0) + 1
                     return False
                 victim = idle[0]
                 self.entries.remove(victim)
@@ -330,28 +350,30 @@ class Instances:
 
     def borrow(self, identity, hint, arg, create, destroy, shrink):
         if getattr(self.local, "in_callback", False):
-            return None
+            return None, INVALID
         with self.lock:
             for item in self.entries:
                 if item.identity == identity and (identity[-1] == 0 or not item.leases):
                     item.leases += 1
                     self.stats["hits"] += 1
-                    return item
+                    return item, OK
             if not self.budget or hint > self.budget:
                 self.memory["denied"] += 1
-                return None
+                return None, BUDGET
         if not self.reserve(0, opening=True):
-            return None
+            return None, UNAVAILABLE
         memory = Memory(self, retained=True)
         obj = self.callback(Create(create), arg, memory)
         if not obj:
             memory.close()
-            return None
+            with self.lock:
+                self.stats["failures"] = self.stats.get("failures", 0) + 1
+            return None, BUDGET if memory.budget_denied else FAILED
         item = Instance(identity, memory, obj, destroy, shrink)
         with self.lock:
             self.entries.append(item)
             self.stats["creates"] += 1
-        return item
+        return item, OK
 
 
 def summary(value):
@@ -515,7 +537,7 @@ class Sources:
         return member in self.member_keys[i, key]
 
 
-def published(spec, formats, values):
+def published(spec, formats, values, refs):
     mapping = spec.get("publish", {})
     fmt = spec["projection"]
     if fmt in formats:
@@ -523,6 +545,11 @@ def published(spec, formats, values):
     result = {}
     for key, descriptor in mapping.items():
         where = f"publish/{key}"
+        # preflight checks the path, the required ref and the format. The
+        # fixture supplies the complete public catalog of the direct source.
+        if "source" in descriptor:
+            result[key] = refs.catalog(values[descriptor["source"][1:]], key)
+            continue
         ensure(isinstance(descriptor, dict) and descriptor.keys() <= {"path", "parent", "fields"}
                and isinstance(descriptor.get("path"), str), f"{where} 需要带 path 的对象")
         path = descriptor["path"]
@@ -704,6 +731,23 @@ def normalize_fields(node, value, path, refs):
     return value
 
 
+def action_args(action, params, refs, values, packages):
+    """Normalize ordinary arguments and just the chosen implementation's options."""
+    schema = action["args"]
+    capability = action.get("capability")
+    if capability:
+        ensure(params is None or isinstance(params, dict), "args 需要对象")
+        name = (params or {}).get("provider")
+        ensure(name is not None and name != "", f"MissingProvider · args/provider · {capability}")
+        ensure(isinstance(name, str) and name in packages, f"UnavailableProvider · {name} · 请用 --lib 提供实现")
+        implementation = packages[name][1].get("implements", {}).get(capability)
+        ensure(implementation, f"UnavailableProvider · {name} · {capability}")
+        ensure(refs.formats.get(capability, {}).get("entry"), f"MissingDependency · 请用 --lib 提供格式 {capability}")
+        schema = {**schema, "fields": {**schema["fields"], "provider": {"type": "string"},
+                                        "options": implementation["args"]}}
+    return normalize(schema, params, "args", refs, logic=values)
+
+
 class Trial:
     def __init__(self, args, libs, request, refs, spec, values, source, *, media=True, instances=None):
         self.libs, self.refs = libs, refs
@@ -714,6 +758,8 @@ class Trial:
         self.owns_instances = instances is None
         self.call_memory = None
         self.leases = {}
+        self.output = None
+        self.files = {}
         # A location query must not even open a supplied media fixture.
         self.reads = {k: fixture(v) for k, v in args.read} if media else {}
         self.assets = {k: Path(v).read_bytes() for k, v in args.asset} if media else {}
@@ -726,10 +772,12 @@ class Trial:
         self.projection = None
         self.editor = args.editor.encode() if args.editor else None
         self.preview_input = args.input if args.draw else None
-        self.ct = CT(46, None, self.keep(request), None)
-        for name, signature in CALLS + EDITOR_CALLS + INSTANCE_CALLS:
+        self.ct = CT(49, None, self.keep(request), None)
+        for name, signature in CALLS + EDITOR_CALLS + INSTANCE_CALLS + BOUND_CALLS:
             setattr(self.ct, name, signature(self.guarded(name, signature)))
         self.ctx = C.byref(self.ct)
+        self.calls, self.owners = {}, {}
+        self.selection = None
 
     def guarded(self, name, signature):
         # Python exceptions cannot cross a native callback. Remember the first.
@@ -906,25 +954,102 @@ class Trial:
         return self.ptr(hashlib.sha256(data).hexdigest())
 
     def store(self, _, title, data):
+        ensure(self.output is None, "导出文件时不能暂存素材")
         ensure(self.entry in ("ct_action", "ct_interact") and self.kind(data) == 6, "只有动作或交互可暂存字节")
         i = max([0, *self.assets, *self.reads, *self.refs.names, *self.refs.catalogs, *self.refs.asset]) + 1
         self.assets[i] = bytes(self.values[data])
         self.reply.setdefault("stored", []).append({"id": i, "title": title.decode(), **summary(self.assets[i])})
         return i
 
-    def symbol(self, _, package, entry):
-        ensure(self.entry != "ct_locate", "UnsupportedPluginCallback · ct_locate 不可调用 symbol")
-        name = package.decode()
-        owner = self.source if self.ct.editor else self.spec
-        ensure(name in owner.get("requires", []) and name in self.libs, f"找不到依赖 {name}，请检查 requires 和 --lib")
-        return C.cast(getattr(self.libs[name], entry.decode()), P).value
+    def begin_output(self, directory):
+        directory.mkdir()
+        self.output = directory
+        for name, signature in OUTPUT_CALLS:
+            setattr(self.ct, name, signature(self.guarded(name, signature)))
 
-    def file(self, _, package, path):
+    def outputWrite(self, _, name, offset, data, length):
+        if self.error:
+            return 0
+        ensure(name and len(name) <= 255 and name not in (b".", b"..") and
+               not any(ch in b"/\\:" or ch < 32 or ch == 127 for ch in name),
+               "InvalidOutputName")
+        name = name.decode()
+        old = self.files.get(name, 0)
+        ensure(offset <= old and offset + length < 2**63, "InvalidOutputOffset")
+        ensure(data or not length, "InvalidOutputBuffer")
+        with (self.output / name).open("r+b" if name in self.files else "xb") as f:
+            f.seek(offset)
+            if length:
+                view = memoryview((C.c_char * length).from_address(data))
+                ensure(f.write(view) == length, "文件写入不完整")
+        self.files[name] = max(old, offset + length)
+        return 1
+
+    def outputReset(self, _):
+        if self.error:
+            return 0
+        self.release_resources()
+        for item in reversed(self.leases.values()):
+            self.instances.release(item)
+        self.leases.clear()
+        self.memory.clear()
+        self.values = self.output_roots.copy()
+        self.values[self.ct.state].clear()
+        self.mutable = {self.ct.state}
+        self.reply["outputResets"] = self.reply.get("outputResets", 0) + 1
+        return 1
+
+    def bind(self, ctx, name, *, linked=False):
+        owner = self.owners[ctx]
+        if linked or name != owner["name"]:
+            edge = "link" if linked else "requires"
+            ensure(name in owner.get(edge, []), f"UndeclaredDependency · {owner['name']} · {edge} · {name}")
+        return self.context(name)
+
+    def context(self, name):
+        ensure(name in self.packages, f"MissingDependency · 请用 --lib 提供 {name}")
+        if name not in self.calls:
+            # One ABI view per package, all borrowing this invocation's request,
+            # state, leases, output, callbacks and temporary allocator.
+            call = CT.from_buffer_copy(self.ct)
+            self.calls[name] = call
+            self.owners[C.addressof(call)] = self.packages[name][1]
+        return C.addressof(self.calls[name])
+
+    def linked(self, ctx, package):
+        return self.bind(ctx, (package or b"").decode(), linked=True)
+
+    def symbol(self, ctx, package, entry, bound):
+        ensure(bound, "MissingBoundCall · symbol 需要 CT **bound")
+        bound[0] = None
+        ensure(entry and re.fullmatch(rb"[A-Za-z_][A-Za-z0-9_]*", entry), "InvalidSymbol")
+        name = (package or b"").decode()
+        if name.startswith("@"):
+            capability = name[1:]
+            ensure(self.entry == "ct_action" and ctx == C.addressof(self.ct) and self.selection
+                   and capability == self.selection[0], f"UndeclaredCapability · {capability}")
+            ensure(entry.decode() == self.refs.formats[capability]["entry"],
+                   f"InvalidCapabilityEntry · {capability} · {entry.decode()}")
+            name = self.selection[1]
+            call = self.context(name)
+        else:
+            call = self.bind(ctx, name)
+        module = self.libs.module(name)
+        ensure(module, f"MissingDependency · {name} 没有可执行代码")
+        try:
+            function = module[entry.decode()]
+        except AttributeError:
+            raise ValueError(f"MissingSymbol · {name} · {entry.decode()}") from None
+        address = C.cast(function, P).value
+        bound[0] = call
+        return address
+
+    def file(self, ctx, package, path):
         """Looks in files/ next to the sources, where pack.py --files would take them from."""
         ensure(self.entry != "ct_locate", "UnsupportedPluginCallback · ct_locate 不可调用 file")
         ensure(self.entry != "ct_validate", "InvalidValidationCallback · ct_validate 不可调用 file")
-        owner = (self.source if self.ct.editor else self.spec)["name"]
-        name = package.decode() if package else owner
+        owner = self.owners[ctx]
+        name = package.decode() if package else owner["name"]
         if "/" in name:
             ensure(name in self.refs.resources, f"{name} 需要已选择的 resource 字段")
             root = (self.packages[name.split('/')[0]][0].resolve() / "files").resolve()
@@ -935,25 +1060,21 @@ class Trial:
             found = (item / relative).resolve()
             valid = item.is_relative_to(root) and found.is_relative_to(item)
             return self.ptr(str(found)) if valid and found.exists() else None
-        known, queue = set(), [owner]
-        while queue:
-            one = queue.pop()
-            known.add(one)
-            spec = self.packages[one][1] if one in self.packages else {}
-            known.update(spec.get("data", []))
-            queue.extend(d for d in spec.get("requires", []) if d not in known)
-        ensure(name in known, f"{name} 须写进 data 或 requires")
+        known = {owner["name"], *owner.get("requires", []), *owner.get("data", [])}
+        for child in owner.get("requires", []):
+            if child in self.packages:
+                known.update(self.packages[child][1].get("data", []))
+        ensure(name in known, f"UndeclaredDependency · {owner['name']} · file · {name}")
         if name not in self.packages:
             return None
         root = self.packages[name][0].resolve() / "files"
         found = (root / (path or b"").decode()).resolve()
         return self.ptr(str(found)) if found.exists() and found.is_relative_to(root) else None
 
-    def fileDigest(self, _, package, path):
-        if self.error or not self.file(_, package, path):
+    def fileDigest(self, ctx, package, path):
+        if self.error or not self.file(ctx, package, path):
             return None
-        owner = self.source if self.ct.editor else self.spec
-        name = package.decode().split("/", 1)[0] if package else owner["name"]
+        name = package.decode().split("/", 1)[0] if package else self.owners[ctx]["name"]
         return self.ptr(self.libs.digest(name, *self.packages[name]))
 
     def fail(self, _, message):
@@ -1028,25 +1149,30 @@ class Trial:
     def appearance(self, _):
         return self.keep(self.theme) if self.entry == "ct_draw" else None
 
-    def acquireInstance(self, _, provider, kind, key, length, mode, hint, arg, create, destroy, shrink, output):
+    def acquireInstance(self, ctx, provider, kind, key, length, mode, hint, arg, create, destroy, shrink, output, status):
+        if status:
+            status[0] = INVALID
         if not output:
             return None
         output[0] = None
         if (self.error or not kind or len(kind) > 128 or length > 4096 or (length and not key) or mode not in (0, 1)
                 or not create or not destroy):
             return None
-        owner = self.source if self.ct.editor else self.spec
+        owner = self.owners[ctx]
         try:
             name = provider.decode() if provider is not None else owner["name"]
             kind = kind.decode()
         except UnicodeDecodeError:
             return None
-        if name != owner["name"] and (name not in owner.get("requires", []) or name not in self.packages):
-            return None
+        ensure(name == owner["name"] or name in owner.get("requires", []),
+               f"UndeclaredDependency · {owner['name']} · acquireInstance · {name}")
+        ensure(name in self.packages, f"MissingDependency · 请用 --lib 提供 {name}")
         # A package name selects exactly one implementation and dependency set in this invocation.
         identity = (name, kind, C.string_at(key, length) if length else b"", mode)
         self.reply["instances"] = self.instances.stats
-        item = self.instances.borrow(identity, hint, arg, create, destroy, shrink)
+        item, code = self.instances.borrow(identity, hint, arg, create, destroy, shrink)
+        if status:
+            status[0] = code
         if item is None:
             return None
         self.instances.serial += 1
@@ -1059,11 +1185,14 @@ class Trial:
         if item is not None:
             self.instances.release(item)
 
-    def close(self):
+    def release_resources(self):
         for item in reversed(self.resources):
             if item.release:
                 F(None, P)(item.release)(item.handle)
         self.resources.clear()
+
+    def close(self):
+        self.release_resources()
         if self.owns_instances:
             self.instances.close()
 
@@ -1077,10 +1206,11 @@ class Trial:
                 if self.preview_input is not None:
                     self.projection = self.keep(self.preview_input)
                 else:
-                    ensure(self.lib, f"预览需要 --lib 提供 {self.spec['name']} 的源码，或 --input 提供投影")
+                    lib = self.libs.module(self.spec["name"])
+                    ensure(lib, f"预览需要 --lib 提供 {self.spec['name']} 的源码，或 --input 提供投影")
                     # Only evaluation inputs travel into ct_render.
                     self.ct.request = self.keep(self.projection_request)
-                    self.projection = self.keep(self.invoke(self.lib, "ct_render", self.logic))
+                    self.projection = self.keep(self.invoke(lib, "ct_render", self.logic))
                 self.reply["preview"] = True
             finally:
                 self.ct.request = editor_request
@@ -1093,9 +1223,13 @@ class Trial:
         function.argtypes = [P, S, P, P] if entry == "ct_action" else [P] * (1 + len(args))
         function.restype = P
         # A nested preview runs as the target composition, without editor identity.
-        saved = self.ct.editor, self.ct.state, self.call_memory
+        saved = self.ct.editor, self.ct.state, self.call_memory, self.calls, self.owners
         self.ct.editor = self.editor if entry in ("ct_draw", "ct_interact") else None
+        owner = self.source if self.ct.editor else self.spec
+        self.calls, self.owners = {owner["name"]: self.ct}, {C.addressof(self.ct): owner}
         self.ct.state = self.keep({}, True) if entry in ("ct_render", "ct_action", "ct_play") else None
+        if self.output is not None:
+            self.output_roots = self.values.copy()
         self.call_memory = Memory(self.instances)
         self.ct.memory = self.call_memory.api
         try:
@@ -1117,16 +1251,24 @@ class Trial:
         finally:
             # A pending worker can use its call allocator through join.
             self.call_memory.close()
-            self.ct.editor, self.ct.state, self.call_memory = saved
+            self.ct.editor, self.ct.state, self.call_memory, self.calls, self.owners = saved
             self.ct.memory = self.call_memory.api if self.call_memory else None
             memory = self.instances.memory
             if memory["allocations"] or memory["denied"] or "instances" in self.reply:
                 self.reply["memory"] = memory
+            if "instances" in self.reply:
+                self.reply["entries"] = [dict(provider=i.identity[0], kind=i.identity[1], pool=i.memory.snapshot)
+                                         for i in self.instances.entries]
         ensure(not self.error, self.error)
         if entry == "ct_validate":
             ensure(not result, self.values.get(result, "校验失败"))
             return True
         ensure(result in self.values, f"{entry} 返回了空值或无效的 CTV")
+        if self.output is not None:
+            ensure(result == args[1], "导出时须原样返回 values")
+            ensure(self.files, "MissingOutput")
+            self.reply["files"] = [dict(name=name, bytes=size, sha256=pack.file_sha(self.output / name))
+                                   for name, size in self.files.items()]
         if entry == "ct_render":
             fmt = self.refs.formats.get(self.spec["projection"], {})
             layout = fmt.get("present", "opaque")
@@ -1233,7 +1375,7 @@ def interact(trial, lib, editor, request, values, view, events, plot=None):
                 refs = copy.copy(trial.refs)
                 refs.ref, refs.asset, refs.names = refs.ref.copy(), refs.asset.copy(), refs.names.copy()
                 refs.resources = refs.resources.copy()
-                normalize(operation["args"], params, "args", refs, logic=values)
+                action_args(operation, params, refs, values, trial.packages)
             # Report the request. The mock never commits or executes a gesture's actions.
             trial.reply.setdefault("actions", []).append(dict(event=i, name=name, args=params))
         if "values" in update:
@@ -1261,16 +1403,23 @@ def interact(trial, lib, editor, request, values, view, events, plot=None):
 
 class Libraries(dict):
     """Keep the compiled package identities and hash attachments only on demand."""
-    def __init__(self):
+    def __init__(self, packages):
         super().__init__()
+        self.manifests = tuple(m for _, m in packages.values())
         self.bodies = {}
         self.digests = {}
+        self.loaders = {}
+
+    def module(self, name):
+        if name not in self and name in self.loaders:
+            self[name] = self.loaders[name](name)
+        return self.get(name)
 
     def digest(self, name, directory, manifest):
         if name not in self.digests:
             if name not in self.bodies:
                 # Data-only dependencies need no local dynamic library.
-                self.bodies[name] = json.loads(pack._pack(directory, "native", manifest))["sha256"]
+                self.bodies[name] = json.loads(pack._pack(directory, "native", manifest, self.manifests))["sha256"]
             files = pack.receipt_files(manifest, directory / "files")
             self.digests[name] = pack.package_digest(self.bodies[name], map(pack.file_sha, files))
         return self.digests[name]
@@ -1280,7 +1429,8 @@ def load_modules(temp, directory, source, libraries, spec):
     """Build once per package. Link only the declared closure into each local library."""
     packages = {source["name"]: (directory, source), **libraries}
     modules = {}
-    libs = Libraries()
+    libs = Libraries(packages)
+    bodies = libs.bodies
     target = pack.native()
     suffix = ".dylib" if target.endswith("-macos") else ".so"
 
@@ -1296,14 +1446,14 @@ def load_modules(temp, directory, source, libraries, spec):
                 # The local linker lowers this checked module for our machine.
                 chosen, config = pack.build_options(path, "native")
                 published = pack.target_manifest(declaration, chosen, config)
-                archive = json.loads(pack._pack(path, "native", declaration))
+                archive = json.loads(pack._pack(path, "native", declaration, libs.manifests))
             except (ValueError, OSError, subprocess.CalledProcessError) as exc:
                 raise ValueError(f"{name} 打包失败 · {exc}") from exc
             finally:
                 os.chdir(previous)
             ensure(json.loads(archive["manifest"]) == published, f"{name} 在编译时改动了清单")
             packages[name] = (path, published)
-            libs.bodies[name] = archive["sha256"]
+            bodies[name] = archive["sha256"]
             ensure(archive["bitcode"], f"{name} 需要 {'、'.join(pack.UNITS)} 中的一种源码")
             module = temp / f"module{len(modules)}.bc"
             module.write_bytes(base64.b64decode(archive["bitcode"], validate=True))
@@ -1347,11 +1497,12 @@ def load_modules(temp, directory, source, libraries, spec):
             raise ValueError(f"{root} 模拟链接或加载失败，相关包 {', '.join(linked)} · {exc}") from exc
 
     main = load(source["name"])
-    dependencies = set(source.get("requires", [])) | set(spec.get("requires", []))
-    # A public schema supplied for an external editor may have no executable code.
+    libs[source["name"]] = main
+    # A link edge is already compiled into its parent. Build an independent
+    # image only when a bound symbol or a preview actually needs one.
     for name, (path, _) in libraries.items():
-        if name in dependencies and any((path / unit).is_file() for unit in pack.UNITS):
-            libs[name] = load(name)
+        if any((path / unit).is_file() for unit in pack.UNITS):
+            libs.loaders[name] = load
     return main, libs
 
 
@@ -1561,7 +1712,10 @@ def location_member(obj, upstream, source, spec, refs, values):
         found = refs.contains(source, name, key)
     else:
         binding = spec.get("publish", {}).get(name)
-        found = binding and any(row["$id"] == key for row in values[binding["path"][1:]])
+        if binding and "source" in binding:
+            found = refs.contains(values[binding["source"][1:]], name, key)
+        else:
+            found = binding and any(row["$id"] == key for row in values[binding["path"][1:]])
     ensure(found, f"MissingLocationMember · {name}/{key}")
 
 
@@ -1581,7 +1735,12 @@ def locate(args, temp, spec, libraries, refs, values):
     location_member(q, q["reverse"], source, spec, refs, values)
     entry, positions = "locate", []
     if mode == "identity" and "branch" not in q:
-        positions.append(dict(position=q["position"]))
+        hit = dict(position=q["position"])
+        member = q.get("member")
+        if member and spec.get("publish", {}).get(member["collection"], {}).get("source") == path:
+            hit["member"] = member
+            location_member(hit, not q["reverse"], source, spec, refs, values)
+        positions.append(hit)
     elif mode == "custom":
         entry = "ct_locate"
         lib, libs = load_modules(temp, args.directory, spec, libraries, spec)
@@ -1620,6 +1779,8 @@ def run_service(args, temp, source, libraries, refs):
 
 
 def run(args, temp):
+    for path in args.lib:
+        ensure(path.is_dir(), f"mock.py --lib 需要依赖的源码目录，只有 {path} 时可用 pack.py 和真实宿主验证")
     manifests, _ = pack.preflight(args.directory, args.lib)
     source = manifests[0]
     libraries, formats = {}, dict(source.get("formats", {}))
@@ -1629,6 +1790,7 @@ def run(args, temp):
     editing = args.draw or args.interact is not None
     editor, spec = choose_editor(source, args, libraries) if editing else (None, source)
     entry = "ct_action" if args.action else "ct_validate" if args.validate else "ct_play" if args.play else "ct_render"
+    packages = {source["name"]: (args.directory, source), **libraries}
     refs = Sources(args, spec, formats)
     for m in manifests:
         refs.offers.update({m["name"] + "/" + k: v for k, v in m.get("exports", {}).items()})
@@ -1666,7 +1828,9 @@ def run(args, temp):
         request["scale"] = args.request["scale"]
     if args.action:
         action = spec["actions"][args.action]
-        params = normalize(action["args"], args.args, "args", refs, logic=values)
+        if getattr(args, "output", False):
+            ensure(action.get("output"), "OutputNotSupported")
+        params = action_args(action, args.args, refs, values, packages)
     if editing:
         position = {} if monitor_audio else getattr(args, "position", {})
         ensure(isinstance(position, dict), "--position 需要对象")
@@ -1677,7 +1841,7 @@ def run(args, temp):
     lib, libs = load_modules(temp, args.directory, source, libraries, spec)
     trial = Trial(args, libs, None if args.validate else request, refs, spec, values, source)
     trial.projection_request = base
-    trial.packages = {source["name"]: (args.directory, source), **libraries}
+    trial.packages = packages
     try:
         # Same inputs, independent calls. Only snapshots and explicitly
         # registered instances may survive a warmup.
@@ -1704,6 +1868,10 @@ def run(args, temp):
         if editing:
             trial.reply["editor"] = args.editor
         if args.action:
+            if getattr(args, "output", False):
+                trial.begin_output(temp / "output")
+            if "capability" in action:
+                trial.selection = action["capability"], params["provider"]
             value = trial.invoke(lib, entry, args.action.encode(), trial.keep(values), trial.keep(params))
             value = normalize(spec["schema"], value, "result", refs)
         elif args.play:
@@ -1717,7 +1885,6 @@ def run(args, temp):
             value = trial.invoke(lib, entry, trial.keep(value))
             check_display(entry, spec["player"]["as"], value, request, formats.get(fmt))
         elif args.draw:
-            trial.lib = lib if spec is source else libs.get(spec["name"])
             trial.logic = trial.keep(values)
             value = trial.invoke(lib, entry, trial.logic, trial.keep(view))
             if isinstance(value, dict) and value.keys() & {"output", "targets", "plot"}:
@@ -1736,7 +1903,7 @@ def run(args, temp):
             value = trial.invoke(lib, entry, trial.keep(values))
         if "schema" in spec and not (args.play and args.input is not None):
             final = value if args.action else value["values"] if args.interact is not None else values
-            catalog = published(spec, formats, final)
+            catalog = published(spec, formats, final, refs)
             if catalog:
                 trial.reply["catalog"] = catalog
         return dict(entry=entry, result=value, **trial.reply)
@@ -1750,7 +1917,7 @@ def pair(text):
 
 
 def main(temp):
-    p = argparse.ArgumentParser(description="用 Zig 编译并模拟 ABI 46 插件，默认调用 ct_render")
+    p = argparse.ArgumentParser(description="用 Zig 编译并模拟 ABI 49 插件，默认调用 ct_render")
     p.add_argument("directory", type=Path)
     p.add_argument("--lib", action="append", type=Path, default=[], help="依赖的包目录，可重复")
     p.add_argument("--read", action="append", type=pair, default=[], metavar="ID=JSON")
@@ -1773,6 +1940,7 @@ def main(temp):
     p.add_argument("--id", type=int, help="定位时模拟的引用者编号，默认取首个可用正整数")
     p.add_argument("--revision", type=int, help="定位时模拟的修订号，默认 0")
     p.add_argument("--args", type=json.loads, help="动作参数 JSON")
+    p.add_argument("--output", action="store_true", help="在临时目录试跑文件导出，报告每份文件的长度和摘要")
     mode.add_argument("--play", action="store_true", help="调用播放器")
     mode.add_argument("--draw", action="store_true", help="绘制编辑界面，按需计算投影")
     mode.add_argument("--interact", type=json.loads, help="试跑一次完整手势，传入事件数组")
@@ -1803,6 +1971,8 @@ def main(temp):
         p.error("--input 需要 --play、--draw 或 --service")
     if opt.args is not None and not opt.action:
         p.error("--args 需要 --action")
+    if opt.output and not opt.action:
+        p.error("--output 需要 --action")
     if (opt.view is not None or opt.editor is not None or hasattr(opt, "position")) and not (opt.draw or opt.interact is not None):
         p.error("--view、--editor 和 --position 需要 --draw 或 --interact")
     try:

@@ -26,7 +26,7 @@ python3 -B baseline.py
 python3 -B integration.py "/发行包所在目录"
 ```
 
-发行目录内需要有 SDK、Cutrans-SDK-0.46.zip 和 Cutrans 0.46.app。各次测试使用隔离配置。integration.json 的 mcp.calls 逐次给出恢复步、补算步、像素摘要和时间。mcp.medians_900 分别统计 9 轮从零、从第 600 步、从第 900 步取得第 900 步画面的中位值。独立程序同输入的中位值在 mcp.cli_median_900。
+发行目录内需要有 SDK、Cutrans-SDK-0.49.zip 和 Cutrans 0.49.app。各次测试使用隔离配置。integration.json 的 mcp.calls 逐次给出恢复步、补算步、像素摘要和时间。mcp.medians_900 分别统计 9 轮从零、从第 600 步、从第 900 步取得第 900 步画面的中位值。独立程序同输入的中位值在 mcp.cli_median_900。
 
 - 诊断包仅多定义 TIDE_TRACE，在 stderr 记录恢复位置和耗时。observe 开启 stats，跳过跨请求整帧缓存。插件 compute_ms 包括恢复、演进、暂存和原始着色，排除画幅适配、诊断输出与传输。mcp_ms 统计 Python 发起请求至收完 Base64 应答，排除解码与核对。cli_ms 包括启动独立进程、计算与读取原始输出。三者计时边界不同。
 - 桌面使用无诊断的包。浅色离屏窗口先改涡流强度，MCP 连接同一空间读回，再改种子。桌面撤销，MCP 核对前后三次实际显示的整张画布。每次都用独立 CLI 计算同一时刻的结果，按同样的画幅映射比较所有 RGBA 字节。保存后另开深色桌面和无界面程序确认结果。

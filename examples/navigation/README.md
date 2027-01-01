@@ -14,7 +14,7 @@
 在仓库根登记独立任务后，分别运行每个目录的 verify.py，唯一必填参数是含 SDK、Plugins 和应用的发行目录。例子如下。
 
 ```sh
-d="$PWD/out/releases/Cutrans 0.46 · 构建 109"
+d="$PWD/out/releases/Cutrans 0.49 · 构建 116"
 python3 -B tools/dev_task.py start author-check
 for sample in map scope nav dense pair route; do
     python3 -B tools/dev_task.py run author-check -- python3 -B "examples/navigation/$sample/verify.py" "$d" || break

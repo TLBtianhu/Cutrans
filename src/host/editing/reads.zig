@@ -13,6 +13,10 @@ const A = j.A;
 const S = j.S;
 const V = j.V;
 
+test {
+    _ = @import("origins.zig");
+}
+
 fn schemaAt(schema: V, path: S) ?V {
     var node = schema;
     var parts = std.mem.tokenizeScalar(u8, path, '/');
@@ -164,7 +168,7 @@ const Column = struct {
 pub const Input = struct {
     id: i64,
     path: S,
-    kind: enum { field, presence, count, position, names, tag, exists, asset, package, keys, catalog, selection, ref, asset_ref },
+    kind: enum { field, presence, count, position, names, tag, exists, asset, package, keys, catalog, selection, ref, asset_ref, origin },
     params: V = .null,
     mask: u64 = 0,
 
@@ -231,7 +235,8 @@ pub const Check = struct {
                 else
                     try slot.value_ptr.assets.get(a, check.pinned, comp, schema, digest, n) != null };
             },
-            .catalog => return Catalog.items(a, snapshot, modules, in.id, in.path, in.params, check.directory(id)),
+            .catalog => return Catalog.itemsAt(a, snapshot, modules, in.id, in.path, in.params, check.pinned),
+            .origin => return inspect(check, id, values, in.path, .field),
             .keys => {
                 const manifest = modules.manifest(try j.str(comp, "plugin")) orelse return error.MissingPackage;
                 return Catalog.selectKeys(a, try j.field(manifest, "schema"), values, in.path, in.params, check.directory(id));
@@ -329,12 +334,52 @@ pub const Reads = struct {
         return r.observe(r.id, path, kind);
     }
 
+    /// The descriptor query already has this route. Remember the edges
+    /// independently of the returned labels, rows and query predicates.
+    pub fn resolvedOrigin(r: *Reads, result: Catalog.Resolved) !void {
+        for (result.hops) |hop| {
+            try r.owner(hop.id);
+            try r.record(.{ .id = hop.id, .kind = .origin, .path = hop.path });
+        }
+        try r.owner(result.id);
+    }
+
+    pub fn origin(r: *Reads, id: i64, collection: S) !void {
+        const resolved = Catalog.resolve(r.a, r.base, r.modules, id, collection) catch |err| switch (err) {
+            // A union ref may currently point at another format. Its member
+            // must then be empty, which is already checked when committing.
+            error.MissingCollection => return,
+            else => return err,
+        };
+        try r.resolvedOrigin(resolved);
+    }
+
+    pub fn member(r: *Reads, id: i64, source: S, collection: S) !void {
+        try r.record(.{ .id = id, .kind = .origin, .path = source });
+        var buf: [32]u8 = undefined;
+        const key = try std.fmt.bufPrint(&buf, "{d}", .{id});
+        const comp = j.get(try j.field(r.base, "comps"), key) orelse return;
+        var check = Check{ .a = r.a, .pinned = r.pinned };
+        const ref = try lookup(&check, key, try j.field(comp, "values"), source) orelse return;
+        const target = try j.number(ref);
+        if (target != 0) try r.origin(target, collection);
+    }
+
+    /// A gesture can carry a member key in private memory after hit testing.
+    /// Discard drawing-only inputs without dropping its source identity.
+    pub fn keepOrigins(r: *Reads) void {
+        var i: usize = 0;
+        while (i < r.inputs.count()) {
+            if (r.inputs.values()[i].kind == .origin) i += 1 else r.inputs.swapRemoveAt(i);
+        }
+    }
+
     pub fn observe(r: *Reads, id: i64, path: S, kind: Observation) !void {
         const input: Input = .{ .id = id, .path = path, .kind = switch (kind) {
             inline else => |k| @field(@FieldType(Input, "kind"), @tagName(k)),
         } };
         try r.record(input);
-        if (kind != .field or path.len == 0) return;
+        if (kind != .field) return;
 
         // A member key alone cannot identify its source. A local selection
         // inside a keyed parent has the same requirement for its ancestors.
@@ -342,11 +387,18 @@ pub const Reads = struct {
         const comp = j.get(try j.field(r.base, "comps"), try std.fmt.bufPrint(&buf, "{d}", .{id})) orelse return;
         const manifest = r.modules.manifest(try j.str(comp, "plugin")) orelse return error.MissingPackage;
         const node = schemaAt(try j.field(manifest, "schema"), path) orelse return;
-        const prefix = path[0..std.mem.findScalarLast(u8, path, '/').?];
+        const prefix = path[0..std.mem.findScalarLast(u8, path, '/') orelse 0];
         const t = try j.str(node, "type");
         if (j.eq(t, "member")) {
             const src = try j.str(node, "source");
-            try r.record(.{ .id = id, .kind = .field, .path = if (src[0] == '/') src else try r.a.print("{s}/{s}", .{ prefix, src }) });
+            const source = if (src[0] == '/') src else try r.a.print("{s}/{s}", .{ prefix, src });
+            try r.member(id, source, try j.str(node, "collection"));
+        } else if (Schema.containsKind(node, .member)) {
+            const root = try j.field(comp, "values");
+            var check = Check{ .a = r.a, .pinned = r.pinned };
+            const value = try lookup(&check, try std.fmt.bufPrint(&buf, "{d}", .{id}), root, path) orelse return;
+            const selected = try @import("origins.zig").selections(r.a, id, node, root, value, path);
+            for (selected.values()) |item| try r.member(id, item.source_path, item.collection);
         } else if (j.eq(t, "local")) {
             var parts = std.mem.tokenizeScalar(u8, try j.str(node, "target"), '/');
             while (parts.next()) |part| {

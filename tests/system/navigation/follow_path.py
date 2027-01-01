@@ -1,4 +1,4 @@
-"""Probe current host source against an ABI 46 fixture and its frozen plugins.
+"""Probe current host source against an ABI 49 fixture and its frozen plugins.
 
 Run inside tools/dev_task.py run. The supplied release creates the test
 environment only. The probe links the same session sources as the desktop.

@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"river.chart", "title":"河道测绘",
+  "abi":49, "name":"river.chart", "title":"河道测绘",
   "requires":["river.gauge","river.extent"],
   "editors":{
     "map":{

@@ -1,4 +1,4 @@
-# 0.46 · 服务、编辑入口与呈现
+# 0.49 · 服务、编辑入口与呈现
 
 在只安装应用的机器上，首页能管理环境和本地包，基础命令 `run --isolated` 可读写并执行事务。先通过它安装需要的服务。编辑空间可以暂时没有窗口或 MCP。手动安装的呈现包不写入合成或环境依赖。全局已安装并启用的提供者按下述规则选择，环境内的同名包不替换当前用户的入口。
 
@@ -20,7 +20,7 @@ with Client(platform, home=profile, mode="isolated") as c:
 
 plugin.json
 ```json
-{"abi":46,"name":"example.echo","title":"回声","services":["echo"]}
+{"abi":49,"name":"example.echo","title":"回声","services":["echo"]}
 ```
 
 plugin.zig
@@ -64,7 +64,11 @@ mcp 服务收到 {packet,nullValue:null}。解析失败时 packet 为 null，另
 - {reply:完整 JSON-RPC 响应} 用于握手、ping 和协议错误。需返回 JSON null 时可借用输入中的 nullValue。
 - {silent:true} 不回包。
 - {catalog:true} 返回公开命令目录。
-- {op:命令名,args:参数对象,media:true} 按统一操作表执行，media 可省略，开启时交付独立媒体块。
+- `{op:命令名,args:参数对象,media:结果路径列表}` 按统一操作表执行。省略 `media` 时只返回文本。
+
+`media` 指明哪些结果对象可以交付独立的图片或声音块。每条路径用字符串数组表示，从命令结果的根对象逐级取字段。`[[]]` 指定根对象。比如 `transaction` 的[取样预演](Transactions.md#取样预演)使用 `[["sample","comparison","original"],["sample"]]`，按原内容、预演内容的顺序交付。未返回的路径会跳过。只提取这些位置直接包含的 `image` 和 `audio`，作品参数和普通 JSON 内的同名字段保持原样。
+
+每个媒体块的 `_meta["cutrans.path"]` 记录所属对象路径。先读文本块的 JSON，再按路径把媒体块的 `data` 填回对应对象，字段名为块的 `type`。同一次回复可以有多张图片、多份声音。[Python 客户端](../client.py) 的 `call` 已自动还原，`request` 保留原始块。
 
 附加连接使用目标运行时选择的 MCP 服务。通过 [Views.md](Views.md) 挂接视图。单独安装 ct.mcp 即可用 MCP 调用非图形操作。需要 PNG 或 WAV 交付时再安装相应编码器。窗口自己的悬停和输入法状态不经 MCP 传送。
 
@@ -74,7 +78,7 @@ mcp 服务收到 {packet,nullValue:null}。解析失败时 packet 为 null，另
 
 每次启动使用独立进程。主线程调用一次 ct_service，input.args 是命令行参数的字符串数组，input.endpoint 是本次调用独有的连接。可在其中运行自己的事件循环。返回空对象表示结束，错误用 c.fail。关闭窗口只断开这个连接。普通 service.call 无法构造 endpoint，先检查是否收到它。这个入口不用内建桌面的标签或布局。
 
-下面的 `plugin.zig` 通过 macOS 或 Linux 的 POSIX 套接字向运行时查询一次服务目录并退出。对应的清单是 `{"abi":46,"name":"example.window","title":"独立入口","services":["frontend"]}`。
+下面的 `plugin.zig` 通过 macOS 或 Linux 的 POSIX 套接字向运行时查询一次服务目录并退出。对应的清单是 `{"abi":49,"name":"example.window","title":"独立入口","services":["frontend"]}`。
 
 ```zig
 const std = @import("std");

@@ -1,0 +1,44 @@
+{
+  "abi": 49,
+  "name": "ct.layers.adjust",
+  "title": "图层调整",
+  "description": "平移指定图层和随层遮罩，调低不透明度，保留来源的图层、顺序和剪贴关系。",
+  "icon": "layers",
+  "requires": ["ct.layers"],
+  "link": ["ct.layers"],
+  "projection": "ct.layers",
+  "publish": {"layers": {"source": "/source"}},
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {"type": "ref", "title": "分层来源", "format": "ct.layers", "required": true, "locate": "custom"},
+      "adjustments": {
+        "type": "array", "title": "局部调整", "identity": true, "default": [],
+        "description": "同层的平移相加，不透明度倍率相乘。删除调整可恢复原层。",
+        "summary": ["x", "y"],
+        "items": {
+          "type": "object",
+          "fields": {
+            "layer": {"type": "member", "title": "图层", "source": "/source", "collection": "layers", "required": true},
+            "x": {"type": "integer", "title": "水平位移", "unit": "px", "min": -2147483647, "max": 2147483647, "display": {"sensitivity": 1}},
+            "y": {"type": "integer", "title": "垂直位移", "unit": "px", "min": -2147483647, "max": 2147483647, "display": {"sensitivity": 1}},
+            "opacity": {"type": "number", "title": "不透明度倍率", "min": 0, "max": 1, "default": 1, "display": {"sensitivity": 0.005}}
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {"kind": "field", "path": "/source"},
+      {"kind": "list", "path": "/adjustments"},
+      {"kind": "field", "path": "/adjustments/@/layer"},
+      {"kind": "row", "children": [
+        {"kind": "field", "path": "/adjustments/@/x", "control": "number"},
+        {"kind": "field", "path": "/adjustments/@/y", "control": "number"}
+      ]},
+      {"kind": "field", "path": "/adjustments/@/opacity", "control": "slider"}
+    ]
+  }
+}

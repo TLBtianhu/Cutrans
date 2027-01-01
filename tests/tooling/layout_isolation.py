@@ -23,7 +23,7 @@ class LayoutIsolation(unittest.TestCase):
         self.source = author / "src/demo/plugin.json"
         self.cti = self.folder / "demo.cti"
         self.schema = self.folder / "Schemas/demo/plugin.json"
-        spec = dict(abi=46, name="demo", title="样例", formats={"demo.frame": {"present": "opaque"}})
+        spec = dict(abi=49, name="demo", title="样例", formats={"demo.frame": {"present": "opaque"}})
         for path in (self.source, sdk / "deps/demo/plugin.json", self.schema):
             repo.write(path, factory.encoded(spec))
         # A declaration-only CTI needs no compiler or local installation.
@@ -87,14 +87,34 @@ class LayoutIsolation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "extra.cti"):
             layout.check()
 
+    def test_native_attachment_inputs(self):
+        name = "ct.speech.gsv5"
+        source = layout.ROOT / "plugins/native/voice.zig"
+        repo.write(source, b"source")
+        digest = freeze.sha(source)
+        listing = self.base / "files/SHA256SUMS.txt"
+        repo.write(listing, (f"{digest}  plugins/native/voice.zig\n{digest}  sdk/api/Call.zig\n"
+                             f"{digest}  ./voice.dylib\n").encode())
+        hashes = {"files/SHA256SUMS.txt": freeze.sha(listing), "files/voice.dylib": digest}
+        sdk = {"api/Call.zig": digest}
+        layout.native_inputs(name, self.base, hashes, sdk, True)
+        source.unlink()
+        layout.native_inputs(name, self.base, hashes, sdk, False)
+        with self.assertRaisesRegex(ValueError, "本机库来源.*voice.zig"):
+            layout.native_inputs(name, self.base, hashes, sdk, True)
+        with self.assertRaisesRegex(ValueError, "编译所用 SDK.*Call.zig"):
+            layout.native_inputs(name, self.base, hashes, {"api/Call.zig": "b"*64}, False)
+        with self.assertRaisesRegex(ValueError, "本机库附件.*voice.dylib"):
+            layout.native_inputs(name, self.base, {**hashes, "files/voice.dylib": "a"*64}, sdk, False)
+
     def test_reject_wrong_abi_even_when_digest_matches(self):
         spec = factory.read(self.source)
-        for abi in (45, 46.0, "46"):
+        for abi in (48, 49.0, "49"):
             with self.subTest(abi=abi):
                 manifest = json.dumps(dict(spec, abi=abi), sort_keys=True)
                 digest = repo.sha(manifest.encode() + b"\0")
                 self.cti.write_bytes(repo.encode(dict(manifest=manifest, bitcode="", sha256=digest)))
-                with self.assertRaisesRegex(repo.Problem, r"demo\.cti.*整数 ABI 46"):
+                with self.assertRaisesRegex(repo.Problem, r"demo\.cti.*整数 ABI 49"):
                     layout.check()
 
     def test_reject_repacked_cti_with_matching_index(self):

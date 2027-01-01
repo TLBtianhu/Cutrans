@@ -273,7 +273,7 @@ fn metal(mode: i64, unused: bool) !void {
     std.debug.print("\nmetal mode={d} borrows={d} waits={d} commands={d} release={d} drained={d} readbacks={d} bytes={d} staging={d} liveDelta={d}\n", .{ mode, counts.device_borrows, counts.waits, counts.waited_commands, counts.releases, counts.drained, stats().readbacks - start.readbacks, stats().readbackPayloadBytes - start.readbackPayloadBytes, total_staged, stats().liveBytes - start.liveBytes });
 }
 
-test "Metal via ABI 46, two queues, two orders, shared and private, unused and failed" {
+test "Metal via ABI 49, two queues, two orders, shared and private, unused and failed" {
     if (@import("builtin").os.tag != .macos) return error.SkipZigTest;
     for (0..4) |mode| try metal(@intCast(mode), false);
     try metal(0, true);

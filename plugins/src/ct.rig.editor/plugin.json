@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.rig.editor",
   "title": "控制木偶编辑器",
   "description": "在木偶舞台上调整关节和控制量。",

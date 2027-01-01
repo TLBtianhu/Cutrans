@@ -13,7 +13,7 @@ import time
 
 release = Path(sys.argv[1]).resolve()
 sdk = release / "SDK"
-bin_dir = release / "Cutrans 0.46.app/Contents/MacOS"
+bin_dir = release / "Cutrans 0.49.app/Contents/MacOS"
 desktop, host = bin_dir / "cutrans", bin_dir / "cutrans-headless"
 proof = Path(os.environ["CUTRANS_PROOF_DIR"])
 baseline = json.loads((proof / "baseline.json").read_text())
@@ -230,7 +230,7 @@ def gui(root):
 
 def main():
     assert all(hash_file(k)==v for k,v in baseline["files"].items())
-    meta = dict(host=hash_file(host),desktop=hash_file(desktop),sdk=hash_file(release/"Cutrans-SDK-0.46.zip"),
+    meta = dict(host=hash_file(host),desktop=hash_file(desktop),sdk=hash_file(release/"Cutrans-SDK-0.49.zip"),
                 build=release.name,baseline=hash_file(proof/"baseline.json"),
                 lines={k:len(Path(k).read_text().splitlines()) for k in
                        (*baseline["files"],"plugin.c","plugin.json","integration.py")},kernel_lines_changed=0)

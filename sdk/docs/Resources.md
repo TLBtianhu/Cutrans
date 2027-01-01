@@ -1,4 +1,4 @@
-# 0.46 · 可选资源和可复现的引用
+# 0.49 · 可选资源和可复现的引用
 
 安装一个合成插件时可以不装任何声库。插件依赖定义声库格式的包。每份声库也声明自己提供该格式的对象，宿主就能把它列为候选。选择其中一项才会改变作品。
 
@@ -8,7 +8,7 @@
 
 ```json
 {
-  "abi":46, "name":"lab.voices", "title":"两个声音",
+  "abi":49, "name":"lab.voices", "title":"两个声音",
   "requires":["lab.timbre"],
   "exports":{
     "reed":{"format":"lab.voice","title":"簧片","path":"reed.bin"},

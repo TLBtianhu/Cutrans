@@ -24,7 +24,7 @@
 
 ## 重现验收
 
-在工程根目录使用新任务名。已登记的任务从 run 这行继续。需要 Zig 0.17.1 和 Python 3.9 或更新版。若发行目录位于别处，可用 `ISLET_DIST` 指定包括应用、Plugins、SDK 和 Cutrans-SDK-0.46.zip 的目录。
+在工程根目录使用新任务名。已登记的任务从 run 这行继续。需要 Zig 0.17.1 和 Python 3.9 或更新版。若发行目录位于别处，可用 `ISLET_DIST` 指定包括应用、Plugins、SDK 和 Cutrans-SDK-0.49.zip 的目录。
 
 ```sh
 python3 -B tools/dev_task.py list

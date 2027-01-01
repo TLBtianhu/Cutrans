@@ -100,7 +100,22 @@ pub const Table = struct {
         return std.mem.trimEnd(u8, s[0 .. std.mem.findScalar(u8, s, '\n') orelse s.len], "\r");
     }
 };
+// This check belongs to the current utterance. No dictionary, session or
+// worker thread may keep a pointer into its caller after phonemes returns.
+pub const Poll = struct {
+    user: ?*anyopaque = null,
+    notify: ?*const fn (?*anyopaque, f64, [*:0]const u8) callconv(.c) c_int = null,
+
+    pub fn stopped(self: Poll) bool {
+        const notify = self.notify orelse return false;
+        return notify(self.user, 0, "") == 0;
+    }
+    pub fn check(self: Poll) !void {
+        if (self.stopped()) return error.Cancelled;
+    }
+};
 pub const Output = struct {
+    poll: Poll = .{},
     a: A,
     symbols: Table,
     phones: Phones = .empty,

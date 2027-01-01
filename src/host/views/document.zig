@@ -417,12 +417,7 @@ fn prepareEditor(session: anytype, g: *Graph, slot: Slot, record: views.Record, 
     const a = g.a;
     const owner = manifest.viewTypeName(name) catch return error.InvalidEditor;
     if (private != .object) return error.ExpectedObject;
-    if (saved) |sources| {
-        if (sources != .object) return error.ExpectedObject;
-        for (sources.object.values()) |id| if (try j.number(id) != 0) {
-            _ = try j.id(id);
-        };
-    }
+    if (saved) |sources| try @import("member_sources.zig").checkEditor(sources);
     switch (check.change) {
         .none => {},
         .disable => |pkg| if (j.eq(owner.provider, pkg)) return error.PluginDisabled,
@@ -461,7 +456,7 @@ fn prepareEditor(session: anytype, g: *Graph, slot: Slot, record: views.Record, 
         try supplied.object.put(a, field, singleKey(record));
     }
     const values = try j.field(try j.comp(a, g.snapshot, record.id), "values");
-    const sources = try selection_rules.sourceIds(a, spec, values);
+    const sources = try selection_rules.sourceIds(g, spec, values);
     const old = saved orelse j.empty;
     for (old.object.keys()) |path| {
         if (!sources.object.contains(path)) return error.InvalidMemberSource;
@@ -784,7 +779,7 @@ test "VIEW round trips committed fields and validates all slots before publishin
         \\{"test/legend":{"mark":"a"}}
     , .{}));
     try legend.object.put(a, "sources", try std.json.parseFromSliceLeaky(V, a,
-        \\{"test/legend":{"/next":2}}
+        \\{"test/legend":{"/next#stops":[2]}}
     , .{}));
     _ = try apply(&session, a, key, legend, false, false);
     try t.expect(merge.equal(legend, try capture(&session, a, peer)));
@@ -792,7 +787,7 @@ test "VIEW round trips committed fields and validates all slots before publishin
     try t.expect(j.get(clean, "sources") == null);
     try t.expectEqualStrings("", try j.str(try j.field(try j.field(clean, "editors"), "test/legend"), "mark"));
     try legend.object.put(a, "sources", try std.json.parseFromSliceLeaky(V, a,
-        \\{"test/legend":{"/next":1}}
+        \\{"test/legend":{"/next#stops":[1]}}
     , .{}));
     try t.expectError(error.RebindRequired, apply(&session, a, key, legend, false, false));
     const degraded = try apply(&session, a, key, legend, false, true);
@@ -876,7 +871,7 @@ test "VIEW missing editor and source stay together on the original occurrence" {
     const a = arena.allocator();
     const saved = try std.json.parseFromSliceLeaky(V, a,
         \\{"target":2,"editor":"lost/map","editors":{"lost/map":{"pick":"station"}},
-        \\ "sources":{"lost/map":{"/route":3}},"states":{"scale":{"type":"lost/range","value":{"x":3}}},
+        \\ "sources":{"lost/map":{"/route#stops":[3]}},"states":{"scale":{"type":"lost/range","value":{"x":3}}},
         \\ "trail":[{"target":1,"path":"/routes/@left/map","source":2}]}
     , .{});
     const mounted = try std.json.parseFromSliceLeaky(V, a,
@@ -896,7 +891,7 @@ test "VIEW missing editor and source stay together on the original occurrence" {
     try t.expectEqual(2, (try j.field(full, "states")).object.count());
     try t.expect(merge.equal(mounted, try editable(a, full, full, warnings)));
     const wrong_source = try merge.patch(a, full, try std.json.parseFromSliceLeaky(V, a,
-        \\[{"op":"replace","path":"/sources/lost~1map/~1route","value":4}]
+        \\[{"op":"replace","path":"/sources/lost~1map/~1route#stops/0","value":4}]
     , .{}));
     try t.expectError(error.UnavailableViewField, editable(a, full, wrong_source, warnings));
     const other = try merge.patch(a, mounted, try std.json.parseFromSliceLeaky(V, a,

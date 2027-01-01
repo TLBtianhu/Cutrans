@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.processor",
   "title": "音频处理器",
   "formats": {"ct.processor": {

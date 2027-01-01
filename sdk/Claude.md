@@ -1,6 +1,34 @@
-# 给独立作者的 Zig 插件开发说明 · Cutrans 0.46.0 · 构建 109
+# 给独立作者的 Zig 插件开发说明 · Cutrans 0.49.0 · 构建 116
 
-请使用 ABI 46。ABI 约定应用与插件交换的类型、参数次序和回调签名。清单写 `"abi":46`。基本流程只需要完整 SDK、Zig 0.17.1 和 Python 3.9 以上版本。正式联调时再使用同一构建的应用和运行组件。
+音频插件按请求的内容范围求值。设备一次需要多少帧由运行端处理，插件无需假定一个固定回调长度。短试听的计量和取消见[监听与播放](docs/Monitoring.md#设备和流)。
+
+## 先确定需要固定依赖还是让作者选择
+
+固定库用 [ct.Function](docs/Calls.md) 声明一次函数原型，由 SDK 补入正确的 CT。需要让不同作者各自提供算法时，先看[按动作选择实现](docs/Capabilities.md)。独立开发发声插件只需实现[语音约定](docs/Speech.md)，用 SDK 内的 deps/ct.speech 作为直接依赖。没有模型或参考录音也能实现。生成和采纳分开，记录实际选中的包和参数。
+
+调试准备与交付时先看[试听状态](docs/Monitoring.md)，定长试听用 lengthFrames。查[资源](docs/Metering.md)时默认只读摘要，明细传 instances="all" 或分页条件。只在需要对照时展开完整结果。
+
+请使用 ABI 49。ABI 约定应用与插件交换的类型、参数次序和回调签名。清单写 `"abi":49`。基本流程只需要完整 SDK、Zig 0.17.1 和 Python 3.9 以上版本。正式联调时再使用同一构建的应用和运行组件。
+
+实现参数对象可以声明 `title`，窄窗口使用短标题。试听输入时长后可按回车直接开始，或点击试听按钮。两种操作只需选一种。停止播放会将这一路取消传给尚未交付首块的计算。插件应在长循环中检查取消，并释放未完成的资源。详见[定长试听](docs/Monitoring.md#定长试听)。
+
+## 共享构造时的取消
+
+当两次请求需要同一个实例，首个请求可能已经在构造它。若构造中调用 `c.cancelled()` 得知本次请求已取消，释放未完成的部分并返回空。另一个仍有需求的调用会带着自己的参数重新申请。成功发布的实例可直接复用。预算拒绝和正常构造失败分别返回，不自动重试。详见[运行实例](docs/Instances.md)。
+
+`ct.Pool(T, Args)` 在同步构造时可以传字符串指针、结构体或 void。Args 只借用到构造返回，长期保留的数据应复制到实例的内存中。
+
+## 先分清当前调用者和当前任务
+
+每个包只写直接用到的 `requires`。语音库调用推理库，朗读插件只调用语音库，朗读包无须知道推理库。动态调用用 `const api = c.bind("demo.voice", "say") orelse return c.fail("voice unavailable");`，再用 `api.invoke(Say, .{text})`，其中 Say 是首参为 `*ct.CT` 的函数指针类型。声明 `link` 的库用 `c.linked("demo.voice")` 取得对应的 Call，再传给 extern 函数。纯数值函数不需要 Call。见[调用身份与替换](docs/Calls.md)和[离线三层示例](docs/Mock.md#按调用包验证依赖)。桌面与 MCP 按步骤交接可使用 [automation.Pause](docs/Automation.md)，不依赖固定长短的等待。
+
+在库内按当前身份借实例。需要分辨失败时传 `.status = &status`，变量类型为 `ct.InstanceStatus`。只有可选的加速资源才能在预算不足时切回等价计算。实例持有的外部池可用 `m.reportPool(m, active, idle, reclaimable, idleDelayMs)` 报告字节数和空闲回收时间，详见[计量](docs/Metering.md)。
+
+库自己提供实例的析构与收缩回调。构造耗时较长时检查 `c.cancelled()`，收到取消后释放半成品并返回空。宿主让另一位仍有需求的读者接手，已在等候的同一批读者共享结果或错误。按[运行实例](docs/Instances.md)区分取消、失败和正在析构时的暂不可用。不要在插件内为每位读者反复启动构造。
+
+准备入口用 [runtime.prepare](docs/Preparation.md)，显式传 `request` 才取样。改作品前可用 [transaction](docs/Transactions.md) 传 `preview:true`、已有目标的 `target` 和 `includeBefore:true` 核对同一请求的两份内容。候选重名时按稳定键选择，定位错误时看对应合成和字段路径。
+
+## 准备开发
 
 池构造时没有参数，可以用 `ct.Pool(T, void)` 和 `.borrow(c, spec, {})`。高频小对象适合由插件从整页划分，宿主只需为所借整页记账。对于操作系统提供的不可变数据，先确认系统是否能按需共享页面。若能共享，保留系统对象并对唯一的底层存储使用一次已知长度票据。不要为了计量再复制整段素材。
 
@@ -8,7 +36,28 @@
 
 作者只需引用 [docs/](docs/) 下的[公开接口](docs/Contract.md)、[清单规范](docs/Spec.md)和所用依赖。发行 SDK 的 `deps/<包名>/` 按 [dependencies.json](dependencies.json) 提供打包和模拟所需的快照，例如 `--lib deps/ct.layers`。为已有合成单独写编辑器时，请使用目标包公开的 Schema 和动作。交付给用户的文件是 CTI 和必要附件。
 
-## 0.46 的四个约定
+## 从一份输入做局部处理
+
+已经有一份分层图，想只改一层，其他内容继续随原画变化。把输入声明为必填的同格式顶层 ref，在包清单中写下面这段。例中省略了包身份、依赖和调整参数。
+
+```json
+{
+  "projection": "ct.layers",
+  "publish": {"layers": {"source": "/source"}},
+  "schema": {"type":"object","fields":{
+    "source":{"type":"ref","format":"ct.layers","required":true},
+    "layer":{"type":"member","source":"/source","collection":"layers"}
+  }}
+}
+```
+
+- 只有本层真正创建成员时才用 `publish.layers.path` 指向本地对象数组。沿用时保留整个公开目录及原顺序，在 `ct_render` 里计算本层自己的内容。实际取样仍发给直接来源，按请求选择键、区域或时窗。来自同一目录的两个结果可以有不同的像素和采样。见[投影](docs/Projection.md)、[分层图](docs/Layers.md)和[分轨](docs/Audio.md)。
+- 同键换源要检查[每一跳](docs/Origins.md)。定位到公开成员时，本层可能没有可聚焦的本地行。按实际引用继续[进入来源](docs/Location.md)。共享成员、渲染和位置变换分别验证。
+- 用 [capabilities 和 impact](docs/Impact.md) 找可以插入的处理工具和潜在影响，试改后按请求比较。用 [transaction](docs/Transactions.md) 预演创建、调整和改指，再把整笔变化提交一次。GUI、MCP 和文本操作共享对象键和校验。运行时持有环境期间请经事务接口写入。
+- 只想交付文件的后台动作声明 `output:true`。调用方给 `job.start` 指定新的目录 `output`，插件用 `c.exporting()` 选择分块输出路径，检查每次写入、取消和重置的结果。任务以 `exported` 结束，无须提交或修改作品。确实需要把结果存成环境素材时才走生成与采纳流程。见[输出约定](docs/Output.md)。
+- 共用设备库的空闲池由真正的分配器提供者控制。使用者只归还自己借用的资源。依赖方只有已编译包时，打包可传 `--lib /path/to/ct.mlx.cti`，运行时安装含 `package.json` 和附件的完整依赖包目录。模拟器需要源目录，只有二进制时直接用同批运行时测试。验证一个使用者退出时，另一位能否保持正确输出和复用。见[共享实例](docs/Instances.md)。
+
+## 运行实例与观察约定
 
 - 需要主动收缩的池在类型上实现可选的 `pub fn shrink(self: *T, memory: *ct.Memory) void`。释放可重建的内容，保持对象可用。用 `runtime.trim` 的 `level="warning"` 实测，核对同一实例能再次借用。无参调用会销毁闲置对象。[示例与限制](docs/Instances.md#内存压力与闲置收缩)
 - 重复观察用 `demand="latest"`，同源的主图和放大图分别传 `demandTarget="main"`、`demandTarget="detail"`。这些名称只标识等待位置。桌面和无窗口服务遵守[同一规则](docs/Observation.md)。
@@ -29,7 +78,7 @@
 
 先让一个请求在空状态下算对。工作只执行一次时用局部变量，独享的连续解码进度留给 state。多次测量确实重复打开了同一索引或管线，再按[运行实例](docs/Instances.md)用 `c.acquire` 借用、`defer lease.release()` 归还。只读对象用 shared，逐次独占且能重置的工作对象用 exclusive。首次构造、复用、主动回收后重建必须得到相同结果。用 `runtime.resources` 检查持有者和成本，`runtime.trim` 释放空闲实例。用 `c.assetDigest(id)` 识别素材，或以 `c.fileDigest(package, path)` 加选择名和包内路径识别附件。申请未成功时先查 `c.cancelled()`，以免取消后又执行昂贵的备用计算。命中投影缓存可能完全跳过插件入口，测试复用需要改变采样请求，同时保持资源键不变。
 
-插件的依赖定义可以向谁申请，调用点决定何时实际需要。不要在安装时启动所有模型，也不要把一次借用写入合成、编辑状态或异步作业。需要跨包复用时，由提供包约定对象布局、创建和销毁方法，消费者引用同一个公开约定。新版本仅支持 ABI 46。
+插件的依赖定义可以向谁申请，调用点决定何时实际需要。不要在安装时启动所有模型，也不要把一次借用写入合成、编辑状态或异步作业。需要跨包复用时，由提供包约定对象布局、创建和销毁方法，消费者引用同一个公开约定。新版本仅支持 ABI 49。
 
 ## 从哪个视图开始
 
@@ -106,11 +155,11 @@ python3 -B pack.py example/demo.dial "$out/demo.dial.cti" --lib example/demo.sca
 python3 -B pack.py example/demo.desk "$out/demo.desk.cti"
 ```
 
-`portable64` 用于符合[位码要求](docs/Portable.md)的纯函数库。库只收参数、返回结果，不调用宿主或系统服务。合成和 GUI 仍按接收端平台打包，默认本机。把库和调用者分别交付，先装库，再装调用者。`--lib` 提供声明检查所需的目录，不把依赖包嵌入成品。若 `--check` 返回 `incomplete`，补齐缺项再测。
+`portable64` 用于符合[位码要求](docs/Portable.md)的纯函数库。库只收参数、返回结果，不调用宿主或系统服务。合成和 GUI 仍按接收端平台打包，默认本机。把库和调用者分别交付，先装库，再装调用者。打包器的 `--lib` 可传源码目录或已编译的 `.cti`，例如 `--lib "$out/demo.scale.cti"`，不把依赖包嵌入成品。模拟器需要源码目录。只有编译库时，用完整安装包在宿主内验证。若 `--check` 返回 `incomplete`，补齐缺项再测。
 
 ## Zig 入口怎么写
 
-下面是一个独立 GUI 的完整 `plugin.zig`，配套清单为 `{"abi":46,"name":"example.only","title":"单屏","services":["gui"],"uses":["canvas"]}`。它使用已安装的画布服务，在一个观察面上显示当前图像合成。要从空配置开始选合成、改参数，可直接试用上面的 `demo.desk`。
+下面是一个独立 GUI 的完整 `plugin.zig`，配套清单为 `{"abi":49,"name":"example.only","title":"单屏","services":["gui"],"uses":["canvas"]}`。它使用已安装的画布服务，在一个观察面上显示当前图像合成。要从空配置开始选合成、改参数，可直接试用上面的 `demo.desk`。
 
 ```zig
 const ct = @import("cutrans");
@@ -140,13 +189,13 @@ export fn ct_service(raw: *ct.CT, _: ct.Value) ct.Value {
 4. 桌面先用 Schema 生成控件，专业编辑器用 [ct.Canvas](docs/Canvas.md)。[外观](docs/Appearance.md)只进入 ct_draw。改变辅助线、主题、透明衬底均不得改变作品像素、采样、手势坐标和磁盘内容。
 5. 先在空用户用 SDK 打包、安装并创建合成。用 GUI 修改一项、MCP 读回并改另一项，再撤销、保存、换进程重开。每个入口分别测量算法与交付。统计模式会跳过跨请求投影缓存。
 
-**ABI 46**　先看[投影交付与资源寿命](docs/Delivery.md)。普通同步计算直接返回。后台计算可用 pending，私有设备格式见 [Metal](docs/Metal.md)。缓存只影响复用，不能改变结果。
+**ABI 49**　先看[投影交付与资源寿命](docs/Delivery.md)。普通同步计算直接返回。后台计算可用 pending，私有设备格式见 [Metal](docs/Metal.md)。缓存只影响复用，不能改变结果。
 
 ## 插件声明与实际读取
 
 第一次接手，建议先走完一次最小验证。用 [公开示例](README.md) 打包，安装到一个空的临时用户。通过 [MCP](docs/Tools.md) 读回一次，再通过 [桌面脚本](docs/Automation.md) 实际操作同一对象。核对修改前后的作品修订和投影。动作的运行、采纳和删除记录分开验证。删除已采纳任务的历史记录应保留作品和已采用的素材。
 
-本版使用 ABI 46。清单、编译的插件和运行时使用同一版。插件写领域逻辑和公开格式，宿主从实际访问记录本次调用依赖。不要为动作、编辑器、投影或定位重复列字段。用 `c.byKey(rows, key)` 获取稳定对象，用 `c.at(rows, i)` 取当前位置。改行时先浅复制数组，再用 `c.setByKey(copy, key, row)`。只改动想提交的字段。直接转交给投影的数据也属于输入。不要依赖校验回调的次数，输入未变时可复用校验结果。
+本版使用 ABI 49。清单、编译的插件和运行时使用同一版。插件写领域逻辑和公开格式，宿主从实际访问记录本次调用依赖。不要为动作、编辑器、投影或定位重复列字段。用 `c.byKey(rows, key)` 获取稳定对象，用 `c.at(rows, i)` 取当前位置。改行时先浅复制数组，再用 `c.setByKey(copy, key, row)`。只改动想提交的字段。直接转交给投影的数据也属于输入。不要依赖校验回调的次数，输入未变时可复用校验结果。
 
 - [资源](docs/Resources.md)说明如何注册零个或多个可选对象。消费者依赖格式，生产者用 exports 发布。合成字段选中的对象才属于作品。生成动作可在采纳后留下独立素材。未安装的资源、空选择和来源失效须分别处理，不能自行选择同名替代品。
 - [编辑界面](docs/Interface.md)说明怎样通过 slot 提供可移除的嵌入编辑器。选择、游标和悬停只属于观察者。卸载第三方编辑器后，要能用另一个编辑器继续操作原合成。
@@ -172,9 +221,9 @@ export fn ct_service(raw: *ct.CT, _: ct.Value) ct.Value {
 
 在[运行与编辑约定](docs/Runtime.md)中选择独立进程或附加到现有桌面。
 
-**第一次连接**　可单独移动整个 `Cutrans 0.46.app`。桌面和 `Contents/MacOS/cutrans-headless` 均使用应用内的 LLVM 组件，无需设置 `CUTRANS_RUNTIME` 或安装开发工具链。只有在应用外单独运行裸程序时才需要指定库文件，例如在发行目录运行 `export CUTRANS_RUNTIME="$PWD/Cutrans 0.46.app/Contents/Resources/Runtime/libcutrans-llvm.dylib"`。库文件旁须有同名的 `.sha256` 文件。查询引用候选用 [candidates](docs/Objects.md#查询表单候选)，播放作品见[播放器选择](docs/Runtime.md#选择播放器)，按编辑设置监听见[按视图试听](docs/Runtime.md#按视图试听)，桌面脚本见[窗口操作](docs/Automation.md)。
+**第一次连接**　可单独移动整个 `Cutrans 0.49.app`。桌面和 `Contents/MacOS/cutrans-headless` 均使用应用内的 LLVM 组件，无需设置 `CUTRANS_RUNTIME` 或安装开发工具链。只有在应用外单独运行裸程序时才需要指定库文件，例如在发行目录运行 `export CUTRANS_RUNTIME="$PWD/Cutrans 0.49.app/Contents/Resources/Runtime/libcutrans-llvm.dylib"`。库文件旁须有同名的 `.sha256` 文件。查询引用候选用 [candidates](docs/Objects.md#查询表单候选)，播放作品见[播放器选择](docs/Runtime.md#选择播放器)，按编辑设置监听见[按视图试听](docs/Runtime.md#按视图试听)，桌面脚本见[窗口操作](docs/Automation.md)。
 
-**0.46 桌面接口** 先读[自动生成、组合控件和局部自绘](docs/Interface.md)。新增布局时只声明 ui，音符、增益及动作仍由原有 Schema 定义。专用画布可以调用 ct_draw 和 ct_interact，其余控件由宿主生成。
+**0.49 桌面接口** 先读[自动生成、组合控件和局部自绘](docs/Interface.md)。新增布局时只声明 ui，音符、增益及动作仍由原有 Schema 定义。专用画布可以调用 ct_draw 和 ct_interact，其余控件由宿主生成。
 
 Pitch Studio 可以继续独立开发。采样率转换和分块一致性可以在内核完成。音频输出、异步分析和跨采样率验收以相应构建的实测记录为准。不要为了试面板改写调音内核。
 

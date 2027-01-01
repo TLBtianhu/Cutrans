@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.align",
   "title": "多麦对齐",
   "description": "自动对齐两支话筒的时间和极性。参考话筒接侧链。",

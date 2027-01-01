@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.hum",
   "title": "去电流声",
   "description": "去掉 50 或 60 Hz 的嗡声和它的谐波。",

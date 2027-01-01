@@ -148,8 +148,8 @@ static CTStorage *hold(void *ctx, void *token) {
     ++b->refs;
     return &b->storage;
 }
-static CTMemory pooled={&pool,allocate,deallocate,external,hold};
-static CTMemory scratch={&local,allocate,deallocate,external,hold};
+static CTMemory pooled={&pool,allocate,deallocate,external,hold,NULL};
+static CTMemory scratch={&local,allocate,deallocate,external,hold,NULL};
 static void check_released(void) {
     for (int i=0; disposed!=allocated && i<300; ++i) usleep(10000);
     assert(!live && !unknown && allocated==disposed);
@@ -178,13 +178,14 @@ static int is_cancelled(CT *c) { return cancelled; }
 
 static void *borrow_index(CT *c, const char *provider, const char *kind, const void *key,
                      size_t n, uint32_t mode, size_t hint, void *arg,
-                     CTCreateInstance create, CTDropInstance destroy, CTShrinkInstance shrink, void **object) {
+                     CTCreateInstance create, CTDropInstance destroy, CTShrinkInstance shrink, void **object, uint32_t *status) {
     assert(!shrink);
-    assert(!strcmp(provider, "ct.decode") && !strcmp(kind, "media-index/1"));
+    assert(!provider && !strcmp(kind, "media-index/1"));
     assert(n == 64 && !memcmp(key, file_digest, n) && mode == CT_SHARED);
     assert(!hint && arg && create && destroy && object);
     assert(!cancelled);
     if (cancel_test) cancelled = 1;
+    if (status) *status = cancelled ? CT_INSTANCE_CANCELLED : CT_INSTANCE_BUDGET;
     if (deny) {
         assert(!create(arg,&pooled));
         assert(!live && !unknown && allocated==disposed);
@@ -200,6 +201,7 @@ static void *borrow_index(CT *c, const char *provider, const char *kind, const v
         drop_index = destroy;
     }
     assert(shared_index && drop_index == destroy);
+    if (status) *status = CT_INSTANCE_OK;
     *object = shared_index;
     int *token = &leases[acquired++];
     *token = 1;

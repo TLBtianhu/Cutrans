@@ -1,8 +1,8 @@
-# 在 Cutrans 0.46 中使用 QuietSpan
+# 在 Cutrans 0.49 中使用 QuietSpan
 
 QuietSpan 扩展器的插件名为 `quietspan.expand`。它接收一路单声道或双声道 `ct.audio`，输出仍是相同声道数、相同采样率的 `ct.audio`。检查器中的“对白来源”指向音频合成。选空时输出双声道静音。门限、扩展比、最大衰减、开启、释放、保持和检测高通与 [命令行版本](README.md) 相同。设置最大衰减为 0 可以对照原声。音频从内容零秒开始，负时间输出零，来源已承担的前瞻量原样转交。
 
-本目录可直接交给构建 109 的 SDK 打包。在本目录执行以下命令，先将 SDK 和 OUT 指向同一发行版的 SDK 和托管临时输出目录。
+本目录可直接交给构建 116 的 SDK 打包。在本目录执行以下命令，先将 SDK 和 OUT 指向同一发行版的 SDK 和托管临时输出目录。
 
 ```sh
 python3 -B "$SDK/pack.py" "$SDK/deps/ct.media" "$OUT/ct.media.cti"
@@ -26,8 +26,8 @@ python3 -B "$SDK/pack.py" . "$OUT/quietspan.expand.cti" --lib "$SDK/deps/ct.medi
 在仓库根使用已登记且未回收的独立测试任务。把下面 TASK 设为本轮任务名。环境仅需 macOS、Apple C 编译器、Python 3.9 以上、SDK 指定的 Zig 和同批应用程序。
 
 ```sh
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/native_adapters/wave/integration.py "out/releases/Cutrans 0.46 · 构建 109"
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/native_adapters/wave/seek.py "out/releases/Cutrans 0.46 · 构建 109"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/native_adapters/wave/integration.py "out/releases/Cutrans 0.49 · 构建 116"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/native_adapters/wave/seek.py "out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 脚本核对冻结的六份独立源文件和基线 PCM 摘要。测试信号完全由 verify.py 在本地生成。脚本从 SDK 打包媒体格式和扩展器，另构建输入、校验和计时包，使用临时用户，最后清掉测试素材、应用缓存和逐次输出。证明目录保留 integration.json、seek.json 及深浅两张桌面截图。独立基线文件与早期报告保持原样。

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.harmonics",
   "title": "谐波激励",
   "description": "补一层谐波，让声音更亮或低频更清楚。",

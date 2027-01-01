@@ -25,7 +25,7 @@ def inspector(work):
     fields = dict(source=dict(type="ref", format="ct.layers"),
                   layer=dict(type="member", collection="layers", source="/source"),
                   saved=dict(type="number"))
-    spec = dict(name=src.name, title="Style inspector", abi=46, requires=["ct.layers"],
+    spec = dict(name=src.name, title="Style inspector", abi=49, requires=["ct.layers"],
                 formats={"probe.style.result":dict(present="value")}, projection="probe.style.result",
                 schema=dict(type="object", fields=fields),
                 actions=dict(sample=dict(title="Read style", background=True,

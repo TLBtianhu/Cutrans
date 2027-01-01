@@ -1,0 +1,16 @@
+{
+  "abi": 49,
+  "name": "braid.format",
+  "title": "带卷余量",
+  "formats": {
+    "braid.rolls": {
+      "present": "value",
+      "request": {"type": "object", "fields": {
+        "keys": {"type": "array", "items": {"type": "string"}}
+      }},
+      "collections": {
+        "rolls": {"title": "带卷", "fields": {"widthMm": {"type": "integer"}}}
+      }
+    }
+  }
+}

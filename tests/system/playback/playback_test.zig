@@ -128,6 +128,188 @@ test "underruns zero fill, advance through lost time and discard late blocks" {
     try t.expectEqual(@as(u64, 311), q.report.max_gap_frames);
 }
 
+test "fixed playback counts content only and pads just its own port" {
+    const first = -613;
+    const count = audio.window + 1;
+    var q: audio.Queue = .{
+        .io = t.io,
+        .started_ns = audio.now(t.io),
+        .position = .init(first),
+        .end_frame = first + count,
+        .meter = true,
+    };
+    const zero = Frame{ 0, 0 };
+    var out: [audio.window + 11]Frame = undefined;
+    // A callback without queued content does not certify playback.
+    q.pull(out[0..7]);
+    try t.expect(q.report.first_callback_ns == null);
+    try t.expectEqual(first, q.position.load(.acquire));
+    try publish(&q, first, 1, 0, 0);
+    q.pull(&out);
+    for (out[0..audio.window], 0..) |pair, i| try t.expectEqual(sample(first + @as(i64, @intCast(i)), 1), pair);
+    for (out[audio.window..]) |pair| try t.expectEqual(zero, pair);
+    try t.expect(q.report.first_callback_ns != null);
+    try t.expect(q.report.completed_ns == null);
+    try t.expectEqual(first + audio.window, q.position.load(.acquire));
+    try publish(&q, first + audio.window, 1, 0, 0);
+    const hash = q.report.checksum;
+    q.pull(out[0..557]);
+    const final = sample(first + audio.window, 1);
+    try t.expectEqual(final, out[0]);
+    for (out[1..557]) |pair| try t.expectEqual(zero, pair);
+    var checksum = hash;
+    for (final) |v| checksum = checksum *% 16777619 +% @as(u32, @bitCast(v));
+    try t.expectEqual(checksum, q.report.checksum);
+    try t.expectEqual(first + count, q.position.load(.acquire));
+    try t.expectEqual(count + 18, q.report.output_frames);
+    try t.expectEqual(18, q.report.missing_frames);
+    try t.expectEqual(2, q.report.underruns);
+    try t.expect(q.report.completed_ns.? >= q.report.first_callback_ns.?);
+    const last = q.report;
+    q.pull(&out);
+    for (out) |pair| try t.expectEqual(zero, pair);
+    try t.expectEqualDeep(last, q.report);
+}
+
+fn addChecksum(previous: u64, pair: Frame) u64 {
+    var checksum = previous;
+    for (pair) |v| checksum = checksum *% 16777619 +% @as(u32, @bitCast(v));
+    return checksum;
+}
+
+test "mixing preserves earlier ports, meters each source privately and retires at independent ends" {
+    const started = audio.now(t.io);
+    const long_end = audio.window + 13;
+    var short: audio.Queue = .{ .io = t.io, .started_ns = started, .meter = true, .position = .init(-7), .end_frame = 4 };
+    var long: audio.Queue = .{ .io = t.io, .started_ns = started, .meter = true, .end_frame = long_end };
+    var muted: audio.Queue = .{ .io = t.io, .started_ns = started, .meter = true, .silent = true, .end_frame = 5 };
+    var quiet: audio.Queue = .{ .io = t.io, .started_ns = started, .meter = true, .end_frame = 8 };
+    try publish(&short, -7, 1, 0, 0);
+    try publish(&long, 0, 2, 0, 0);
+    try publish(&long, audio.window, 2, 0, 0);
+    try publish(&muted, 0, 3, 0, 0);
+    try publish(&quiet, 0, 0, 0, 0);
+    @memset(quiet.block(0).samples[0..8], .{ 0, 0 });
+    const bus = Frame{ 0.125, -0.25 };
+    var out: [long_end + 511]Frame = @splat(bus);
+    for ([_][]Frame{ out[0..557], out[557..] }) |part| {
+        short.mixInto(part);
+        muted.mixInto(part);
+        long.mixInto(part);
+        quiet.mixInto(part);
+    }
+    var hashes = [_]u64{ 0, 0, 0 };
+    for (out, 0..) |pair, i| {
+        const at: i64 = @intCast(i);
+        var expected = bus;
+        if (i < 11) {
+            const a = sample(at - 7, 1);
+            hashes[0] = addChecksum(hashes[0], a);
+            for (&expected, a) |*value, v| value.* += v;
+        }
+        if (i < long_end) {
+            const b = sample(at, 2);
+            hashes[1] = addChecksum(hashes[1], b);
+            for (&expected, b) |*value, v| value.* += v;
+        }
+        if (i < 5) hashes[2] = addChecksum(hashes[2], sample(at, 3));
+        try t.expectEqual(expected, pair);
+    }
+    for ([_]*audio.Queue{ &short, &long, &muted, &quiet }, [_]u64{ 11, long_end, 5, 8 }, [_]u64{ 1, 2, 1, 1 }, [_]u64{ hashes[0], hashes[1], hashes[2], 0 }) |q, frames, calls, checksum| {
+        try t.expectEqual(frames, q.report.output_frames);
+        try t.expectEqual(calls, q.report.callbacks);
+        try t.expectEqual(checksum, q.report.checksum);
+        try t.expectEqual(q.end_frame.?, q.report.content_frame);
+        try t.expectEqual(0, q.report.missing_frames);
+        try t.expect(q.report.first_callback_ns != null and q.report.completed_ns != null);
+        try t.expectEqual(q != &quiet, q.report.first_signal_ns != null);
+    }
+    try t.expectEqual(@as(f32, 0), quiet.report.peak);
+    try t.expectEqual(sample(4, 3)[0], muted.report.peak);
+}
+
+// Two real calls have different timestamps. Compare the presence of each
+// event, and keep every non-timing counter in the equality check.
+fn withoutTiming(stats: audio.Stats) audio.Stats {
+    var result = stats;
+    result.max_callback_ns = 0;
+    inline for (.{ "first_callback_ns", "first_signal_ns", "completed_ns" }) |field| {
+        if (@field(result, field) != null) @field(result, field) = 0;
+    }
+    return result;
+}
+
+test "one oversized mixed callback counts one gap and agrees with single-port pulls" {
+    const frames = 65537;
+    const ready = 2 * audio.window;
+    const bus = Frame{ 0.25, 0.5 };
+    const zero = Frame{ 0, 0 };
+    const out = try t.allocator.alloc(Frame, frames);
+    defer t.allocator.free(out);
+    const solo = try t.allocator.alloc(Frame, frames);
+    defer t.allocator.free(solo);
+    for ([_]bool{ false, true }) |fixed| {
+        var mixed: audio.Queue = .{ .io = t.io, .started_ns = audio.now(t.io), .meter = true, .end_frame = if (fixed) ready + 13 else null };
+        var reference = mixed;
+        for ([_]*audio.Queue{ &mixed, &reference }) |q| {
+            try publish(q, 0, 1, 0, 0);
+            try publish(q, audio.window, 1, 0, 0);
+        }
+        @memset(out, bus);
+        @memset(solo, bus);
+        mixed.mixInto(out);
+        reference.pull(solo);
+        var checksum: u64 = 0;
+        for (out, solo, 0..) |pair, single, i| {
+            const expected = if (i < ready) sample(@intCast(i), 1) else zero;
+            checksum = addChecksum(checksum, expected);
+            try t.expectEqual(expected, single);
+            try t.expectEqual(Frame{ bus[0] + expected[0], bus[1] + expected[1] }, pair);
+        }
+        try t.expectEqualDeep(withoutTiming(reference.report), withoutTiming(mixed.report));
+        try t.expectEqual(checksum, mixed.report.checksum);
+        try t.expectEqual(1, mixed.report.callbacks);
+        try t.expectEqual(1, mixed.report.underruns);
+        try t.expectEqual(frames - ready, mixed.report.missing_frames);
+        try t.expectEqual(frames - ready, mixed.report.max_gap_frames);
+        const next: i64 = if (fixed) ready else frames;
+        try t.expectEqual(next, mixed.position.load(.acquire));
+        try t.expect(mixed.report.completed_ns == null);
+        for ([_]*audio.Queue{ &mixed, &reference }) |q| try publish(q, next, 1, 0, 0);
+        @memset(out[0..29], bus);
+        mixed.mixInto(out[0..29]);
+        reference.pull(solo[0..29]);
+        for (out[0..29], solo[0..29], 0..) |pair, single, i| {
+            const expected = if (fixed and i >= 13) zero else sample(next + @as(i64, @intCast(i)), 1);
+            if (!fixed or i < 13) checksum = addChecksum(checksum, expected);
+            try t.expectEqual(expected, single);
+            try t.expectEqual(Frame{ bus[0] + expected[0], bus[1] + expected[1] }, pair);
+        }
+        try t.expectEqualDeep(withoutTiming(reference.report), withoutTiming(mixed.report));
+        try t.expectEqual(checksum, mixed.report.checksum);
+        try t.expectEqual(fixed, mixed.report.completed_ns != null);
+        try t.expectEqual(2, mixed.report.callbacks);
+        try t.expectEqual(1, mixed.report.underruns);
+        try t.expectEqual(frames - ready, mixed.report.missing_frames);
+    }
+}
+
+test "an edit near the fixed endpoint shortens the fade and never reads the unused tail" {
+    var q: audio.Queue = .{ .io = t.io, .started_ns = audio.now(t.io), .end_frame = 12 };
+    try publish(&q, 0, 1, 0, 0);
+    const replacement = q.block(1);
+    replacement.* = .{ .first = 0, .valid_from = 1, .seek = 0, .blend_frames = 0, .samples = undefined };
+    @memset(replacement.samples[0..12], .{ 0, 0 });
+    try t.expect(q.publishEdit(1, 0));
+    var out: [256]Frame = undefined;
+    q.pull(&out);
+    try t.expectEqual(12, q.report.first_blend_frames);
+    try t.expectEqual(12, q.report.output_frames);
+    try t.expectEqual(0, q.report.missing_frames);
+    try t.expect(out[10][0] != 0);
+    for (out[11..]) |pair| try t.expectEqual(Frame{ 0, 0 }, pair);
+}
+
 test "bounded even when edits fill a stopped output, checksum before muting" {
     var q: audio.Queue = .{ .io = t.io, .started_ns = audio.now(t.io), .meter = true, .silent = true };
     for (0..q.blocks.len) |i| try publish(&q, 0, @intCast(i), i, 0);
@@ -495,6 +677,7 @@ test "one attached caller may stop a warming producer while another is waiting" 
     }
     const preparing = try p.status(a);
     try t.expectEqualStrings("preparing", try j.str(preparing, "phase"));
+    try t.expectEqualStrings("device", try j.str(preparing, "waitingFor"));
     try t.expect((try j.field(preparing, "playing")).bool);
     try t.expect((try j.field(preparing, "preparing")).bool);
     try t.expect((try j.field(preparing, "firstBlockNs")).integer >= (try j.field(preparing, "firstRenderNs")).integer);
@@ -575,6 +758,7 @@ test "real worker prewarms, coalesces seeks, pins revisions and closes a racing 
     // A driver may already be attached and have a queue of PCM but never
     // have called pull. A meter-disabled or silent stream advances too.
     try t.expectEqualStrings("preparing", try j.str(try p.status(a), "phase"));
+    try t.expectEqualStrings("firstCallback", try j.str(try p.status(a), "waitingFor"));
     try t.expectEqual(@as(f64, 0.125), (try j.field(try p.status(a), "t")).float);
     try t.expectEqual(@as(i64, 6000), p.stats().content_frame);
     var expected: [512]Frame = undefined;

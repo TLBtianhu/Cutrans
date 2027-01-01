@@ -194,17 +194,18 @@ pub const Switches = struct {
 };
 
 pub fn draw(c: ct.Call, v: V, view: V, comptime group_page: bool, comptime paint: fn (ct.Call, Canvas, Layout) bool) V {
-    const measure: *const fn (*ct.CT, V, i32, ?[*]f64, usize, ?[*]const u8, usize) callconv(.c) V = @ptrCast(@alignCast(c.symbol("ct.mixer", "ct_mixer_monitor") orelse return null));
+    const Measure = *const fn (*ct.CT, V, i32, ?[*]f64, usize, ?[*]const u8, usize) callconv(.c) V;
+    const measure = c.bind("ct.mixer", "ct_mixer_monitor") orelse return null;
     var arena = std.heap.ArenaAllocator.init(std.heap.c_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
     const m = Monitor.init(c, allocator, v, c.get(view, "monitor")) catch return c.fail("无法按轨道和编组键建立监听");
     const mask = if (m.mask.len > 0) m.mask.ptr else null;
-    if (c.matches(c.request(), "signal", "audio")) return measure(c.raw, v, 0, null, 0, mask, m.mask.len);
+    if (c.matches(c.request(), "signal", "audio")) return measure.invoke(Measure, .{ v, 0, null, 0, mask, m.mask.len });
     var l = Layout.init(c, v, view, group_page and c.matches(view, "strips", "编组"), true);
     l.monitor = m;
     l.peaks = allocator.alloc(f64, l.count + 1) catch return c.fail("无法分配混音台表头");
-    const audio = measure(c.raw, v, @intFromBool(l.group), l.peaks.ptr, l.count, mask, m.mask.len) orelse return null;
+    const audio = measure.invoke(Measure, .{ v, @intFromBool(l.group), l.peaks.ptr, l.count, mask, m.mask.len }) orelse return null;
     const canvas = Canvas.open(c, audio, ct.abi.ct_ink(c.raw), true, true) orelse return c.fail("无法创建混音台画布，请检查取样窗口和音频");
     defer canvas.close();
     if (!paint(c, canvas, l)) return c.fail("无法生成混音台控件");

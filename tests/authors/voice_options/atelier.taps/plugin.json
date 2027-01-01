@@ -1,0 +1,7 @@
+{
+  "abi": 49,
+  "name": "atelier.taps",
+  "title": "逐字拟声",
+  "requires": ["ct.speech"],
+  "implements": {"ct.speech.synthesis": {"args": {"type": "object", "fields": {}}}}
+}

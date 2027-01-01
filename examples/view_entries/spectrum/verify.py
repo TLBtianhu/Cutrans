@@ -14,7 +14,7 @@ import time
 source = Path(__file__).resolve().parent
 release = Path(sys.argv[1]).resolve()
 sdk = release / "SDK"
-desktop = release / "Cutrans 0.46.app/Contents/MacOS/cutrans"
+desktop = release / "Cutrans 0.49.app/Contents/MacOS/cutrans"
 host = desktop.with_name("cutrans-headless")
 proof = Path(os.environ["CUTRANS_PROOF_DIR"])
 sys.path.insert(0, str(sdk))

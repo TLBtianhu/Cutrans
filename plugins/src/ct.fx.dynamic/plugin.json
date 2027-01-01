@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.dynamic",
   "title": "动态均衡",
   "description": "只在某个频段过响时才压低它，平时不影响音色。",

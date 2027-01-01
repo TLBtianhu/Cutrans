@@ -1,5 +1,5 @@
 {
-  "name": "blind.segments", "title": "七段数码管点亮计数", "abi": 46,
+  "name": "blind.segments", "title": "七段数码管点亮计数", "abi": 49,
   "formats": {
     "blind.segmentCount": {
       "present": "value",

@@ -26,10 +26,18 @@ pub const Kind = enum { number, integer, toggle, option, list, text };
 pub const ListEdit = enum { add, remove, up, down };
 pub const Row = struct { key: Str, label: Str };
 
+/// Borrowed from the current registry snapshot for one layout pass.
+pub const ActionSchema = struct { schema: Value, provider_digest: Str = "" };
+
 pub const Connections = struct {
+    actionSchema: ?*const fn (*anyopaque, Allocator, Value, Value) anyerror!ActionSchema = null,
     constraint: ?*const fn (Allocator, Value) anyerror!Str = null,
     newRow: ?*const fn (*anyopaque, Allocator, Value, Value, Value, Value, []const Value, *?Str) anyerror!Value = null,
     decoration: ?*const fn (*anyopaque, Allocator, Str) anyerror!Value = null,
+    local: ?*const fn (*anyopaque, Allocator, Value, Value, Str, ?Str) anyerror!Value = null,
+    watchLocal: ?*const fn (*anyopaque, Allocator, Value, Value, Str) anyerror![32]u8 = null,
+    watch: ?*const fn (*anyopaque, Allocator, Str, Value, i64, Str) anyerror![32]u8 = null,
+    route: ?*const fn (*anyopaque, Allocator, i64, Str) anyerror![]const i64 = null,
     ptr: *anyopaque,
     entries: *const fn (*anyopaque, Allocator, Str, Value, i64, Str, ?Str) anyerror!Value,
 };
@@ -57,8 +65,7 @@ pub const Logic = struct {
         return result;
     }
 
-    pub fn linked(self: Logic, a: Allocator, field: Field, full: bool) !Field {
-        if (eq(field.type_name, "local")) return self.localMenu(a, field, full);
+    fn resolveMember(self: Logic, a: Allocator, field: Field) !Field {
         var menu = field;
         if (eq(field.type_name, "member")) {
             if (std.mem.startsWith(u8, field.source, "/"))
@@ -66,23 +73,34 @@ pub const Logic = struct {
             if (menu.source_id == 0 and menu.local_issue == .none) menu.local_issue = .no_source;
             menu.target = try a.print("#{d}/{s}", .{ menu.source_id, menu.collection });
         }
-        const entries = self.connections orelse return error.MissingEnvironment;
-        const items = try entries.entries(entries.ptr, a, field.type_name, field.formats, menu.source_id, menu.collection, if (full) null else try field.menuKey(a));
-        const rows = try a.alloc(Row, items.object.count());
-        for (rows, items.object.keys(), items.object.values()) |*row, key, title| {
-            const name = if (title.string.len == 0) key else title.string;
-            // The closed resource picker resolves one key. Show its stable
-            // identity without rebuilding the whole menu to find collisions.
-            const label = if (field.kind == .integer)
-                try a.print("#{s} · {s}", .{ key, name })
-            else if (!full and eq(field.type_name, "resource"))
-                try a.print("{s} · @{s}", .{ name, key })
-            else
-                name;
-            row.* = .{ .key = key, .label = label };
+        return menu;
+    }
+
+    pub fn menuStamp(self: Logic, a: Allocator, field: Field) !?[32]u8 {
+        const links = self.connections orelse return null;
+        if (eq(field.type_name, "local")) {
+            const read = links.watchLocal orelse return null;
+            if (field.target.len == 0) return null;
+            const list = (fieldAt(a, self, field.target, "", &.{}) catch |err| switch (err) {
+                error.MissingTarget => return null,
+                else => return err,
+            }) orelse return null;
+            return try read(links.ptr, a, list.schema, list.value, list.name);
         }
-        menu.rows = rows;
-        return menu.withOptions(a);
+        const read = links.watch orelse return null;
+        const menu = try self.resolveMember(a, field);
+        return try read(links.ptr, a, field.type_name, field.formats, menu.source_id, menu.collection);
+    }
+
+    pub fn linked(self: Logic, a: Allocator, field: Field, full: bool) !Field {
+        if (eq(field.type_name, "local")) return self.localMenu(a, field, full);
+        var menu = try self.resolveMember(a, field);
+        const entries = self.connections orelse return error.MissingEnvironment;
+        if (full and eq(field.type_name, "member")) {
+            if (entries.route) |trace| menu.route = try trace(entries.ptr, a, menu.source_id, menu.collection);
+        }
+        const items = try entries.entries(entries.ptr, a, field.type_name, field.formats, menu.source_id, menu.collection, if (full) null else try field.menuKey(a));
+        return menu.fromEntries(a, items);
     }
 
     pub fn candidates(self: Logic, a: Allocator, field: Field) !Field {
@@ -102,21 +120,31 @@ pub const Logic = struct {
             };
             if (source) |list| {
                 if (list.kind != .list) return error.InvalidTarget;
-                // Closed menus display just the selected object. Give long
-                // lists a stable key suffix even when two labels coincide.
-                const show_keys = list.count() > 10; // more than one popup viewport
-                const one = !full and show_keys;
-                const first = if (one) list.position(try field.menuKey(a)) orelse return menu.withOptions(a) else 0;
-                const rows = try a.alloc(Row, if (one) 1 else list.count());
-                for (rows, first..) |*entry, i| {
-                    entry.* = list.rowAt(i);
-                    if (entry.label.len == 0) entry.label = try a.print("{s} {d}", .{ list.title, i + 1 });
-                    if (show_keys) entry.label = try a.print("{s} · @{s}", .{ entry.label, entry.key });
+                if (self.connections) |links| if (links.local) |resolve| {
+                    const selected = if (full) null else try field.menuKey(a);
+                    return menu.fromEntries(a, try resolve(links.ptr, a, list.schema, list.value, list.name, selected));
+                };
+                // A standalone schema preview has no snapshot index. Resolve
+                // duplicates before narrowing to the requested key.
+                const selected = if (full) null else try field.menuKey(a);
+                var names: std.StringHashMapUnmanaged(bool) = .empty;
+                var items = Value{ .object = .empty };
+                for (0..list.count()) |i| {
+                    const row = list.rowAt(i);
+                    const name = if (row.label.len == 0) try a.print("{s} {d}", .{ list.title, i + 1 }) else row.label;
+                    const entry = try names.getOrPut(a, name);
+                    entry.value_ptr.* = entry.found_existing;
+                    if (selected) |key| if (!eq(key, row.key)) continue;
+                    try items.object.put(a, row.key, .{ .string = name });
                 }
-                menu.rows = rows;
+                for (items.object.keys(), items.object.values()) |key, *title| {
+                    if (names.get(title.string).? or eq(title.string, "无") or std.mem.indexOf(u8, title.string, " · @") != null)
+                        title.string = try a.print("{s} · @{s}", .{ title.string, key });
+                }
+                return menu.fromEntries(a, items);
             } else if (menu.local_issue == .none) return error.InvalidTarget;
         }
-        return menu.withOptions(a);
+        return menu.fromEntries(a, .{ .object = .empty });
     }
 };
 
@@ -186,6 +214,8 @@ pub const Field = struct {
     description: Str = "",
     required: bool = false,
     target: Str = "",
+    route: []const i64 = &.{},
+    menu_stamp: ?[32]u8 = null,
     /// Immediate selector in this same object, even when it is still unset.
     prerequisite: Str = "",
     local_issue: LocalIssue = .none,
@@ -238,26 +268,19 @@ pub const Field = struct {
         return null;
     }
 
-    fn withOptions(self: Field, a: Allocator) !Field {
+    fn fromEntries(self: Field, a: Allocator, items: Value) !Field {
         var menu = self;
+        const rows = try a.alloc(Row, items.object.count());
         const offset: usize = if (self.required) 0 else 1;
-        const keys = try a.alloc(Str, self.rows.len + offset);
-        if (offset == 1) keys[0] = "";
-        var names: std.StringHashMapUnmanaged(bool) = .empty;
-        for (self.rows, keys[offset..]) |item, *key| {
-            key.* = item.key;
-            const label = try names.getOrPut(a, item.label);
-            label.value_ptr.* = label.found_existing;
+        const keys = try a.alloc(Str, rows.len + offset);
+        if (offset != 0) keys[0] = "";
+        for (rows, items.object.keys(), items.object.values(), keys[offset..]) |*row, key, title, *option| {
+            const name = if (title.string.len == 0) key else title.string;
+            const label = if (self.kind == .integer) try a.print("#{s} · {s}", .{ key, name }) else name;
+            row.* = .{ .key = key, .label = label };
+            option.* = key;
         }
-        if (names.count() < self.rows.len or names.contains("")) {
-            const rows = try a.dupe(Row, self.rows);
-            for (rows) |*item| {
-                if (item.label.len == 0) {
-                    item.label = item.key;
-                } else if (names.get(item.label).?) item.label = try a.print("{s} · @{s}", .{ item.label, item.key });
-            }
-            menu.rows = rows;
-        }
+        menu.rows = rows;
         menu.options = keys;
         return menu;
     }
@@ -293,6 +316,14 @@ pub const Field = struct {
         return .{ .string = key };
     }
 
+    pub fn sameSelection(self: Field, current: Field) bool {
+        if (self.targets.len != current.targets.len) return false;
+        for (self.targets, current.targets) |before, now| {
+            if (!eq(before.path, now.path) or !same(before.value, now.value)) return false;
+        }
+        return true;
+    }
+
     /// Own all strings, paths and values independently of frame storage.
     pub fn snapshot(self: Field, a: Allocator) !Field {
         var copy = self;
@@ -304,6 +335,7 @@ pub const Field = struct {
         copy.type_name = try a.dupe(u8, self.type_name);
         copy.description = try a.dupe(u8, self.description);
         copy.target = try a.dupe(u8, self.target);
+        copy.route = try a.dupe(i64, self.route);
         copy.prerequisite = try a.dupe(u8, self.prerequisite);
         copy.formats = try clone(a, self.formats);
         copy.source = try a.dupe(u8, self.source);
@@ -736,7 +768,15 @@ fn describe(a: Allocator, name: Str, schema: Value) !Field {
             field.options = names;
             if (get(schema, "labels")) |labels| {
                 const titles = try a.alloc(Str, names.len);
-                for (titles, names) |*out, option| out.* = text(labels, option, option);
+                var seen: std.StringHashMapUnmanaged(bool) = .empty;
+                for (titles, names) |*out, option| {
+                    out.* = text(labels, option, option);
+                    const entry = try seen.getOrPut(a, out.*);
+                    entry.value_ptr.* = entry.found_existing;
+                }
+                for (titles, names) |*out, option| {
+                    if (seen.get(out.*).? or std.mem.indexOf(u8, out.*, " · @") != null) out.* = try a.print("{s} · @{s}", .{ out.*, option });
+                }
                 field.labels = titles;
             }
             field.default = if (get(schema, "default")) |v| try field.checked(v) else .{ .string = "" };

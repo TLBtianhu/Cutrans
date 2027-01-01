@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"relay.julia", "title":"朱利亚集", "requires":["ct.media"],
+  "abi":49, "name":"relay.julia", "title":"朱利亚集", "requires":["ct.media"],
   "projection":"ct.image",
   "schema":{"type":"object","fields":{
     "k":{"type":"integer","min":0,"max":500,"default":112,"title":"虚部 × 1000"},

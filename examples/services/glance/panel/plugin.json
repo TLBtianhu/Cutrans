@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "glance.panel",
   "title": "Glance · 单字段工作台",
   "description": "在终端按编号检查并修改一个字段，跨窗口沿用同一视图。",

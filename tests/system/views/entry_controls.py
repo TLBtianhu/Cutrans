@@ -1,4 +1,4 @@
-"""Exercise the 0.46 personal entry controls on real offscreen NanoUI windows."""
+"""Exercise the 0.49 personal entry controls on real offscreen NanoUI windows."""
 import argparse
 from copy import deepcopy
 import json
@@ -31,7 +31,7 @@ def prepare(sdk, connect, work, env):
     gate = work / "demo.visit"
     gate.mkdir()
     ref = dict(type="ref", format="demo.level", locate="identity")
-    spec = dict(abi=46, name=gate.name, title="入口", requires=["demo.dial"], projection="demo.level",
+    spec = dict(abi=49, name=gate.name, title="入口", requires=["demo.dial"], projection="demo.level",
                 schema=dict(type="object", fields=dict(left=ref, right=ref)))
     save(gate / "plugin.json", spec)
     (gate / "plugin.zig").write_text("""

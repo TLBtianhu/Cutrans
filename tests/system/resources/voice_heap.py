@@ -18,8 +18,10 @@ import sys
 import tempfile
 import time
 
+from voice_instances import ASSETS, GSV_PACKAGES, LINE, MODELS, synthesis_args
 
-def prepare(root, release, models, connect, relief):
+
+def prepare(root, release, models, connect, relief, *, assets=ASSETS, packages=GSV_PACKAGES):
     import pack
     from client import install_services
     plugins = release / "Plugins"
@@ -27,17 +29,14 @@ def prepare(root, release, models, connect, relief):
     install_services(init.command[0], root / "profile", plugins, env=init.env,
                      services=["mcp", "encode.wav"])
     source = root / "models"
-    api = source / "api"
-    api.mkdir(parents=True)
-    provider = json.loads((plugins / "ct.speech.cti").read_bytes())["manifest"]
-    (api / "plugin.json").write_text(provider)
+    source.mkdir()
+    api = plugins / "Schemas" / assets
     exports = {key: dict(format="ct.speech.gsv5", title="GSV5", path="speech")
                for key in ("turbo", "dev")}
-    name = "ct.speech.models"
-    manifest = dict(abi=json.loads(provider)["abi"], name=name, title=name,
-                    requires=["ct.speech"], exports=exports)
+    manifest = dict(abi=json.loads((api / "plugin.json").read_bytes())["abi"], name=MODELS, title=MODELS,
+                    requires=[assets], exports=exports)
     (source / "plugin.json").write_bytes(pack.encode(manifest))
-    library = root / name
+    library = root / MODELS
     pack.folder(pack.build(source, libraries=[api]), models, library)
     installed = {}
     with init as c:
@@ -66,8 +65,8 @@ CTV ct_render(CT *c, CTV v) {
             artifact.write_bytes(pack.build(probe, target="aarch64-macos"))
             c.call("install", path=str(artifact))
             installed["bench.relief"] = sha256(artifact.read_bytes()).hexdigest()
-        for package in ("ct.media", "ct.speech", "ct.speech.samples", "ct.tts", name):
-            folder = library if package == name else next((release / "Packages" / package).glob("*/package.json")).parent
+        for package in ("ct.media", *packages, MODELS):
+            folder = library if package == MODELS else next((release / "Packages" / package).glob("*/package.json")).parent
             c.call("install", path=str(folder))
             installed[package] = json.loads((folder / "package.json").read_bytes())["digest"]
     return installed
@@ -85,7 +84,7 @@ def capture(root, label, binary, *args):
 
 def snapshot(c, root, events, label, *, trim=False, stacks=False, critical=False):
     kwargs = dict(level="critical") if trim and critical else {}
-    state = c.call("runtime.trim" if trim else "runtime.resources", **kwargs)
+    state = c.call("runtime.trim", instances="all", **kwargs) if trim else c.call("runtime.resources")
     pid = c.process.pid
     assert not state["leases"] and not state["device"]["creates"]
     usage = (ctypes.c_uint64 * 37)()
@@ -161,9 +160,8 @@ def run(c, root, report, args):
     c.call("env.create", environment=root.name)
     space = c.call("open", environment=root.name)["space"]
     target = c.call("create", space=space, plugin="ct.tts",
-                    values=dict(segments=[{"$id": "one", "text": "大家好，欢迎来到海边。"}]))["id"]
-    options = dict(segment="one", model="ct.speech.models/turbo", adapter="",
-                   sample="ct.speech.samples/aishell3_0011")
+                    values=dict(segments=[{"$id": "one", "text": LINE}]))["id"]
+    params = synthesis_args("ct.speech.samples/aishell3_0011")
     events = report["events"] = []
 
     def snap(label, trim=False, stack=False):
@@ -175,7 +173,7 @@ def run(c, root, report, args):
         assert c.call("observe", space=space, id=probe, stats=True)["value"]["reported"] == -1
     snap("opened", stack=True)
     for i in range(args.rounds):
-        job = c.call("job.start", space=space, id=target, name="synthesize", args=options)["job"]
+        job = c.call("job.start", space=space, id=target, name="synthesize", args=params)["job"]
         limit = time.monotonic() + 180
         while (state := c.call("job.status", space=space, job=job))["status"] in ("queued", "running"):
             if time.monotonic() >= limit:

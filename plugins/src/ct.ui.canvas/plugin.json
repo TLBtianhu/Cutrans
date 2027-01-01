@@ -1,1 +1,1 @@
-{"name":"ct.ui.canvas","title":"画布取景","description":"在分配的区域中等比显示内容，共享绘制和命中范围。","abi":46,"services":["canvas"]}
+{"name":"ct.ui.canvas","title":"画布取景","description":"在分配的区域中等比显示内容，共享绘制和命中范围。","abi":49,"services":["canvas"]}

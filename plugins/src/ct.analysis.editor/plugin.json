@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.analysis.editor",
   "title": "音频分析编辑器",
   "description": "显示拍点、调性、和弦、旋律和响度。点标尺定位。",

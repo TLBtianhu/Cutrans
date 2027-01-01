@@ -253,15 +253,17 @@ fn noComposition(_: *anyopaque, _: i64, _: V) anyerror!V {
     return error.NoComposition;
 }
 
-fn run(modules: *const Modules, package: S, function: *const anyopaque, a: A, service: S, input: V, detail: *?S, pool: ?*bridge.Pool) !V {
+fn run(modules: *Modules, package: S, load_lock: ?*std.c.pthread_mutex_t, function: *const anyopaque, a: A, service: S, input: V, detail: *?S, pool: ?*bridge.Pool) !V {
     var local: bridge.Pool = .{};
     defer local.deinit();
     var owner: u8 = 0;
     const request = try j.obj(a, .{ .service = j.string(service) });
+    var scope = modules.callScope(package);
+    scope.load_lock = load_lock;
     const result = try bridge.invoke(a, .{
         .user = &owner,
         .read = noComposition,
-        .instances = modules.instanceScope(package),
+        .scope = scope,
         .message = detail,
         .pool = pool orelse &local,
     }, function, "ct_service", input, request, null, .null);
@@ -271,7 +273,7 @@ fn run(modules: *const Modules, package: S, function: *const anyopaque, a: A, se
 
 pub fn invokeWithPool(modules: *Modules, a: A, service: S, name: ?S, input: V, detail: *?S, pool: ?*bridge.Pool) !V {
     const package = try resolve(modules, a, service, name, detail);
-    return run(modules, package, try modules.symbol(package, "ct_service"), a, service, input, detail, pool);
+    return run(modules, package, null, try modules.symbol(package, "ct_service"), a, service, input, detail, pool);
 }
 
 pub fn invoke(modules: *Modules, a: A, service: S, name: ?S, input: V, detail: *?S) !V {
@@ -306,10 +308,10 @@ pub const Binding = struct {
         return b.entry.?;
     }
     pub fn callWithPool(b: *Binding, a: A, input: V, detail: *?S, pool: *bridge.Pool) !V {
-        return run(&b.modules, b.name, try b.function(), a, b.service, input, detail, pool);
+        return run(&b.modules, b.name, &b.load_lock, try b.function(), a, b.service, input, detail, pool);
     }
     pub fn call(b: *Binding, a: A, input: V, detail: *?S) !V {
-        return run(&b.modules, b.name, try b.function(), a, b.service, input, detail, null);
+        return run(&b.modules, b.name, &b.load_lock, try b.function(), a, b.service, input, detail, null);
     }
 };
 

@@ -1,0 +1,74 @@
+{
+  "abi": 49,
+  "name": "ct.speech.gsv5",
+  "title": "GSV5 本机配音",
+  "description": "按参考音色或一段录音的声音在本机朗读台词。录音没有逐字稿时，先在本机识别。",
+  "icon": "voice",
+  "requires": ["ct.speech", "ct.speech.assets", "ct.speech.asr"],
+  "frameworks": ["Foundation", "AudioToolbox"],
+  "implements": {
+    "ct.speech.synthesis": {
+      "args": {
+        "type": "object",
+        "title": "发声",
+        "fields": {
+          "model": {
+            "type": "resource",
+            "format": "ct.speech.gsv5",
+            "required": true,
+            "title": "发声模型",
+            "description": "请选择模型。Turbo 生成较快，Dev 更精细。"
+          },
+          "adapter": {
+            "type": "resource",
+            "format": "ct.speech.lora",
+            "title": "微调权重",
+            "description": "可选的 GSV5 LoRA，作用于语义和声学模型。"
+          },
+          "sample": {
+            "type": "resource",
+            "format": "ct.speech.sample",
+            "title": "参考音色",
+            "description": "与参考录音二选一。音色包中已包括录音语言和逐字稿。"
+          },
+          "recording": {
+            "type": "asset",
+            "title": "参考录音",
+            "description": "与参考音色二选一。使用 3 到 10 秒的单人清晰录音，只用你有权使用的声音。"
+          },
+          "said": {
+            "type": "string",
+            "title": "录音里说的话",
+            "description": "仅用于参考录音。留空时自动识别。",
+            "display": { "lines": 2 }
+          },
+          "language": {
+            "type": "string",
+            "title": "录音语言",
+            "description": "仅用于参考录音，台词的语言由片段指定。",
+            "enum": ["zh", "en", "ja"],
+            "labels": { "zh": "中文", "en": "英文", "ja": "日文" },
+            "default": "zh"
+          },
+          "speed": {
+            "type": "number",
+            "title": "语速",
+            "min": 0.5,
+            "max": 1.8,
+            "default": 1,
+            "unit": "×",
+            "display": { "decimals": 2, "sensitivity": 0.01 }
+          },
+          "seed": {
+            "type": "integer",
+            "title": "读法",
+            "min": 1,
+            "max": 99999,
+            "default": 42,
+            "description": "换一个数字就换一种语气和节奏。"
+          }
+        }
+      }
+    }
+  }
+}

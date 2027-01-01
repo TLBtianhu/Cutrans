@@ -13,7 +13,7 @@ SDK = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(SDK))
 from client import Client, ToolError, install_services
 
-APP = SDK.parent / "Cutrans 0.46.app" / "Contents" / "MacOS"
+APP = SDK.parent / "Cutrans 0.49.app" / "Contents" / "MacOS"
 HOST = APP / "cutrans-headless"
 GUI = APP / "cutrans"
 BUILD = sys.argv[2]

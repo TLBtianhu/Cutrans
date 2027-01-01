@@ -94,25 +94,25 @@ def verify_isolated(client, package):
     space = client.call("open", environment=ENVIRONMENT)["space"]
     row = client.call("create", space=space, plugin=PLUGIN)["id"]
     samples = [check_sample(client, space, row, 1234)]
-    initial = snapshot(client.call("runtime.resources"))
+    initial = snapshot(client.call("runtime.resources", instances="all"))
     assert initial["idle"] == initial["creates"] == 1 and initial["hits"] == 0
-    warning = snapshot(client.call("runtime.trim", level="warning"))
+    warning = snapshot(client.call("runtime.trim", level="warning", instances="all"))
     assert warning["shrunk"] == 1 and warning["trimmed"] == 0 and warning["idle"] == 1
     assert warning["shrunkBytes"] == initial["bytes"] - warning["bytes"] == TABLE_BYTES
     assert warning["bytes"] > 0 and warning["pressure"]["lastLevel"] == "warning"
-    repeat = snapshot(client.call("runtime.trim", level="warning"))
+    repeat = snapshot(client.call("runtime.trim", level="warning", instances="all"))
     assert repeat["shrunkBytes"] == 0 and repeat["bytes"] == warning["bytes"]
     samples.append(check_sample(client, space, row, 65534))
-    reused = snapshot(client.call("runtime.resources"))
+    reused = snapshot(client.call("runtime.resources", instances="all"))
     assert reused["hits"] == reused["creates"] == 1 and reused["destroys"] == 0
     assert reused["bytes"] == initial["bytes"] and reused["requests"] == 2
-    critical = snapshot(client.call("runtime.trim", level="critical"))
+    critical = snapshot(client.call("runtime.trim", level="critical", instances="all"))
     assert critical["trimmed"] == critical["destroys"] == 1
     assert critical["bytes"] == critical["idle"] == 0 and critical["pressure"]["lastLevel"] == "critical"
     samples.append(check_sample(client, space, row, 0))
-    rebuilt = snapshot(client.call("runtime.resources"))
+    rebuilt = snapshot(client.call("runtime.resources", instances="all"))
     assert rebuilt["creates"] == 2 and rebuilt["bytes"] == initial["bytes"]
-    idle = snapshot(client.call("runtime.trim"))
+    idle = snapshot(client.call("runtime.trim", instances="all"))
     assert idle["trimmed"] == 1 and idle["bytes"] == idle["idle"] == 0
     saved = client.call("env.flush", space=space)
     assert saved["revision"] == saved["savedRevision"] == 1 and not saved["pending"] and not saved["error"]
@@ -129,7 +129,7 @@ def budgets(Client, exe, home, row):
         with connection as client:
             space = client.call("open", environment=ENVIRONMENT)["space"]
             result = check_sample(client, space, row, 65534)
-            state = snapshot(client.call("runtime.resources"))
+            state = snapshot(client.call("runtime.resources", instances="all"))
             assert state["budgetBytes"] == limit and state["bytes"] <= limit
             assert tuple(state[k] for k in ("rejected", "failures", "allocationDenied", "creates")) == counters
             results[limit] = dict(sample=result, state=state)
@@ -166,17 +166,17 @@ def desktop(Client, exe, home, row, proof, *, dark):
             with Client(exe, home=home, mode="attach") as client:
                 space, = client.call("env.list")["spaces"]
                 assert space["environment"] == ENVIRONMENT
-                warning = snapshot(client.call("runtime.resources"))
+                warning = snapshot(client.call("runtime.resources", instances="all"))
                 # Overlapping desktop previews may have borrowed separate exclusive objects.
                 count = warning["idle"]
                 assert count > 0 and warning["shrinkBytes"] == TABLE_BYTES * count, warning
                 assert warning["pressure"]["lastLevel"] == "warning"
                 sample = check_sample(client, space["space"], row, 785)
-                reused = snapshot(client.call("runtime.resources"))
+                reused = snapshot(client.call("runtime.resources", instances="all"))
                 assert reused["creates"] == warning["creates"] and reused["hits"] == warning["hits"] + 1
                 assert reused["bytes"] == warning["bytes"] + TABLE_BYTES
                 wait_for(settled)
-                idle = snapshot(client.call("runtime.resources"))
+                idle = snapshot(client.call("runtime.resources", instances="all"))
                 assert idle["bytes"] == idle["idle"] == 0 and idle["destroys"] == reused["destroys"] + count
             out, err = proc.communicate(timeout=10)
         finally:
@@ -212,7 +212,7 @@ def main():
     work = Path(tempfile.mkdtemp(dir=os.environ["CUTRANS_SCRATCH_DIR"])).resolve()
     source = Path(__file__).resolve().parent
     mock = verify_mock(sdk, source, work)
-    app, home, package = release / "Cutrans 0.46.app", work / "home", work / (PLUGIN + ".cti")
+    app, home, package = release / "Cutrans 0.49.app", work / "home", work / (PLUGIN + ".cti")
     exe = app / "Contents/MacOS/cutrans-headless"
     subprocess.run(["codesign", "--verify", "--strict", app], check=True)
     subprocess.run([sys.executable, "-B", sdk / "pack.py", source, package],
@@ -222,7 +222,7 @@ def main():
         row, isolated = verify_isolated(client, package)
     report = dict(release=release.name, services=services, sha256=file_digest(package),
                   desktopSha256=file_digest(exe.with_name("cutrans")), headlessSha256=file_digest(exe),
-                  sdkSha256=file_digest(release / "Cutrans-SDK-0.46.zip"),
+                  sdkSha256=file_digest(release / "Cutrans-SDK-0.49.zip"),
                   mock=mock, isolated=isolated, budgets=budgets(Client, exe, home, row),
                   desktop=desktop(Client, exe, home, row, proof, dark=False),
                   darkNarrow=desktop(Client, exe, home, row, proof, dark=True))

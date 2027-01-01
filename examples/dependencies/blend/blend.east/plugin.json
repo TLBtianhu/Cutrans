@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "blend.east",
   "title": "东山色谱",
   "requires": ["blend.inks"],

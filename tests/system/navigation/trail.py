@@ -73,7 +73,7 @@ def package(work, sdk):
                     gates=rows(source=dict(ref, locate="custom"), shift=dict(type="number")))
     view = fields(zoom=dict(type="number"), mark=dict(type="local", target="/marks"))
     editor = {"title": "Map", "target": NAME, "as": "image", "schema": view, "focus": "mark"}
-    spec = dict(name=NAME, title=NAME, abi=46, projection=NAME, schema=schema, editors=dict(map=editor),
+    spec = dict(name=NAME, title=NAME, abi=49, projection=NAME, schema=schema, editors=dict(map=editor),
                 formats={NAME: dict(present="value", collections=dict(marks=dict(title="Marks")))},
                 publish=dict(marks=dict(path="/marks")), viewTypes=dict(range=fields(start=dict(type="number"))))
     src = work / NAME
@@ -157,7 +157,10 @@ def walk(a, b, key, route, chain):
         assert all(layer[k] == v for k, v in scene(route, i).items()), layer
         assert layer["editors"][EDITOR] == {"zoom": i + .75}, layer
         assert set(layer) <= {"target", "position", "focus", "states", "editor", "editors", "sources",
-                              "path", "source", "request", "mapped", "hit", "returnEntry"}, layer
+                              "path", "source", "request", "mapped", "hit", "returnEntry",
+                              "requestSources", "hitSources"}, layer
+        if i == FORK:
+            assert layer["requestSources"] == [chain[i]] and layer["hitSources"] == [chain[i + 1]]
     a.call("view.save", **key, name=route)
     return doc
 
@@ -207,8 +210,9 @@ def remap(c, error_type, original, doc):
     assert not result["warnings"], result
     changed = c.call("view.read", **key)["document"]
     assert changed["environment"] != doc["environment"] and changed["target"] == chain[-1]
-    assert changed["trail"] == [dict(layer, target=chain[i], source=chain[i + 1])
-                                for i, layer in enumerate(doc["trail"])]
+    expected = [dict(layer, target=chain[i], source=chain[i + 1]) for i, layer in enumerate(doc["trail"])]
+    expected[FORK].update(requestSources=[chain[FORK]], hitSources=[chain[FORK + 1]])
+    assert changed["trail"] == expected
     revision = c.call("state", space=s)["revision"]
     last = unwind(c, key, "right", chain, True)[-1]
     assert c.call("state", space=s)["revision"] == revision

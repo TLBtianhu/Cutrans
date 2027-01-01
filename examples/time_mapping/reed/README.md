@@ -18,7 +18,7 @@
 
 ```sh
 python3 -B tools/dev_task.py start reed-recheck
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/time_mapping/reed/verify.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/time_mapping/reed/verify.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 脚本用 SDK 自带打包器构建三个包，装入临时空用户。它通过 MCP 操作同一份环境，关闭后再由离屏桌面打开。外层间隔 250 ms，内层 125 ms。选择外层第二条和内层第三条后，从 0 秒进入 0.5 秒的原片。在原片改到 1.75 秒，连续同步返回应得到 1.5 秒和 1.25 秒。桌面同样验证浅色窗口与 980 × 680 点的深色窗口。

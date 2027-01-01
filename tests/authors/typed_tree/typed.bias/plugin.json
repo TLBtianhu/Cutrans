@@ -1,0 +1,4 @@
+{
+  "abi":49, "name":"typed.bias", "title":"偏移",
+  "requires":["typed.kernel"], "link":["typed.kernel"]
+}

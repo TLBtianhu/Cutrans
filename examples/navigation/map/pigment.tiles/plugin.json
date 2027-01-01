@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "pigment.tiles",
   "title": "釉色试样",
   "requires": ["pigment.atlas"],

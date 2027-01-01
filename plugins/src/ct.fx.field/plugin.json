@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.field",
   "title": "声场宽度",
   "description": "调左右宽度，把低频收回中间。",

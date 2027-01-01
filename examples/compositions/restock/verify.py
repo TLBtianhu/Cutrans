@@ -10,7 +10,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 DIST = Path(sys.argv[1]).resolve()
 SDK = DIST / "SDK"
-BIN = DIST / "Cutrans 0.46.app/Contents/MacOS"
+BIN = DIST / "Cutrans 0.49.app/Contents/MacOS"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 PLUGIN = "independent.restock"
 PROJECT = "补货备忘"

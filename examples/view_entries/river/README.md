@@ -15,10 +15,10 @@
 
 ## 复现
 
-推荐用 Cutrans 0.46 构建 109 复验。在仓库根目录将 `task` 设为已登记的任务名，`release` 指向同一构建的 SDK、Plugins 和签名应用所在目录。
+推荐用 Cutrans 0.49 构建 116 复验。在仓库根目录将 `task` 设为已登记的任务名，`release` 指向同一构建的 SDK、Plugins 和签名应用所在目录。
 
 ```sh
-release="out/releases/Cutrans 0.46 · 构建 109"
+release="out/releases/Cutrans 0.49 · 构建 116"
 python3 -B tools/dev_task.py run "$task" -- python3 -B examples/view_entries/river/verify.py "$release"
 ```
 

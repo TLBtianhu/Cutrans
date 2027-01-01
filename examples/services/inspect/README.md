@@ -20,7 +20,7 @@
 在仓库根运行，将任务名替换为已登记、未回收的独立任务名。脚本按实际容器位置选取三处画面内、两处空白位置，检查截图、命中和投影读数。GUI 和 Schema 分别提供 128.5 点高度的无效布局时，退出报告中的 `layoutIssue` 应指明提供者、目标包、错误码和字段。
 
 ```sh
-python3 -B tools/dev_task.py run inspect87 -- python3 -B examples/services/inspect/check.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run inspect87 -- python3 -B examples/services/inspect/check.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 脚本使用 SDK 的 pack.py 打包校样台和 SDK 随附的刻度盘示例。空配置先只装这三个包。桌面验收用签名应用的离屏窗口，`pixels.py` 通过 macOS CoreGraphics 读取截图，按刻度盘的青色和深蓝色像素测出画面边界。测试固定窗口为 1000 × 680 点，以下坐标均以窗口左上角为原点。证据在任务的 `CUTRANS_PROOF_DIR` 下按发行目录名分开存放，详见各自 `checks.json` 的 `audit`、`stage points`、`inspector points`。临时安装目录、合成和打包产物在脚本退出时清理。

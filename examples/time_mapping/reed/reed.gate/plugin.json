@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "reed.gate", "title": "越线校准片", "icon": "motion",
+  "abi": 49, "name": "reed.gate", "title": "越线校准片", "icon": "motion",
   "description": "每两秒循环的三道运动标记和固定判读线。顶端色条记录时刻和横坐标，供测试核对。",
   "requires": ["ct.media"], "projection": "ct.video",
   "schema": {"type": "object", "fields": {}}

@@ -141,9 +141,9 @@ def measure(c, s, tone, timecode, size, av=False, trim=False):
         # pipelines must not take the displayed texture away from its owner.
         ready = counters(c, s)
         assert ready["readbacks"] == before["readbacks"] and ready["textureBytes"] > 0
-        idle = c.call("runtime.resources")
+        idle = c.call("runtime.resources", instances="all")
         verify_instances(idle, {"atelier.sunset": 2, "atelier.duotone": 2, MONITOR: 2})
-        freed = c.call("runtime.trim")
+        freed = c.call("runtime.trim", instances="all")
         verify_instances(freed, {})
         assert freed["trimmed"] == 3, freed
         assert counters(c, s)["textureBytes"] == ready["textureBytes"]

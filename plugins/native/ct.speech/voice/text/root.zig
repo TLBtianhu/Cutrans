@@ -9,6 +9,7 @@ const Str = c.Str;
 pub const Language = c.Lang;
 pub const Segment = c.Segment;
 pub const Result = c.Result;
+pub const Poll = c.Poll;
 
 /// A handle is single-worker. Dictionaries and model sessions are reused between calls.
 pub const Frontend = struct {
@@ -44,7 +45,8 @@ pub const Frontend = struct {
         self.* = undefined;
     }
     /// Use an arena for one request. All returned slices belong to that arena.
-    pub fn phonemes(self: *Frontend, arena: A, text: Str, lang: Str) !Result {
+    pub fn phonemes(self: *Frontend, arena: A, text: Str, lang: Str, poll: Poll) !Result {
+        try poll.check();
         const language: ?Language = if (c.eq(lang, "auto")) null else std.meta.stringToEnum(Language, lang) orelse return error.UnsupportedLanguage;
         if (text.len > 65536) return error.TextTooLong;
         const view = std.unicode.Utf8View.init(text) catch return error.InvalidText;
@@ -68,15 +70,15 @@ pub const Frontend = struct {
         }
         if (!speech) return error.EmptySpeech;
         if (!c.contains("，。？！,.?!;；…", last)) try c.append(&norm, arena, if (language == .en) "." else "。");
-        const result = try self.split(arena, norm.items, language);
+        const result = try self.split(arena, norm.items, language, poll);
         if (result.phones.len < 6 and !c.starts(text, ".")) {
             const prefix = try std.mem.concat(arena, u8, &.{ ".", norm.items });
-            return self.split(arena, prefix, language);
+            return self.split(arena, prefix, language, poll);
         }
         return result;
     }
-    fn split(self: *Frontend, a: A, text: Str, lang: ?Language) !Result {
-        var o = c.Output{ .a = a, .symbols = self.symbols };
+    fn split(self: *Frontend, a: A, text: Str, lang: ?Language, poll: Poll) !Result {
+        var o = c.Output{ .a = a, .symbols = self.symbols, .poll = poll };
         if (lang == .en) try self.emit(&o, .en, text) else if (lang) |language| try self.clause(&o, text, language) else {
             var from: usize = 0;
             var it = (try std.unicode.Utf8View.init(text)).iterator();
@@ -127,6 +129,7 @@ pub const Frontend = struct {
         }
     }
     fn emit(self: *Frontend, o: *c.Output, lang: Language, text: Str) !void {
+        try o.poll.check();
         switch (lang) {
             inline else => |key| {
                 const slot = &@field(self, @tagName(key));
@@ -138,6 +141,7 @@ pub const Frontend = struct {
                     slot.* = try @TypeOf(slot.*.?).load(arena.allocator(), self.dir);
                     self.dictionaries[@backingInt(key)] = arena;
                 }
+                try o.poll.check();
                 try slot.*.?.run(o, text);
             },
         }

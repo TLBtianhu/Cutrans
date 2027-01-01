@@ -4,7 +4,7 @@
 Needs a shelf of complete packages and the models as a package folder. Without
 them the test stops and says so. It never uses the network and never plays
 anything. The host may not look anywhere else on this Mac."""
-import argparse, difflib, os, tempfile, time
+import argparse, difflib, json, os, tempfile, time
 from pathlib import Path
 import sys
 
@@ -30,7 +30,9 @@ def main():
     import client
     if not (sdk / "client.py").samefile(client.__file__):
         p.error("需要同一发行目录的 SDK 客户端")
-    for need in (*(o.packages / name for name in ("ct.tts", "ct.speech", "ct.speech.samples")), o.models / "package.json"):
+    packages = ("ct.media", "ct.mlx", "ct.speech", "ct.speech.asr", "ct.speech.assets",
+                "ct.speech.gsv5", "ct.speech.samples", "ct.tts", "ct.subtitle")
+    for need in (*(o.packages / name for name in packages), o.models / "package.json"):
         if not need.exists():
             p.error(f"缺少 {need}，语音功能没有验证")
     checks = 0
@@ -48,12 +50,12 @@ def main():
         # Only what lies in the big folder may be found. The packages come in
         # through install, so the old places are closed from the start.
         rules = Path(tmp) / "rules.sb"
-        rules.write_text(f'(version 1)(allow default)(deny network*)(deny file-read* (subpath "{Path.home()}/Library/Application Support/Cutrans-46"))')
+        rules.write_text(f'(version 1)(allow default)(deny network*)(deny file-read* (subpath "{Path.home()}/Library/Application Support/Cutrans-49"))')
         c.command = ["/usr/bin/sandbox-exec", "-f", str(rules), *c.command]
         with c:
-            for f in sorted(o.packages.glob("*/*/package.json")):
-                if f.parent.parent.name.startswith(("ct.timeline", "ct.media", "ct.speech", "ct.tts", "ct.subtitle", "ct.decode")):
-                    c.call("install", path=str(f.parent.resolve()))
+            for package in packages:
+                f, = (o.packages / package).glob("*/package.json")
+                c.call("install", path=str(f.parent.resolve()))
             space = c.call("blank")["space"]
             call = lambda tool, /, **k: c.call(tool, space=space, **k)
             value = lambda i: call("read", id=i)["value"]
@@ -66,24 +68,35 @@ def main():
                     raise AssertionError(f"{name}: {s.get('error')}")
                 call("job.commit", job=j)
 
-            voice = call("create", plugin="ct.tts", values={})["id"]
-            call("action", id=voice, name="samples", args={})
-            # Everything installed so far fits on a small disk. The large
-            # models are missing, and the plugin says where to get them.
-            rows = [dict(text=LINES[0], cast=value(voice)["voices"][0]["$id"], language="zh-CN")]
-            call("patch", id=voice, patches=[dict(op="replace", path="/segments", value=rows)])
+            rows = [{"$id": f"line{k}", "text": t, "language": "en-US" if k == 2 else "zh-CN"}
+                    for k, t in enumerate(LINES)]
+            voice = call("create", plugin="ct.tts", values=dict(segments=rows))["id"]
+            provider = "ct.speech.gsv5"
+
+            def choices(key):
+                found = call("candidates", id=voice, action="synthesize",
+                             path="/options/" + key, args=dict(provider=provider))
+                return [r["value"] for r in found["items"] if r["value"]]
+
+            cast = choices("sample")
+            check(len(cast) >= 2, "没有示范音色")
+            check(not choices("model"), "安装模型前不应出现模型候选")
             try:
-                job(voice, "synthesize")
-            except AssertionError as e:
-                check("语音模型" in str(e), f"缺模型时没有说清楚：{e}")
+                job(voice, "synthesize", provider=provider, options=dict(sample=cast[0]))
+            except client.ToolError as exc:
+                check("model" in str(exc) or "模型" in str(exc), f"缺模型时没有定位字段，收到 {exc}")
             else:
                 raise AssertionError("没有模型也生成了配音")
             c.call("install", path=str(o.models.resolve()))
-            cast = [v["$id"] for v in value(voice)["voices"]]
-            check(len(cast) >= 2, "没有示范音色")
-            rows = [dict(text=t, cast=cast[k % 2], language="en-US" if k == 2 else "zh-CN") for k, t in enumerate(LINES)]
-            call("patch", id=voice, patches=[dict(op="replace", path="/segments", value=rows)])
-            job(voice, "synthesize")
+            model = "ct.speech.models/turbo"
+            check(model in choices("model"), "已装模型不可选")
+            for k, row in enumerate(rows):
+                sample = cast[k % 2]
+                job(voice, "synthesize", provider=provider, segment=row["$id"],
+                    options=dict(model=model, sample=sample))
+                take = value(voice)["segments"][k]
+                check(take["provider"] == provider and json.loads(take["recipe"])["sample"] == sample,
+                      "生成的音色与选定片段不符")
             call("action", id=voice, name="arrange", args=dict(gap=0.5))
             starts = [s["start"] for s in value(voice)["segments"]]
             check(starts[0] == 0 and starts[1] > 1.5 and starts[2] > starts[1] + 1.5, f"依次排开不对：{starts}")

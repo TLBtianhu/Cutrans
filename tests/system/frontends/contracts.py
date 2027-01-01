@@ -12,19 +12,19 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
 NAME = "author.surfaces"
-ENTRY = dict(name=NAME, title="双入口", abi=46, services=["demo.panel", "demo.frame"])
+ENTRY = dict(name=NAME, title="双入口", abi=49, services=["demo.panel", "demo.frame"])
 VALID = dict(ENTRY, uses=["demo.geometry", "demo.style"])
 CODE = r"""
 #include "Cutrans.h"
 CTV ct_service(CT *c, CTV input) {
-    if (c->abi != 46 || c->abi != CT_ABI_VERSION) return c->fail(c, "WrongAbi");
+    if (c->abi != 49 || c->abi != CT_ABI_VERSION) return c->fail(c, "WrongAbi");
     return input;
 }
 """
 
 
 def invalid():
-    yield dict(VALID, abi=45), "abi", "WrongAbi"
+    yield dict(VALID, abi=48), "abi", "WrongAbi"
     yield dict(VALID, services=[]), "services", "EmptyServices"
     yield dict(VALID, services=["demo.panel", "demo.panel"]), "services[1]", "DuplicateName"
     yield dict(VALID, services=["demo.panel", "!"]), "services[1]", "InvalidName"

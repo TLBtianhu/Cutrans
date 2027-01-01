@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Cutrans 0.46</string>
-  <key>CFBundleDisplayName</key><string>Cutrans 0.46</string>
+  <key>CFBundleName</key><string>Cutrans 0.49</string>
+  <key>CFBundleDisplayName</key><string>Cutrans 0.49</string>
   <key>CFBundleExecutable</key><string>cutrans</string>
-  <key>CFBundleIdentifier</key><string>app.cutrans.studio46.b@BUILD@</string>
+  <key>CFBundleIdentifier</key><string>app.cutrans.studio49.b@BUILD@</string>
   <key>CFBundleIconFile</key><string>Cutrans.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>@VERSION@</string>

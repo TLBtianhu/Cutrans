@@ -138,7 +138,7 @@ def check_pcm(client, ref, values, rate):
 
 def main(release, root, proof):
     sdk = release / "SDK"
-    tools = release / "Cutrans 0.46.app/Contents/MacOS"
+    tools = release / "Cutrans 0.49.app/Contents/MacOS"
     sys.path.insert(0, str(sdk))
     from client import install_services, Client
 

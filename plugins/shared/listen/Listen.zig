@@ -19,11 +19,12 @@ pub const Options = extern struct {
 pub const Study = *const fn (*ct.CT, [*]const f32, usize, *const Options) callconv(.c) ct.Value;
 pub const Pitch = *const fn ([*]const f32, usize, f32, f32, f32, u32, [*]f32, [*]f32, usize) callconv(.c) usize;
 
-pub fn study(c: ct.Call) ?Study {
-    return @ptrCast(@alignCast(c.symbol("ct.listen", "ct_listen_study") orelse return null));
+pub fn study(c: ct.Call) ?ct.Binding {
+    return c.bind("ct.listen", "ct_listen_study");
 }
 pub fn pitch(c: ct.Call) ?Pitch {
-    return @ptrCast(@alignCast(c.symbol("ct.listen", "ct_listen_pitch") orelse return null));
+    const entry = c.bind("ct.listen", "ct_listen_pitch") orelse return null;
+    return entry.function(Pitch);
 }
 
 pub const rate = 48000;

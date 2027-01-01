@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "pair.ink",
   "title": "双色校样",
   "formats": { "pair.color": { "present": "value" } },

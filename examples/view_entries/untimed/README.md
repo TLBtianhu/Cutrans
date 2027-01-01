@@ -10,10 +10,10 @@
 
 ## 复验
 
-推荐使用构建 109，在仓库根目录、已登记的开发任务中运行。将示例中的 `untimed42` 换成当前任务名。最后一个参数指向含 SDK、应用和 Plugins 的完整冻结目录。脚本使用临时空用户，结束时清理缓存、CTI 和用户目录。它只用发行目录内提供的 SDK、签名程序与入口服务。
+推荐使用构建 116，在仓库根目录、已登记的开发任务中运行。将示例中的 `untimed42` 换成当前任务名。最后一个参数指向含 SDK、应用和 Plugins 的完整冻结目录。脚本使用临时空用户，结束时清理缓存、CTI 和用户目录。它只用发行目录内提供的 SDK、签名程序与入口服务。
 
 ```sh
-d="$PWD/out/releases/Cutrans 0.46 · 构建 109"
+d="$PWD/out/releases/Cutrans 0.49 · 构建 116"
 python3 -B tools/dev_task.py run untimed42 -- python3 -B examples/view_entries/untimed/verify.py "$d"
 ```
 

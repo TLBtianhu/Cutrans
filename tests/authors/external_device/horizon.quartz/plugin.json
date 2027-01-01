@@ -1,0 +1,16 @@
+{
+  "abi": 49,
+  "name": "horizon.quartz",
+  "title": "海岸线 · 位图池",
+  "frameworks": ["CoreGraphics"],
+  "formats": {
+    "horizon.print": {
+      "present": "image",
+      "request": {"type": "object", "fields": {
+        "width": {"type":"integer", "min":1, "default":512},
+        "height": {"type":"integer", "min":1, "default":256},
+        "probeMs": {"type":"integer", "min":0, "max":8000, "default":0}
+      }}
+    }
+  }
+}

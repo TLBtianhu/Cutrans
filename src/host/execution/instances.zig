@@ -20,6 +20,10 @@ pub const Pin = struct {
     // may read atomic installation flags but must never take a session lock.
     source: ?*const anyopaque = null,
     valid: ?*const fn (*const anyopaque) bool = null,
+
+    fn check(pin: Pin) Failure!void {
+        if (pin.valid) |valid| if (!valid(pin.source orelse return error.Invalid)) return error.Unavailable;
+    }
 };
 
 pub const Create = *const fn (?*anyopaque, *memory.Memory) callconv(.c) ?*anyopaque;
@@ -32,11 +36,19 @@ pub const Cancellation = struct {
     user: *anyopaque,
     cancel: ?*const std.atomic.Value(bool) = null,
     stopped: ?*const fn (*anyopaque) bool = null,
+    // The synchronous caller's own result. Never retained by an Entry.
+    observed: ?*const ?anyerror = null,
 
     pub fn cancelled(self: Cancellation) bool {
         if (self.cancel) |flag| if (flag.load(.acquire)) return true;
         if (self.stopped) |check| return check(self.user);
         return false;
+    }
+
+    fn observedCancellation(self: Cancellation) bool {
+        const result = self.observed orelse return false;
+        const failure = result.* orelse return false;
+        return failure == error.Cancelled;
     }
 
     fn checkUnlocked(self: Cancellation) bool {
@@ -46,6 +58,8 @@ pub const Cancellation = struct {
     }
 };
 
+pub const Status = enum(u32) { ok, budget, cancelled, failed, invalid, unavailable };
+
 pub const Spec = struct {
     provider: Str,
     digest: Str,
@@ -54,6 +68,7 @@ pub const Spec = struct {
     mode: u32 = 0,
     hint_bytes: usize = 0,
     shrink: ?Shrink = null,
+    status: ?*u32 = null,
     // Individual package digests for retirement. Matching uses digest,
     // the content identity of the whole provider dependency graph.
     packages: []const [64]u8 = &.{},
@@ -107,6 +122,8 @@ pub const Stats = struct {
 };
 
 const Entry = struct {
+    const State = enum { creating, active, idle, shrinking, destroying, failed };
+    instance: usize,
     spec: Spec,
     identity: Str,
     owner: memory.Owner = .{},
@@ -117,26 +134,33 @@ const Entry = struct {
     pin: Pin,
     destroy: Destroy,
     object: ?*anyopaque = null,
-    state: enum { creating, active, idle, shrinking, destroying, failed } = .creating,
+    state: State = .creating,
     pending_shrink: bool = false,
+    build_over_budget: bool = false,
+    pool: ?memory.PoolSample = null,
+    idle_shrink: bool = false,
     reductions: ShrinkReport = .{},
     retired: bool = false,
     leases: usize = 0,
     last_use: u64 = 0,
     ready: std.Io.Condition = .init,
     waiters: usize = 0,
-    next_drop: ?*Entry = null,
+    awaiting_builder: bool = false,
+    pending_trim: u64 = 0,
 
-    fn reserve(spec: Spec, pin: Pin, destroy: Destroy) !*Entry {
+    fn reserve(spec: Spec) !*Entry {
+        if (last_instance == std.math.maxInt(u53)) return error.InstanceIdsExhausted;
         const e = try heap.create(Entry);
         errdefer heap.destroy(e);
         const bytes = try std.mem.concat(heap, u8, &.{ spec.provider, spec.digest, spec.kind, spec.key });
-        e.* = .{ .spec = spec, .identity = bytes, .pin = pin, .destroy = destroy };
+        e.* = .{ .instance = last_instance + 1, .spec = spec, .identity = bytes, .pin = undefined, .destroy = undefined };
+        // Status belongs to the current caller, including on a shared hit.
+        e.spec.status = null;
         errdefer heap.free(bytes);
         e.spec.packages = try heap.dupe([64]u8, spec.packages);
-        e.pin.source = null;
-        e.pin.valid = null;
-        e.owner.hooks = .{ .context = e, .claim = charge, .refund = refund };
+        e.owner.hooks = .{ .context = e, .claim = charge, .refund = refund, .report = reportPool };
+        e.owner.ledger = &ledger;
+        e.owner.state_bytes = &totals.creatingBytes;
         e.api = e.owner.api();
         var offset: usize = 0;
         inline for (.{ "provider", "digest", "kind", "key" }) |name| {
@@ -146,17 +170,44 @@ const Entry = struct {
         }
         entries[count] = e;
         count += 1;
+        totals.creating += 1;
+        last_instance = e.instance;
         return e;
+    }
+
+    // The registry mutex excludes concurrent changes to owner.totals and
+    // state_bytes. Move a live object as a unit, including when a waiter
+    // takes over or a worker is allocating in the background.
+    fn transition(e: *Entry, next: State) void {
+        if (e.state == next) return;
+        switch (e.state) {
+            .failed => unreachable,
+            inline else => |state| @field(totals, @tagName(state)) -= 1,
+        }
+        const bytes = e.owner.totals.bytes;
+        e.owner.state_bytes.* -= bytes;
+        e.state = next;
+        switch (next) {
+            .failed => unreachable,
+            inline else => |state| {
+                @field(totals, @tagName(state)) += 1;
+                e.owner.state_bytes = &@field(totals, @tagName(state) ++ "Bytes");
+                e.owner.state_bytes.* += bytes;
+            },
+        }
     }
 
     fn remove(e: *Entry) void {
         const i = std.mem.findScalar(*Entry, entries[0..count], e).?;
-        // Live entries contribute denials directly to each snapshot.
-        // Keep their final total once the owner leaves the registry.
-        totals.allocationDenied +|= e.owner.stats().denied;
+        switch (e.state) {
+            .creating => totals.creating -= 1,
+            .destroying => totals.destroying -= 1,
+            else => unreachable,
+        }
         count -= 1;
-        entries[i] = entries[count];
-        std.debug.assert(e.charged == 0);
+        // Preserve creation order so a continuation survives removals.
+        std.mem.copyForwards(*Entry, entries[i..count], entries[i + 1 ..][0 .. count - i]);
+        std.debug.assert(e.charged == 0 and e.owner.totals.bytes == 0);
     }
 
     fn free(e: *Entry) void {
@@ -171,11 +222,11 @@ const Entry = struct {
         const e: *Entry = @ptrCast(@alignCast(ptr));
         lock();
         defer unlock();
-        if (bytes > totals.budgetBytes) return false;
+        if (bytes > totals.budgetBytes) return e.budgetDenied();
         while (!budget.claim(bytes, totals.budgetBytes)) {
             if (e.state == .destroying or e.state == .shrinking) return false;
             const deficit = budget.bytes() - (totals.budgetBytes - bytes);
-            evict(victim(deficit, e) orelse return false);
+            evict(victim(deficit, e) orelse return e.budgetDenied());
         }
         e.charged += bytes;
         // A pooled object may have its own worker growing a cache while no
@@ -184,12 +235,42 @@ const Entry = struct {
         return true;
     }
 
+    // This is the exact allocator that failed. A denial elsewhere, an
+    // invalid request or an OS allocation failure cannot set this flag.
+    fn budgetDenied(e: *Entry) bool {
+        if (e.state == .creating) e.build_over_budget = true;
+        return false;
+    }
+
+    fn buildFailure(e: *const Entry) Failure {
+        return if (e.build_over_budget) error.Budget else error.Failed;
+    }
+
     fn refund(ptr: *anyopaque, bytes: usize) void {
         const e: *Entry = @ptrCast(@alignCast(ptr));
         lock();
         defer unlock();
         e.charged -= bytes;
         budget.refund(bytes);
+    }
+
+    // This sample may describe the very same pages as one or more charged
+    // instances. Publish it coherently without counting any of them twice.
+    fn reportPool(ptr: *anyopaque, sample: memory.PoolSample) void {
+        const e: *Entry = @ptrCast(@alignCast(ptr));
+        lock();
+        defer unlock();
+        const prior = if (e.pool) |p| p.reports else 0;
+        e.pool = sample;
+        e.pool.?.reports = prior +| 1;
+        if (e.idleDeadline() != null) schedule(e);
+    }
+
+    fn idleDeadline(e: *const Entry) ?u64 {
+        if (e.state != .idle or e.retired or e.pending_trim != 0 or !e.idle_shrink) return null;
+        const sample = e.pool orelse return null;
+        if (sample.idleDelayMs == 0 or sample.reclaimableBytes == 0) return null;
+        return e.last_use +| @as(u64, sample.idleDelayMs) * std.time.ns_per_ms;
     }
 
     // Calls into the plugin, final frees and pin release may reenter the
@@ -209,13 +290,21 @@ const Entry = struct {
         e.free();
     }
 
-    fn create(e: *Entry, arg: ?*anyopaque, build: Create) ?Lease {
+    // Only the queue survives a cancelled constructor. Bind the current
+    // caller's code and callbacks before leaving the registry lock.
+    fn create(e: *Entry, spec: Spec, pin: Pin, arg: ?*anyopaque, build: Create, destroy: Destroy, cancellation: ?Cancellation) Attempt {
+        e.awaiting_builder = false;
+        e.pin = .{ .context = pin.context, .retain = pin.retain, .release = pin.release };
+        e.spec.shrink = spec.shrink;
+        e.spec.hint_bytes = spec.hint_bytes;
+        e.destroy = destroy;
         unlock();
         in_callback = true;
         e.pin.retain(e.pin.context);
         const started = now();
         const object = build(arg, e.api);
         const elapsed = now() -| started;
+        const abandoned = object == null and cancellation != null and cancellation.?.observedCancellation();
         if (object == null) {
             e.owner.deinit();
             e.pin.release(e.pin.context);
@@ -224,13 +313,25 @@ const Entry = struct {
         lock();
 
         if (object == null) {
-            totals.failures +|= 1;
-            // A later request can retry immediately. Existing followers
-            // observe this attempt's failure and own its condition until then.
+            if (abandoned) totals.cancelled +|= 1 else totals.failures +|= 1;
+            // Keep the queue registered across the gap. A reader may be
+            // checking cancellation outside the lock during the entire next
+            // construction and must still receive its result or failure.
+            if (abandoned and e.waiters != 0) {
+                e.awaiting_builder = true;
+                e.build_over_budget = false;
+                e.pool = null;
+                e.pin = undefined;
+                e.destroy = undefined;
+                e.spec.shrink = null;
+                e.ready.broadcast(sync);
+                return error.Cancelled;
+            }
             e.remove();
             e.state = .failed;
+            const reason = if (abandoned) error.Cancelled else e.buildFailure();
             if (e.waiters == 0) e.free() else e.ready.broadcast(sync);
-            return null;
+            return reason;
         }
         e.create_ns = elapsed;
         e.object = object;
@@ -242,8 +343,10 @@ const Entry = struct {
     fn publish(e: *Entry, creator: usize) void {
         // Reserve all followers' leases before publishing, even if the
         // initiator returns immediately and another thread trims the pool.
-        e.state = .active;
+        e.transition(.active);
+        e.pending_trim = 0;
         e.leases = creator + e.waiters;
+        totals.leases += e.leases;
         e.hits +|= e.waiters;
         totals.hits +|= e.waiters;
         e.ready.broadcast(sync);
@@ -255,32 +358,43 @@ const Entry = struct {
 
     fn reduce(e: *Entry) usize {
         std.debug.assert(e.state == .idle and !e.retired and e.leases == 0);
-        e.state = .shrinking;
-        const before = e.owner.stats().bytes;
+        // A pressure pass and an idle timer can race to the same object.
+        // Do not re-arm the timer until a new lease has been returned.
+        e.pending_shrink = false;
+        e.idle_shrink = false;
+        e.transition(.shrinking);
+        const before = e.owner.totals.bytes;
         unlock();
         in_callback = true;
         e.spec.shrink.?(e.object, e.api);
         in_callback = false;
         lock();
-        const reduced = before -| e.owner.stats().bytes;
+        const reduced = before -| e.owner.totals.bytes;
         e.reductions.count +|= 1;
         e.reductions.bytes +|= reduced;
         totals.shrinks +|= 1;
         totals.shrinkBytes +|= reduced;
         if (e.waiters != 0) {
             e.publish(0);
-        } else if (e.retired or sessions == 0 or system_critical) {
-            e.state = .destroying;
+        } else if (e.retired or e.pending_trim != 0 or sessions == 0 or system_critical) {
+            e.transition(.destroying);
             e.dispose();
         } else {
             // Maintenance is not a new use. Keep the old idle deadline.
-            e.state = .idle;
+            e.transition(.idle);
             if (budget.bytes() > keep_idle) schedule(null);
         }
         return reduced;
     }
 
-    fn borrow(e: *Entry, cancellation: ?Cancellation) ?Lease {
+    fn leaveHandoff(e: *Entry) void {
+        if (!e.awaiting_builder or e.waiters != 0) return;
+        e.remove();
+        e.free();
+    }
+
+    // null elects this caller to construct on the existing queue.
+    fn borrow(e: *Entry, cancellation: ?Cancellation) Failure!?Lease {
         e.pending_shrink = false;
         if (e.preparing()) {
             totals.waits +|= 1;
@@ -288,34 +402,42 @@ const Entry = struct {
             defer totals.waiting -= 1;
             e.waiters += 1;
             while (e.preparing()) {
-                const signal = cancellation orelse {
-                    e.ready.waitUncancelable(sync, &mutex);
-                    continue;
-                };
-                // Cancellation flags have no notification hook. Poll only
-                // these waiters. The registration protects the entry while
-                // checking subscribers outside the instance lock.
-                e.ready.waitTimeout(sync, &mutex, .{ .duration = .{
-                    .clock = .awake,
-                    .raw = .fromMilliseconds(10),
-                } }) catch {};
+                if (!e.awaiting_builder) {
+                    if (cancellation == null) {
+                        e.ready.waitUncancelable(sync, &ledger.mutex);
+                        continue;
+                    }
+                    // Cancellation flags have no notification hook. Poll only
+                    // these waiters and keep their registration throughout.
+                    e.ready.waitTimeout(sync, &ledger.mutex, .{ .duration = .{
+                        .clock = .awake,
+                        .raw = .fromMilliseconds(10),
+                    } }) catch {};
+                    if (!e.preparing()) break;
+                }
+                const stopped = if (cancellation) |signal| signal.checkUnlocked() else false;
+                // A completed operation has already reserved our lease.
                 if (!e.preparing()) break;
-                if (signal.checkUnlocked() and e.preparing()) {
+                if (stopped) {
                     totals.cancelled +|= 1;
                     e.waiters -= 1;
-                    return null;
+                    e.leaveHandoff();
+                    return error.Cancelled;
                 }
-                // Completion during the unlocked check already reserved our
-                // lease. The caller will return it if cancellation won.
+                if (e.awaiting_builder) break;
             }
             e.waiters -= 1;
+            if (e.awaiting_builder) return null;
             if (e.state == .failed) {
+                const reason = e.buildFailure();
                 if (e.waiters == 0) e.free();
-                return null;
+                return reason;
             }
         } else {
-            e.state = .active;
+            e.transition(.active);
+            e.pending_trim = 0;
             e.leases += 1;
+            totals.leases += 1;
             e.hits +|= 1;
             totals.hits +|= 1;
         }
@@ -333,14 +455,16 @@ pub const Lease = struct {
         const e = lease.entry;
         std.debug.assert(e.state == .active and e.leases > 0);
         e.leases -= 1;
+        totals.leases -= 1;
         if (e.leases != 0) return;
         if (e.retired or sessions == 0 or system_critical) {
-            e.state = .destroying;
+            e.transition(.destroying);
             e.dispose();
         } else {
-            e.state = .idle;
+            e.transition(.idle);
             e.last_use = now();
-            if (budget.bytes() > keep_idle) schedule(null);
+            e.idle_shrink = e.spec.shrink != null;
+            if (budget.bytes() > keep_idle or e.idleDeadline() != null) schedule(null);
         }
     }
 };
@@ -349,15 +473,17 @@ pub const Lease = struct {
 var budget: memory.Budget = .{};
 var entries: [limit]*Entry = undefined;
 var count: usize = 0;
+var last_instance: usize = 0;
 var sessions: usize = 0;
 var totals: Stats = .{};
-var mutex: std.Io.Mutex = .init;
+var ledger: memory.Ledger = .{};
 threadlocal var in_callback = false;
 var configured = false;
 var worker: ?std.Thread = null;
 var generation: u64 = 0;
 var changed: std.Io.Condition = .init;
 var pressure_pass = false;
+var trim_round: u64 = 0;
 var system_critical = false;
 
 fn option(name: [*:0]const u8, fallback: usize) usize {
@@ -377,20 +503,37 @@ fn configure() void {
 }
 
 fn lock() void {
-    mutex.lockUncancelable(sync);
+    ledger.mutex.lockUncancelable(sync);
     configure();
 }
 fn unlock() void {
-    mutex.unlock(sync);
+    ledger.mutex.unlock(sync);
 }
 
-fn reject() ?Lease {
+const Failure = error{ Budget, Cancelled, Failed, Invalid, Unavailable };
+const Attempt = Failure!Lease;
+
+fn reject(reason: Failure) Failure {
     totals.rejected +|= 1;
-    return null;
+    return reason;
+}
+
+fn deliver(spec: Spec, result: Attempt) ?Lease {
+    if (spec.status) |status| {
+        const outcome: Status = if (result) |_| .ok else |err| switch (err) {
+            error.Budget => .budget,
+            error.Cancelled => .cancelled,
+            error.Failed => .failed,
+            error.Invalid => .invalid,
+            error.Unavailable => .unavailable,
+        };
+        status.* = @backingInt(outcome);
+    }
+    return result catch null;
 }
 
 pub fn acquire(spec: Spec, pin: Pin, arg: ?*anyopaque, create: Create, destroy: Destroy) ?Lease {
-    return claim(spec, pin, arg, create, destroy, null);
+    return deliver(spec, claim(spec, pin, arg, create, destroy, null));
 }
 
 pub fn acquireCancelable(spec: Spec, pin: Pin, arg: ?*anyopaque, create: Create, destroy: Destroy, signal: Cancellation) ?Lease {
@@ -400,47 +543,61 @@ pub fn acquireCancelable(spec: Spec, pin: Pin, arg: ?*anyopaque, create: Create,
         defer unlock();
         totals.requests +|= 1;
         totals.cancelled +|= 1;
-        return null;
+        return deliver(spec, error.Cancelled);
     }
-    const lease = claim(spec, pin, arg, create, destroy, signal) orelse return null;
-    if (!signal.cancelled()) return lease;
+    const lease = claim(spec, pin, arg, create, destroy, signal) catch |err| return deliver(spec, err);
+    if (!signal.cancelled()) return deliver(spec, lease);
     // A synchronous builder must still publish to peers that need its
     // result. Only this caller's lease ends on cancellation.
     lock();
     totals.cancelled +|= 1;
     unlock();
     lease.release();
-    return null;
+    return deliver(spec, error.Cancelled);
 }
 
-fn claim(spec: Spec, pin: Pin, arg: ?*anyopaque, create: Create, destroy: Destroy, cancellation: ?Cancellation) ?Lease {
+fn claim(spec: Spec, pin: Pin, arg: ?*anyopaque, create: Create, destroy: Destroy, cancellation: ?Cancellation) Attempt {
     lock();
     defer unlock();
     totals.requests +|= 1;
     // Never wait for a peer's initializer while in another plugin callback,
     // even for different providers. Two workers could be building a cycle.
-    if (in_callback or !spec.valid() or totals.budgetBytes == 0) return reject();
+    if (in_callback or !spec.valid()) return reject(error.Invalid);
+    if (totals.budgetBytes == 0) return reject(error.Budget);
 
     while (true) {
-        if (pin.valid) |valid| if (!valid(pin.source orelse return reject())) return reject();
+        pin.check() catch |err| return reject(err);
         for (entries[0..count]) |e| {
             if (e.retired or !spec.matches(e.spec)) continue;
-            if (e.state == .idle) return e.borrow(cancellation);
-            if (spec.mode == 0) {
-                if (e.state == .destroying) return reject();
-                return e.borrow(cancellation);
+            if (spec.mode != 0 and e.state != .idle) continue;
+            if (e.state == .destroying) return reject(error.Unavailable);
+            if (try e.borrow(cancellation)) |lease| return lease;
+            // No lock gap between a successful election and rebinding. A
+            // retired provider or an invalid requester cannot revive a key.
+            if (e.retired or spec.hint_bytes > totals.budgetBytes) {
+                const reason: Failure = if (e.retired) error.Unavailable else error.Budget;
+                e.leaveHandoff();
+                return reject(reason);
             }
+            pin.check() catch |err| {
+                e.leaveHandoff();
+                return reject(err);
+            };
+            return e.create(spec, pin, arg, create, destroy, cancellation);
+        } else {
+            // A hint is neither a reservation nor an argument to matching.
+            if (spec.hint_bytes > totals.budgetBytes) return reject(error.Budget);
+            if (count < limit) {
+                const e = Entry.reserve(spec) catch return reject(error.Unavailable);
+                return e.create(spec, pin, arg, create, destroy, cancellation);
+            }
+            evict(victim(0, null) orelse return reject(error.Unavailable));
         }
-        // A hint is neither a reservation nor an argument to matching.
-        if (spec.hint_bytes > totals.budgetBytes) return reject();
-        if (count < limit) {
-            const e = Entry.reserve(spec, pin, destroy) catch return reject();
-            return e.create(arg, create);
-        }
-        evict(victim(0, null) orelse return reject());
+        // After an eviction, do not keep pointers
+        // into the previous scan while consulting the caller's subscribers.
         if (cancellation) |signal| if (signal.checkUnlocked()) {
             totals.cancelled +|= 1;
-            return null;
+            return error.Cancelled;
         };
         // Other callers could have claimed the key or space during disposal.
     }
@@ -479,7 +636,7 @@ fn now() u64 {
     return @intCast(std.Io.Timestamp.now(sync, .awake).toNanoseconds());
 }
 
-/// The background worker exists only after a large working set is returned.
+/// Both global retention and provider-chosen idle delays use one worker.
 /// It sleeps until a real deadline or a change, never polls or calls create.
 fn schedule(allocating: ?*Entry) void {
     if (worker == null) {
@@ -499,20 +656,41 @@ fn maintain(owner: u64) void {
     lock();
     defer unlock();
     while (owner == generation) {
-        const e = excess() orelse {
-            changed.waitUncancelable(sync, &mutex);
+        const action = nextMaintenance() orelse {
+            changed.waitUncancelable(sync, &ledger.mutex);
             continue;
         };
-        const remaining = totals.idleMs * std.time.ns_per_ms -| (now() -| e.last_use);
+        const remaining = action.deadline -| now();
         if (remaining == 0) {
-            evict(e);
+            if (action.shrink) {
+                _ = action.entry.reduce();
+            } else {
+                evict(action.entry);
+            }
         } else {
-            changed.waitTimeout(sync, &mutex, .{ .duration = .{
+            changed.waitTimeout(sync, &ledger.mutex, .{ .duration = .{
                 .clock = .awake,
                 .raw = .fromNanoseconds(remaining),
             } }) catch {};
         }
     }
+}
+
+const Maintenance = struct { entry: *Entry, deadline: u64, shrink: bool };
+
+fn nextMaintenance() ?Maintenance {
+    var next: ?Maintenance = null;
+    if (excess()) |e| next = .{
+        .entry = e,
+        .deadline = e.last_use +| totals.idleMs * std.time.ns_per_ms,
+        .shrink = false,
+    };
+    for (entries[0..count]) |e| {
+        const deadline = e.idleDeadline() orelse continue;
+        if (next == null or deadline < next.?.deadline)
+            next = .{ .entry = e, .deadline = deadline, .shrink = true };
+    }
+    return next;
 }
 
 // Favor entries that saved expensive work repeatedly, per retained byte.
@@ -558,7 +736,7 @@ fn excess() ?*Entry {
 
 fn evict(e: *Entry) void {
     totals.evictions +|= 1;
-    e.state = .destroying;
+    e.transition(.destroying);
     e.dispose();
 }
 
@@ -577,11 +755,10 @@ pub fn shrinkReport() ShrinkReport {
     pressure_pass = true;
     defer pressure_pass = false;
     for (entries[0..count]) |e|
-        e.pending_shrink = e.state == .idle and !e.retired and e.spec.shrink != null;
+        e.pending_shrink = e.state == .idle and !e.retired and e.pending_trim == 0 and e.spec.shrink != null;
 
-    // Entry.remove moves the tail into a lower slot. Walking backwards
-    // keeps every unvisited candidate in the remaining prefix, even when
-    // other threads retire entries while a callback runs.
+    // Walking backwards keeps every unvisited candidate in the remaining
+    // prefix, even if another thread removes earlier rows in a callback.
     var pass: ShrinkReport = .{};
     var remaining = count;
     while (remaining != 0) {
@@ -630,20 +807,27 @@ pub fn collectRetired() usize {
 }
 
 fn collect(only_retired: bool) usize {
-    var pending: ?*Entry = null;
-    var n: usize = 0;
+    // A scan owns only a mark. Borrowing cancels it, and another scan
+    // may take it over. Do not pin a later object behind a slow destructor.
+    trim_round +%= 1;
+    if (trim_round == 0) trim_round = 1;
+    const pass = trim_round;
     for (entries[0..count]) |e| {
-        // An explicit full trim racing with a shrink takes precedence.
-        // Let the callback and previously reserved readers finish first.
-        if (e.state == .shrinking and !only_retired) e.retired = true;
-        if (e.state != .idle or (only_retired and !e.retired)) continue;
-        e.state = .destroying;
-        e.next_drop = pending;
-        pending = e;
-        n += 1;
+        if (only_retired and !e.retired) continue;
+        if (e.state != .idle and e.state != .shrinking) continue;
+        e.pending_trim = pass;
+        e.pending_shrink = false;
     }
-    while (pending) |e| {
-        pending = e.next_drop;
+    // Like shrinkReport, scan backwards after every unlocked callback.
+    var remaining = count;
+    var n: usize = 0;
+    while (remaining != 0) {
+        remaining -= 1;
+        if (remaining >= count) continue;
+        const e = entries[remaining];
+        if (e.pending_trim != pass or e.state != .idle) continue;
+        e.transition(.destroying);
+        n += 1;
         e.dispose();
     }
     return n;
@@ -651,97 +835,151 @@ fn collect(only_retired: bool) usize {
 
 const categories = .{ "bytes", "managedBytes", "knownBytes", "estimatedBytes", "unknownCount" };
 
-// Read each owner once, so the totals and the diagnostic rows always agree.
-fn account(out: *Stats, e: *Entry, usage: memory.Stats) void {
-    inline for (categories) |field| @field(out, field) +|= @field(usage, field);
-    out.allocationDenied +|= usage.denied;
-    switch (e.state) {
-        .creating => {
-            out.creating += 1;
-            out.creatingBytes += usage.bytes;
-        },
-        .shrinking => {
-            out.shrinking += 1;
-            out.shrinkingBytes += usage.bytes;
-        },
-        .destroying => {
-            out.destroying += 1;
-            out.destroyingBytes += usage.bytes;
-        },
-        .failed => unreachable,
-        .active => {
-            out.active += 1;
-            out.leases += e.leases;
-            out.activeBytes += usage.bytes;
-        },
-        .idle => {
-            out.idle += 1;
-            out.idleBytes += usage.bytes;
-        },
-    }
+fn statsLocked() Stats {
+    var out = totals;
+    out.peakBytes = budget.peakBytes();
+    inline for (categories) |field| @field(out, field) = @field(ledger.totals, field);
+    out.allocationDenied = ledger.totals.denied;
+    return out;
 }
 
 pub fn stats() Stats {
     lock();
     defer unlock();
-    var out = totals;
-    out.peakBytes = budget.peakBytes();
-    for (entries[0..count]) |e| account(&out, e, e.owner.stats());
-    return out;
+    return statsLocked();
 }
 
 fn number(n: usize) V {
     return .{ .integer = @intCast(@min(n, std.math.maxInt(i64))) };
 }
 
-fn memoryReport(a: std.mem.Allocator, info: memory.Stats) !V {
+fn memoryReport(a: std.mem.Allocator, info: anytype) !V {
     var row: V = .{ .object = .empty };
-    inline for (@typeInfo(memory.Stats).@"struct".field_names) |field| {
+    const fields = @typeInfo(@TypeOf(info)).@"struct".field_names;
+    try row.object.ensureTotalCapacity(a, fields.len);
+    inline for (fields) |field| {
         try row.object.put(a, field, number(@field(info, field)));
     }
     return row;
 }
 
-/// Copy all names under the same lock as the counters. Keys may contain
-/// private binary data and are deliberately absent from diagnostics.
-pub fn report(a: std.mem.Allocator) !V {
-    lock();
-    defer unlock();
-    var info = totals;
-    info.peakBytes = budget.peakBytes();
-    var result: V = .{ .object = .empty };
-    // Transfers from an instance or a call to detached storage must be
-    // visible exactly once in this report. Hold owner locks only for copying.
-    var owners: [limit]*memory.Owner = undefined;
-    for (entries[0..count], 0..) |e, i| owners[i] = &e.owner;
-    const usage_rows = try a.alloc(memory.Stats, count);
-    defer a.free(usage_rows);
-    const snapshot = memory.snapshot(owners[0..count], usage_rows);
-    var rows = try std.json.Array.initCapacity(a, count);
-    for (entries[0..count], usage_rows) |e, usage| {
+pub const Page = struct {
+    provider: ?Str = null,
+    instance: ?usize = null,
+    after: usize = 0,
+    size: usize = limit,
+
+    fn matches(page: Page, e: *const Entry) bool {
+        if (page.instance) |id| if (id != e.instance) return false;
+        if (page.provider) |name| if (!std.mem.eql(u8, name, e.spec.provider)) return false;
+        return true;
+    }
+};
+
+// A row must survive concurrent trim and unload. Copy only public identity
+// bytes, never a private key, a plugin pointer or an owning registry entry.
+const Row = struct {
+    instance: usize,
+    provider: Str,
+    digest: Str,
+    kind: Str,
+    mode: Str,
+    usage: memory.Stats,
+    create_ns: u64,
+    hits: usize,
+    leases: usize,
+    can_shrink: bool,
+    reductions: ShrinkReport,
+    state: Entry.State,
+    pool: ?memory.PoolSample,
+
+    fn copy(a: std.mem.Allocator, e: *const Entry) !Row {
+        const spec = e.spec;
+        const first = spec.provider.len;
+        const second = first + spec.digest.len;
+        const names = try a.dupe(u8, e.identity[0 .. second + spec.kind.len]);
+        return .{
+            .instance = e.instance,
+            .provider = names[0..first],
+            .digest = names[first..second],
+            .kind = names[second..],
+            .mode = if (spec.mode == 0) "shared" else "exclusive",
+            .usage = e.owner.totals,
+            .create_ns = e.create_ns,
+            .hits = e.hits,
+            .leases = e.leases,
+            .can_shrink = spec.shrink != null,
+            .reductions = e.reductions,
+            .state = e.state,
+            .pool = e.pool,
+        };
+    }
+
+    fn json(e: Row, a: std.mem.Allocator) !V {
         var row: V = .{ .object = .empty };
-        try row.object.put(a, "provider", .{ .string = try a.dupe(u8, e.spec.provider) });
-        try row.object.put(a, "digest", .{ .string = try a.dupe(u8, e.spec.digest) });
-        try row.object.put(a, "kind", .{ .string = try a.dupe(u8, e.spec.kind) });
-        try row.object.put(a, "mode", .{ .string = if (e.spec.mode == 0) "shared" else "exclusive" });
-        account(&info, e, usage);
-        inline for (categories) |field| try row.object.put(a, field, number(@field(usage, field)));
+        try row.object.ensureTotalCapacity(a, categories.len + 14);
+        try row.object.put(a, "instance", number(e.instance));
+        inline for (.{ "provider", "digest", "kind", "mode" }) |field|
+            try row.object.put(a, field, .{ .string = @field(e, field) });
+        inline for (categories) |field| try row.object.put(a, field, number(@field(e.usage, field)));
         try row.object.put(a, "createNs", number(e.create_ns));
         try row.object.put(a, "hits", number(e.hits));
         try row.object.put(a, "leases", number(e.leases));
-        try row.object.put(a, "canShrink", .{ .bool = e.spec.shrink != null });
+        try row.object.put(a, "canShrink", .{ .bool = e.can_shrink });
         try row.object.put(a, "shrinks", number(e.reductions.count));
         try row.object.put(a, "shrinkBytes", number(e.reductions.bytes));
-        try row.object.put(a, "allocationDenied", number(usage.denied));
+        try row.object.put(a, "allocationDenied", number(e.usage.denied));
         try row.object.put(a, "status", .{ .string = @tagName(e.state) });
-        rows.appendAssumeCapacity(row);
+        try row.object.put(a, "pool", if (e.pool) |sample| try memoryReport(a, sample) else .null);
+        return row;
     }
-    inline for (@typeInfo(Stats).@"struct".field_names) |field| {
-        try result.object.put(a, field, number(@field(info, field)));
+};
+
+const Snapshot = struct {
+    info: Stats,
+    transient: memory.Snapshot,
+    rows: []const Row = &.{},
+    total: usize = 0,
+    offset: usize = 0,
+
+    fn capture(a: std.mem.Allocator, query: ?Page) !Snapshot {
+        lock();
+        defer unlock();
+        var result: Snapshot = .{ .info = statsLocked(), .transient = memory.snapshot() };
+        const page = query orelse return result;
+        const rows = try a.alloc(Row, @min(count, if (page.instance != null) 1 else page.size));
+        var n: usize = 0;
+        for (entries[0..count]) |e| {
+            if (!page.matches(e)) continue;
+            result.total += 1;
+            if (e.instance <= page.after) {
+                result.offset += 1;
+            } else if (n < rows.len) {
+                rows[n] = try Row.copy(a, e);
+                n += 1;
+            }
+        }
+        result.rows = rows[0..n];
+        return result;
     }
-    try result.object.put(a, "scratch", try memoryReport(a, snapshot.scratch));
-    try result.object.put(a, "detached", try memoryReport(a, snapshot.detached));
-    try result.object.put(a, "entries", .{ .array = rows });
+};
+
+/// Only the requested rows are copied while the pool is locked. JSON
+/// construction and delivery never hold up another borrow or allocation.
+pub fn report(a: std.mem.Allocator, query: ?Page) !V {
+    const snapshot = try Snapshot.capture(a, query);
+    var result = try memoryReport(a, snapshot.info);
+    try result.object.put(a, "scratch", try memoryReport(a, snapshot.transient.scratch));
+    try result.object.put(a, "detached", try memoryReport(a, snapshot.transient.detached));
+    if (query != null) {
+        var rows = try std.json.Array.initCapacity(a, snapshot.rows.len);
+        for (snapshot.rows) |row| rows.appendAssumeCapacity(try row.json(a));
+        var page = try memoryReport(a, .{ .total = snapshot.total, .offset = snapshot.offset });
+        const end = snapshot.offset + snapshot.rows.len;
+        try page.object.put(a, "nextAfter", if (end < snapshot.total) number(snapshot.rows[snapshot.rows.len - 1].instance) else .null);
+        try result.object.put(a, "entryPage", page);
+        try result.object.put(a, "entries", .{ .array = rows });
+    }
     return result;
 }
 

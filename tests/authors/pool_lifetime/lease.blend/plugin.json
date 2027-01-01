@@ -1,0 +1,14 @@
+{
+  "abi": 49, "name": "lease.blend", "title": "等量混光",
+  "requires": ["lease.srgb"], "link": ["lease.srgb"],
+  "schema": {"type": "object", "fields": {
+    "a": {"type": "integer", "title": "灰阶 A", "min": 0, "max": 65535, "default": 8192},
+    "b": {"type": "integer", "title": "灰阶 B", "min": 0, "max": 65535, "default": 49152}
+  }},
+  "formats": {"lease.blend.value": {"present": "value", "request": {"type": "object", "fields": {
+    "holdMs": {"type": "integer", "min": 0, "max": 10000, "default": 0},
+    "broken": {"type": "boolean", "default": false}
+  }}}},
+  "projection": "lease.blend.value",
+  "player": {"for": "lease.blend.value", "as": "image"}
+}

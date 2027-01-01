@@ -9,4 +9,4 @@
 | [雾港灯标](ruler/README.md) | 自绘、外部尺、独立概览。两种编辑器分别卸载重装。实测控件矩形和有效刻度区的差异 | ruler.json |
 | [分册装订](studio/README.md) | 计算包单独运行，跨环境套用模板和重绑对象，直接改文件，重启后从窄窗口点选 | studio.json |
 
-上表保留构建 100 的独立试验记录，另见当时的作者说明。本目录的源码和脚本已更新到 [0.46](../../sdk/docs/Contract.md)。复验前先注册新托管任务，按各例命令使用 `out/releases/Cutrans 0.46 · 构建 109`。直接编辑文件时，在 `entries[active]` 中找当前现场，参见 [VIEW 文档](../../sdk/docs/ViewFiles.md)。
+上表保留构建 100 的独立试验记录，另见当时的作者说明。本目录的源码和脚本已更新到 [0.49](../../sdk/docs/Contract.md)。复验前先注册新托管任务，按各例命令使用 `out/releases/Cutrans 0.49 · 构建 116`。直接编辑文件时，在 `entries[active]` 中找当前现场，参见 [VIEW 文档](../../sdk/docs/ViewFiles.md)。

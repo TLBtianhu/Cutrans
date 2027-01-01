@@ -66,7 +66,7 @@ def install(work, env, exe, packages, restrict=False):
                                                     packets=packets, restrict=restrict).splitlines()]
     require(len(replies) == len(packets), "安装回包数不符")
     for name, result in zip(packages, replies):
-        require(result.get("abi") == 46 and result.get("name") == name, f"安装失败 {name} {result}")
+        require(result.get("abi") == 49 and result.get("name") == name, f"安装失败 {name} {result}")
     available = sorted(x["name"] for x in replies[-1]["services"])
     expected = {r["name"] for r in replies[:-1] if r.get("services")}
     require(set(available) == expected, f"服务清单不符 {available}")
@@ -95,9 +95,10 @@ def mcp(work, env, exe, name, create):
                            "service.list", "service.call", "view.create", "view.list", "view.attach", "view.detach", "view.close", "view.update",
                            "view.entries", "view.store", "view.recall", "view.bind", "view.forget",
                            "view.read", "view.write", "view.patch", "view.batch", "view.save", "view.open", "view.saved", "view.flush",
-                           "view.remember", "view.resume", "runtime.resources", "runtime.trim",
+                           "view.remember", "view.resume", "runtime.resources", "runtime.trim", "runtime.prepare",
+                           "transaction", "impact", "capabilities",
                            "frame.get", "frame.targets", "frame.point", "frame.list", "frame.release", "frame.watch", "frame.show"}
-            and len(set(names)) == len(names) == 96, f"工具缺失或重名 {exe} {names}")
+            and len(set(names)) == len(names) == 102, f"工具缺失或重名 {exe} {names}")
     require(not result.get("isError"), f"创建或打开失败 {exe} {result}")
     if not create:
         require(json.loads(result["content"][0]["text"])["space"], "无法重开刚创建的环境")
@@ -119,7 +120,7 @@ def exercise(base, work):
     device = first["device"]
     require(device["state"] == "closed" and not any(device[k] for k in
             ("generation", "creates", "starts", "streams", "callbacks")), "空首页提前启动了输出设备")
-    desktop_home = home / "Library/Application Support/Cutrans-46"
+    desktop_home = home / "Library/Application Support/Cutrans-49"
     require(not list((desktop_home / "Environments").iterdir())
             and not list((desktop_home / "Packages").iterdir()), "空首页意外写入环境或插件")
     profile = home / "独立 MCP"
@@ -127,7 +128,7 @@ def exercise(base, work):
     initial = json.loads(invoke(work, env, cli, "run", "--isolated", packets=[dict(op="service.list", args={})]))
     require(initial["services"] == [], f"空宿主意外提供了已安装服务 {initial}")
     resources = json.loads(invoke(work, env, cli, "run", "--isolated", packets=[dict(op="runtime.resources", args={})]))
-    require(not resources["entries"] and not resources["requests"] and not resources["device"]["generation"],
+    require("entries" not in resources and "entryPage" not in resources and not resources["requests"] and not resources["device"]["generation"],
             "空运行时不应预热任何未使用的实例")
     require(not any(resources[k] for k in ("bytes", "knownBytes", "estimatedBytes", "unknownCount"))
             and resources["cache"]["currentBytes"] == resources["detached"]["bytes"] == resources["scratch"]["bytes"] == 0

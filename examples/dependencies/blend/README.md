@@ -20,7 +20,7 @@
 使用同一发行目录的 SDK 与应用。Python 3.9 和 Zig 0.17.1 即可，无需额外的图像库。已登记且尚未回收的任务可以在仓库根目录运行下面的命令，复跑时换成自己的任务名。
 
 ```sh
-python3 -B tools/dev_task.py run blend82 -- python3 -B examples/dependencies/blend/accept.py "out/releases/Cutrans 0.46 · 构建 109"
+python3 -B tools/dev_task.py run blend82 -- python3 -B examples/dependencies/blend/accept.py "out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 独立目录也可以直接执行 `python3 -B accept.py "发行目录"`，提前将 `CUTRANS_SCRATCH_DIR`、`CUTRANS_PROOF_DIR` 分别设为已有的临时目录和证据目录。脚本在临时目录中打包，使用两个独立用户，退出时删除临时文件。复验报告为 `blend82.json`。解码器针对本次构建返回的无过滤、每像素四字节的 PNG。

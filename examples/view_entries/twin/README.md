@@ -13,10 +13,10 @@
 
 ## 复验
 
-在仓库根目录为本轮登记独立任务，然后把配套的完整 0.46 发行目录传给脚本。目录需含 SDK、签名应用和提供 GUI、MCP 的 Plugins。本例命令中的任务名和构建目录按本次验收填写。
+在仓库根目录为本轮登记独立任务，然后把配套的完整 0.49 发行目录传给脚本。目录需含 SDK、签名应用和提供 GUI、MCP 的 Plugins。本例命令中的任务名和构建目录按本次验收填写。
 
 ```sh
-python3 -B tools/dev_task.py run twin42 -- python3 -B examples/view_entries/twin/replay.py "out/releases/Cutrans 0.46 · 构建 109"
+python3 -B tools/dev_task.py run twin42 -- python3 -B examples/view_entries/twin/replay.py "out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 脚本从空用户开始，经 SDK 的 `pack.py` 编译四个包，使用 `client.install_services` 安装桌面和 MCP 入口及其依赖。每次运行只保留 `$CUTRANS_PROOF_DIR/twin.json` 和三张桌面截图。CTI、临时用户与测试环境随临时目录一起释放。

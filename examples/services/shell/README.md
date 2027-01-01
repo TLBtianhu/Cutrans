@@ -10,7 +10,7 @@
 python3 -B tools/dev_task.py start shell87check
 python3 -B tools/dev_task.py run shell87check -- python3 -B \
   "$PWD/examples/services/shell/exercise.py" \
-  "$PWD/out/releases/Cutrans 0.46 · 构建 109"
+  "$PWD/out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 脚本只把指定的发行目录当输入。它调用其中的 SDK/pack.py，打包本目录两个包及 SDK 附带的 demo.scale 和 demo.dial。新建临时 CUTRANS_HOME，安装同批 ct.mcp、ct.png 和这四个包。启动签名的 cutrans-headless serve 后，通过 SDK/client.py 的 MCP 附加连接操作合成。窗口从同一批应用的 cutrans frontend 启动。临时包、环境和图像都在任务的 scratch 子目录，脚本退出时清理。验收记录位于任务的 proof 目录。
@@ -18,7 +18,7 @@ python3 -B tools/dev_task.py run shell87check -- python3 -B \
 要在其他已准备好的独立测试环境中手动操作，先通过 install 装好 tidal.window，需要图像时再安装 encode.png 提供者。让运行时保持打开，确认环境变量 CUTRANS_HOME 相同。把命令中的 s1 和 1 换成 open 与 create 返回的编号。
 
 ```sh
-"$PWD/out/releases/Cutrans 0.46 · 构建 109/Cutrans 0.46.app/Contents/MacOS/cutrans" frontend tidal.window s1 1
+"$PWD/out/releases/Cutrans 0.49 · 构建 116/Cutrans 0.49.app/Contents/MacOS/cutrans" frontend tidal.window s1 1
 ```
 
 ## 分工与实测

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "luma.detail",
   "title": "Luma 局部明暗",
   "description": "增强局部纹理或压低噪点，保留透明度与通道差。",

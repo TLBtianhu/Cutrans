@@ -1,0 +1,9 @@
+{
+  "abi": 49, "name": "press.cut", "title": "裁纸",
+  "requires": ["press.stock"], "projection": "press.stock",
+  "publish": {"lots": {"source": "/supply"}},
+  "schema": {"type": "object", "fields": {
+    "supply": {"type": "ref", "format": "press.stock", "required": true, "title": "原纸"},
+    "yield": {"type": "integer", "title": "每张裁出", "min": 1, "max": 64, "default": 4}
+  }}
+}

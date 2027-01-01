@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "optics.prism", "title": "三棱镜", "icon": "shape",
+  "abi": 49, "name": "optics.prism", "title": "三棱镜", "icon": "shape",
   "description": "拖动顶角，观察三束光在玻璃中的折射和全反射。为便于观察，已夸大不同波长间的折射率差。",
   "formats": {"optics.plate": {"present": "image", "request": {"type": "object", "fields": {
     "width": {"type":"integer","default":640,"min":1},

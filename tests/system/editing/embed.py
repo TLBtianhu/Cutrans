@@ -33,7 +33,7 @@ def extra_provider(sdk, work, plugins):
     # The provider knows the public target Schema but nothing about the mixer.
     extra = work / "meter"
     extra.mkdir()
-    spec = dict(abi=46, name="probe.meter", title="表头", requires=[EQUALIZER], editors={
+    spec = dict(abi=49, name="probe.meter", title="表头", requires=[EQUALIZER], editors={
         "embedded": dict(target=EQUALIZER, title="内嵌表头", primary=True, slot="processor",
                          embeddedOnly=True, schema={"type":"object","fields":{}}, **{"as":"image"})
     })
@@ -66,7 +66,7 @@ def fork_provider(sdk, work):
     """This package knows a role and a format, no effect or editor names."""
     folder = work / "fork"
     folder.mkdir()
-    spec = dict(abi=46, name="probe.fork", title="分支选择", requires=["ct.processor"],
+    spec = dict(abi=49, name="probe.fork", title="分支选择", requires=["ct.processor"],
                 formats={"probe.marker":{"present":"value"}}, projection="probe.marker",
                 schema=dict(type="object", fields={"input":dict(type="ref",required=True,
                             format="ct.processor",locate="custom",title="需要定位的输入"),

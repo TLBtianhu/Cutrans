@@ -1,0 +1,14 @@
+{
+  "abi": 49,
+  "name":"arena.cue",
+  "title":"局部调光",
+  "requires":["arena.beams"],
+  "projection":"arena.beams",
+  "publish":{"spots":{"source":"/input"}},
+  "schema":{"type":"object","fields":{
+    "input":{"type":"ref","title":"灯阵","format":"arena.beams","required":true,"locate":"identity"},
+    "spot":{"type":"member","title":"灯位","source":"/input","collection":"spots","required":true},
+    "trim":{"type":"number","min":0,"max":100,"default":100,"unit":"%","title":"保留亮度"},
+    "note":{"type":"string","default":"","title":"交接备注"}
+  }}
+}

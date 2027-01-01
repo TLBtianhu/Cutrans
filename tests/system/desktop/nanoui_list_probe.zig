@@ -55,7 +55,7 @@ const Board = struct {
 
 fn capture(a: std.mem.Allocator, values: Value) !*Snapshot {
     var document = try std.json.parseFromSliceLeaky(Value, a,
-        \\{"format":"cutrans/46","revision":1,"next":2,"assets":{},"folders":{},"packages":{},
+        \\{"format":"cutrans/49","revision":1,"next":2,"assets":{},"folders":{},"packages":{},
         \\"comps":{"1":{"id":1,"plugin":"demo.rows","title":"Sheet","values":{}}}}
     , .{});
     document.object.getPtr("comps").?.object.getPtr("1").?.object.getPtr("values").?.* = values;

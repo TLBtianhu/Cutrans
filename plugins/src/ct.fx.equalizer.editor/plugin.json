@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.equalizer.editor",
   "title": "参数均衡编辑器",
   "description": "在参数均衡中显示均衡曲线。",

@@ -40,7 +40,7 @@ int main(int argc, const char *argv[]) {
         Issue issue={0};
         void *raw=dec_index(mapped,size,Movie,&table,&encoded,&framework,&failed,&issue);
         assert(raw && !failed);
-        CT46DecodeIndex *index=(__bridge CT46DecodeIndex *)raw;
+        CT49DecodeIndex *index=(__bridge CT49DecodeIndex *)raw;
         const uint8_t *base=index.loader.bytes.bytes;
         assert(index.loader.bytes.length==size && base!=mapped);
         for (size_t i=0;i<n;++i) {

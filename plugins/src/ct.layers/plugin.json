@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"ct.layers", "title":"分层图像",
+  "abi":49, "name":"ct.layers", "title":"分层图像",
   "description":"按需选择图层、样式及区域，提供直通 RGBA8 混合函数。",
   "formats":{"ct.layers":{
     "present":"opaque",

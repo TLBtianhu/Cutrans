@@ -88,7 +88,7 @@ def memory(client):
 
 
 def meter(c, trim=False):
-    r = c.call("runtime.trim" if trim else "runtime.resources")
+    r = c.call("runtime.trim" if trim else "runtime.resources", instances="all")
     assert r["device"]["creates"] == r["device"]["callbacks"] == 0
     assert r["leases"] == r["active"] == r["creating"] == r["destroying"] == 0, r
     assert r["idle"] * SIZE == r["idleBytes"] == r["bytes"] == r["managedBytes"], r
@@ -251,7 +251,7 @@ def exercise(c, folder, packages, updated, data, other):
 def test(folder, proof, app):
     proof.mkdir(exist_ok=True)
     sdk = app / "SDK"
-    bindir = app / "Cutrans 0.46.app/Contents/MacOS"
+    bindir = app / "Cutrans 0.49.app/Contents/MacOS"
     host, desktop = bindir / "cutrans-headless", bindir / "cutrans"
     sys.path.insert(0, str(sdk))
     from client import Client, install_services

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.room.editor",
   "title": "空间混响编辑器",
   "description": "在空间混响中显示混响衰减。",

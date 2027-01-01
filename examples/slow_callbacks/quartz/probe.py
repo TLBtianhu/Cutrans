@@ -15,7 +15,7 @@ sys.path.insert(0, str(SDK))
 from client import install_services, Client, ToolError
 
 SRC = Path(__file__).resolve().parent
-MAC = SDK.parent / "Cutrans 0.46.app/Contents/MacOS"
+MAC = SDK.parent / "Cutrans 0.49.app/Contents/MacOS"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 ENV = "晶种实验"
 

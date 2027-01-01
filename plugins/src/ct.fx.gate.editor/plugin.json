@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.gate.editor",
   "title": "门限与扩展编辑器",
   "description": "在门限与扩展中显示输入与输出。",

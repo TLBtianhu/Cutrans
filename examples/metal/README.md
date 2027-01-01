@@ -27,11 +27,11 @@
 在仓库根目录运行，使用已登记的任务和同一构建的公开 SDK、签名应用、服务包。编译平台桥接需要 [llvm-link](../../sdk/docs/Platforms.md)，测试会查找开发工具目录，也可用 `CUTRANS_LLVM_LINK` 指定。安装后运行无需编译工具。
 
 ```sh
-d="out/releases/Cutrans 0.46 · 构建 109"
+d="out/releases/Cutrans 0.49 · 构建 116"
 python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/delivery/metal_chain.py \
-  --sdk "$d/SDK" --app "$d/Cutrans 0.46.app"
+  --sdk "$d/SDK" --app "$d/Cutrans 0.49.app"
 python3 -B tools/dev_task.py run "$TASK" -- python3 -B tests/system/delivery/metal_stage.py \
-  --sdk "$d/SDK" --app "$d/Cutrans 0.46.app" --headless
+  --sdk "$d/SDK" --app "$d/Cutrans 0.49.app" --headless
 ```
 
 [原生测试](../../tests/system/delivery/metal_chain.m)让两个读者从同一张原图分别调色，检查两次提交的命令、事件和纹理均独立。先回收生成与调色实例，释放原图和一份不用的结果，再读另一份。模拟拒借时也逐字节比对输出。在拒借、成功借用和提交前分别模拟取消，检查没有新命令提交，也没有遗留借用。用真实的 Metal 共享事件暂时阻止队列完成，验证释放实例后两张票据仍在，放行后归零。另测分配、持有和提交前后登记失败。故意拒绝持有、提交无效纹理和输入不兼容格式时会打印预期的错误。

@@ -67,7 +67,7 @@ struct NativeTarget {
         // Zig's arm64 macOS baseline includes the extended cache ID format.
         // LLVM's Apple MC table omits it. Preserve the requested attribute.
         if (triple.isMacOSX()) features["ccidx"] = true;
-        identity = "ct46-llvm" LLVM_VERSION_STRING "-O2-PIC-" CT_COMPILER_DIGEST "-" +
+        identity = "ct49-llvm" LLVM_VERSION_STRING "-O2-PIC-" CT_COMPILER_DIGEST "-" +
                    process + "-" + triple.str() + "-" + host->getCPU() + "-" +
                    host->getFeatures().getString() + "-" + layout->getStringRepresentation();
         builder = std::move(*host);

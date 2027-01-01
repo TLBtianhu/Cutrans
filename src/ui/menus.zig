@@ -84,14 +84,163 @@ fn decorate(self: *Panel, c: *Ctx, source: ?bindings.Logic, key: Str) ?Str {
     return if (info.object.get("description")) |desc| desc.string else null;
 }
 
+// Options and rows are in the same order. A single optional empty value
+// can precede the object rows. Avoid a full key lookup per search hit.
+fn titleAt(f: Field, i: usize) Str {
+    if (f.kind == .option) return if (f.labels.len != 0) f.labels[i] else f.options[i];
+    const offset = f.options.len - f.rows.len;
+    return if (i < offset) "无" else f.rows[i - offset].label;
+}
+
+fn filterField(self: *Panel, c: *Ctx, identity: targets.Field) !void {
+    const p = theme.palette(c);
+    ui.key(c, "filter");
+    const box = ui.div(c).wFull().h(36).px(5).pt(5);
+    defer box.end();
+    const face = theme.surface(ui.div(c).sizeFull(), .field, 6, null);
+    defer face.end();
+    _ = face.content.row().itemsCenter().gap(6).px(8).clip();
+    ui.icon(c, "magnifyingglass", .{ .size = 12, .color = p.quiet });
+    const start = c.a11y_items.items.len;
+    const edit = ui.textField(c, &self.option_filter, .{
+        .placeholder = "按名称或键查找",
+        .width = .fill,
+        .size = 13,
+        .bare = true,
+        .color = p.text,
+        .placeholder_color = p.quiet,
+        .caret_color = p.accent,
+        .selection_color = p.accent.alpha(0.24),
+        .select_all_on_focus = true,
+    });
+    for (c.a11y_items.items[start..]) |*item| {
+        if (item.role == .text_field) item.target = identity.filter(c);
+    }
+    if (edit.focused) face.focus(false);
+    if (edit.changed) try filter(self, c);
+}
+
+fn filter(self: *Panel, c: *Ctx) !void {
+    const g = &self.gesture;
+    const query = self.option_filter.text();
+    g.filtered.clearRetainingCapacity();
+    if (query.len != 0) {
+        const needle = if (query[0] == '@' and query.len > 1) query[1..] else query;
+        for (g.field.options, 0..) |key, i| {
+            if (std.ascii.findIgnoreCase(key, needle) != null or std.ascii.findIgnoreCase(titleAt(g.field, i), query) != null)
+                try g.filtered.append(self.arena.allocator(), i);
+        }
+    }
+    g.menu_index = 0;
+    g.reveal_option = true;
+    c.changed = true;
+}
+
+// An open menu observes the current directory. Preserve the key under
+// the keyboard cursor across reorders, never its previous row number.
+// The revision used to commit still belongs to the original press.
+fn refresh(self: *Panel, c: *Ctx, current: Field, revision: u64) !void {
+    const g = &self.gesture;
+    if (!std.mem.eql(i64, g.field.route, current.route))
+        return gestures.invalidate(self, "候选来源已变化，请重新选择");
+    g.menu_revision = revision;
+    g.field.menu_stamp = current.menu_stamp;
+    if (g.field.options.len == current.options.len and g.field.rows.len == current.rows.len and same: {
+        for (g.field.rows, current.rows) |old, new| {
+            if (!std.mem.eql(u8, old.key, new.key) or !std.mem.eql(u8, old.label, new.label)) break :same false;
+        }
+        break :same true;
+    }) return;
+
+    if (!current.mixed) {
+        const selected = try current.menuKey(c.alloc());
+        if (selected.len != 0) {
+            for (current.options) |key| {
+                if (std.mem.eql(u8, key, selected)) break;
+            } else return gestures.invalidate(self, "所选对象已失效，请重新选择");
+        }
+    }
+    const filtered = self.option_filter.text().len != 0;
+    const count = if (filtered) g.filtered.items.len else g.field.options.len;
+    const highlight: ?usize = if (g.menu_index < count) blk: {
+        const previous = g.field.options[if (filtered) g.filtered.items[g.menu_index] else g.menu_index];
+        for (current.options, 0..) |key, i| if (std.mem.eql(u8, key, previous)) break :blk i;
+        return gestures.invalidate(self, "候选已失效，请重新选择");
+    } else null;
+    // current and the search buffer are independently owned. Avoid keeping
+    // one full menu copy per intervening edit in a long-running gesture.
+    _ = self.arena.reset(.retain_capacity);
+    g.field = try current.snapshot(self.arena.allocator());
+    g.filtered = .empty;
+    try filter(self, c);
+    // No automatic replacement when the highlighted item stopped matching.
+    g.menu_index = if (filtered) g.filtered.items.len else current.options.len;
+    if (highlight) |index| {
+        if (!filtered) {
+            g.menu_index = index;
+        } else for (g.filtered.items, 0..) |candidate, i| {
+            if (candidate == index) {
+                g.menu_index = i;
+                break;
+            }
+        }
+    }
+}
+
+// Keep the key legible when a long name would push it out of a narrow
+// inspector. The complete label remains available to hover and accessibility.
+fn caption(c: *Ctx, title: Str, key: Str, style: ui.TextStyle) void {
+    const id = c.peekId(null);
+    const box = ui.div(c).grow().clip().row().itemsCenter();
+    defer box.end();
+    const separator = " · @";
+    const split = title.len -| (key.len + separator.len);
+    if (split == 0 or !std.mem.startsWith(u8, title[split..], separator) or !std.mem.endsWith(u8, title, key))
+        return ui.text(c, title, style);
+    const width = if (c.rects.get(id)) |rect| rect.w else 160;
+    if (c.text.width(title, style) <= width) return ui.text(c, title, style);
+    const detail = theme.tint(theme.palette(c).detail, style.color orelse theme.palette(c).text);
+    var suffix = title[title.len - key.len - 1 ..];
+    if (c.text.width(suffix, detail) > width and (std.unicode.utf8CountCodepoints(key) catch 0) == key.len) {
+        var side = @min(key.len / 2, 12);
+        while (side > 0) : (side -= 1) {
+            suffix = c.print("@{s}…{s}", .{ key[0..side], key[key.len - side ..] });
+            if (c.text.width(suffix, detail) <= width) break;
+        }
+    }
+    const spare = width - @ceil(c.text.width(suffix, detail)) - 8;
+    if (spare >= 16) {
+        const left = ui.div(c).w(spare).clip();
+        ui.text(c, title[0..split], style);
+        left.end();
+        _ = box.gap(6);
+    }
+    ui.text(c, suffix, detail);
+}
+
 pub fn menu(self: *Panel, c: *Ctx, field: Field, rev: u64, source: ?bindings.Logic, identity: targets.Field) !void {
     const colors = theme.palette(c);
     const d = ui.div(c).wFull().h(30).control();
     const it = c.interact(d.index, .{ .focusable = true });
     const opening = (it.pressed and c.input.pressed) or (it.clicked and !c.input.released);
+    const active = self.gesture.mode == .menu and self.gesture.id == it.id;
+    const resource = std.mem.eql(u8, field.type_name, "resource");
+    const revision_changed = active and self.gesture.menu_revision != rev;
+    var changed = active and source != null and (revision_changed or resource);
     const f = if (source) |logic| blk: {
-        const prepared = if (opening and self.draft == null) try logic.prepareRef(c.alloc(), field) else field;
-        break :blk try logic.linked(c.alloc(), prepared, opening);
+        const stamp = if (opening or changed) try logic.menuStamp(c.alloc(), field) else null;
+        if (changed and stamp != null and self.gesture.field.menu_stamp != null and
+            std.mem.eql(u8, &stamp.?, &self.gesture.field.menu_stamp.?))
+        {
+            changed = false;
+            self.gesture.menu_revision = rev;
+            if (revision_changed) self.menu_reused += 1;
+        }
+        const prepared = if ((opening or changed) and self.draft == null) try logic.prepareRef(c.alloc(), field) else field;
+        var resolved = try logic.linked(c.alloc(), prepared, opening or changed);
+        if (opening or changed) self.menu_reads += 1;
+        resolved.menu_stamp = stamp;
+        break :blk resolved;
     } else field;
     const label = switch (f.local_issue) {
         .unset_parent => "请先选择上级",
@@ -107,26 +256,31 @@ pub fn menu(self: *Panel, c: *Ctx, field: Field, rev: u64, source: ?bindings.Log
         },
     };
     c.addA11y(d.index, .menu_button, f.title, label, false, true);
-    const opened = gestures.owns(self, it.id, f) and self.gesture.mode == .menu;
+    if (active) {
+        if (!gestures.owns(self, it.id, f))
+            gestures.invalidate(self, "候选来源已变化，请重新选择")
+        else if (!self.gesture.field.sameSelection(f))
+            gestures.invalidate(self, "选择已变化，请重新确认")
+        else if (changed)
+            try refresh(self, c, f, rev);
+    }
+    const opened = active and self.gesture.mode == .menu;
     const button = theme.surface(d, if (opened or it.pressed) .pressed else .button, 6, it);
     defer button.end();
     _ = button.content.row().px(8).gap(6).itemsCenter();
-    const resource = std.mem.eql(u8, f.type_name, "resource");
-    if (resource and !f.mixed) {
-        const selected = try f.menuKey(c.alloc());
-        if (selected.len != 0) {
-            const desc = decorate(self, c, source, selected);
-            _ = button.content.tooltip(if (desc) |text| c.print("{s}\n{s}", .{ label, text }) else label, .{});
-        }
-    }
-    const txt = ui.div(c).wFull().clip();
-    const vacant = f.local_issue != .none or (source != null and !f.mixed and (try f.menuKey(c.alloc())).len == 0);
-    ui.text(c, label, if (vacant) theme.tint(colors.body, colors.quiet) else colors.body);
-    txt.end();
+    const chosen = if (f.mixed) "" else try f.menuKey(c.alloc());
+    const description = if (resource) decorate(self, c, source, chosen) else null;
+    const tip = if (f.target.len == 0) label else c.print("{s}\n{s}", .{ label, f.target });
+    _ = button.content.tooltip(if (description) |text| c.print("{s}\n{s}", .{ tip, text }) else tip, .{});
+    const vacant = f.local_issue != .none or (source != null and !f.mixed and chosen.len == 0);
+    caption(c, label, chosen, if (vacant) theme.tint(colors.body, colors.quiet) else colors.body);
     ui.icon(c, "chevron.up.chevron.down", .{ .size = 11, .color = colors.sub });
     if (!opened) {
+        if (active) return;
         if (try gestures.press(self, c, f, rev, it)) {
             self.gesture.mode = .menu;
+            self.gesture.menu_revision = self.gesture.revision;
+            self.option_filter.clear();
             // The first layout estimates list height from the window.
             // Reapply once at the measured popup height, then allow scroll.
             self.gesture.reveal_option = true;
@@ -143,18 +297,6 @@ pub fn menu(self: *Panel, c: *Ctx, field: Field, rev: u64, source: ?bindings.Log
     const g = &self.gesture;
     const anchor = it.rect orelse return;
     const items = g.field.options;
-    var scroll: ?f32 = if (g.reveal_option) @as(f32, @floatFromInt(g.menu_index -| 3)) * 28 else null;
-    if (items.len > 0) {
-        if (c.input.key == .up or c.input.key == .down) {
-            g.menu_index = (g.menu_index + if (c.input.key == .up) items.len - 1 else 1) % items.len;
-            scroll = @as(f32, @floatFromInt(g.menu_index -| 3)) * 28;
-            c.changed = true;
-        }
-        if (c.input.key == .enter or it.clicked) {
-            try gestures.finish(self, c, .{ .absolute = try g.field.menuValue(items[g.menu_index]) });
-            return;
-        }
-    }
     const veil = ui.div(c).fixed().sizeFull().layer(12).occlude();
     const outside = veil.interaction();
     veil.end();
@@ -162,11 +304,20 @@ pub fn menu(self: *Panel, c: *Ctx, field: Field, rev: u64, source: ?bindings.Log
         gestures.cancelControl(self);
         return;
     }
-    const lead: f32 = if (self.importing) 32 else 0;
-    const height = @min(c.size.h - 12, 10 + lead + @as(f32, @floatFromInt(std.math.clamp(items.len, 1, 10))) * 28);
-    const width = @min(c.size.w - 12, @max(anchor.w, if (resource) @as(f32, 260) else 150));
+    const searchable = f.isKeyMenu() or items.len > 10;
+    var lead: f32 = if (self.importing) 32 else 0;
+    if (searchable) lead += 36;
+    // Fit on the side with more room. Keep the active control visible,
+    // including when a filtered list shrinks to a single row.
+    const visible = if (self.option_filter.text().len == 0) items.len else g.filtered.items.len;
+    const wanted = 10 + lead + @as(f32, @floatFromInt(std.math.clamp(visible, 1, 10))) * 28;
+    const below = c.size.h - anchor.y - anchor.h - 10;
+    const above = anchor.y - 10;
+    const lower = wanted <= below or below >= above;
+    const height = @min(wanted, @max(above, below));
+    const width = @min(c.size.w - 12, @max(anchor.w, if (resource) @as(f32, 280) else if (searchable) @as(f32, 224) else 150));
     const x = @max(6, @min(anchor.x, c.size.w - width - 6));
-    const y = if (anchor.y + anchor.h + 4 + height <= c.size.h) anchor.y + anchor.h + 4 else @max(6, anchor.y - height - 4);
+    const y = if (lower) anchor.y + anchor.h + 4 else anchor.y - height - 4;
     // Loading a thumbnail adds a child to the menu button. Keep the
     // popup identity (and therefore the list scroll offset) stable.
     ui.key(c, "choices-popup");
@@ -190,20 +341,38 @@ pub fn menu(self: *Panel, c: *Ctx, field: Field, rev: u64, source: ?bindings.Log
             return;
         }
     }
-    if (items.len == 0) {
+    if (searchable) try filterField(self, c, identity);
+    const filtered = self.option_filter.text().len != 0;
+    const count = if (filtered) g.filtered.items.len else items.len;
+    var scroll: ?f32 = if (g.reveal_option) @as(f32, @floatFromInt(g.menu_index -| 3)) * 28 else null;
+    if (count == 0) {
         _ = menu_face.content.center();
         ui.text(c, "没有可选项", colors.detail);
+        return;
+    }
+    if (c.input.key == .up or c.input.key == .down) {
+        g.menu_index = if (g.menu_index >= count)
+            (if (c.input.key == .up) count - 1 else 0)
+        else
+            (g.menu_index + if (c.input.key == .up) count - 1 else 1) % count;
+        scroll = @as(f32, @floatFromInt(g.menu_index -| 3)) * 28;
+        c.changed = true;
+    }
+    if ((c.input.key == .enter or it.clicked) and g.menu_index < count) {
+        const idx = if (filtered) g.filtered.items[g.menu_index] else g.menu_index;
+        try gestures.finish(self, c, .{ .absolute = try g.field.menuValue(items[idx]) });
         return;
     }
     if (g.reveal_option) {
         g.reveal_option = c.rects.get(c.peekId(null)) == null;
         if (g.reveal_option) c.changed = true;
     }
-    var list = ui.list(c, .{ .row_height = 28, .count = items.len, .padding = .all(4), .scroll_to = scroll });
+    var list = ui.list(c, .{ .row_height = 28, .count = count, .padding = .all(4), .scroll_to = scroll });
     defer list.end();
     while (list.next()) |idx| {
-        const value = items[idx];
-        const title = menuTitle(g.field, value);
+        const index = if (filtered) g.filtered.items[idx] else idx;
+        const value = items[index];
+        const title = titleAt(g.field, index);
         ui.key(c, value);
         const row = ui.div(c).row().wFull().h(28).itemsCenter().gap(8).px(8).rounded(5);
         defer row.end();
@@ -211,12 +380,9 @@ pub fn menu(self: *Panel, c: *Ctx, field: Field, rev: u64, source: ?bindings.Log
         const on = !g.field.mixed and std.mem.eql(u8, value, try g.field.menuKey(c.alloc()));
         ui.access.describe(c, row.index, .{ .role = .option, .label = title, .selected = on, .target = try identity.option(c, g.field.target, value) });
         theme.row(row, item, idx == g.menu_index);
-        if (resource) {
-            if (decorate(self, c, source, value)) |desc| _ = row.tooltip(desc, .{});
-        }
-        const name = ui.div(c).wFull().clip();
-        ui.text(c, title, theme.tint(colors.body, if (on) colors.active_text else colors.text));
-        name.end();
+        const desc = if (resource) decorate(self, c, source, value) else null;
+        _ = row.tooltip(if (desc) |text| c.print("{s}\n{s}", .{ title, text }) else title, .{});
+        caption(c, title, value, theme.tint(colors.body, if (on) colors.active_text else colors.text));
         if (on) ui.icon(c, "checkmark", .{ .size = 12, .color = colors.accent });
         if (item.clicked) {
             try gestures.finish(self, c, .{ .absolute = try g.field.menuValue(value) });

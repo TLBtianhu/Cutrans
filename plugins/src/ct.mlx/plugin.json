@@ -1,0 +1,6 @@
+{
+  "abi": 49,
+  "name": "ct.mlx",
+  "title": "MLX 计算库",
+  "description": "在 Apple 芯片 Mac 上为本机模型和数值插件共享计算设备与缓冲区。"
+}

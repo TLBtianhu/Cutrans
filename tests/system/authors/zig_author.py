@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build from standalone SDK copies. On macOS exercise the signed ABI 46 host via MCP."""
+"""Build from standalone SDK copies. On macOS exercise the signed ABI 49 host via MCP."""
 import argparse
 import base64
 import hashlib
@@ -71,7 +71,7 @@ def edge_cases(work):
     path = work / "作者 乙/edge"
     path.mkdir()
     manifest, zig, c = [path / f"plugin.{ext}" for ext in ("json", "zig", "c")]
-    info = dict(abi=46, name="test.edge", title="测试")
+    info = dict(abi=49, name="test.edge", title="测试")
     manifest.write_text(json.dumps(info))
     rejected = []
 

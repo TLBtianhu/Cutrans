@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.canvas.editor",
   "title": "分层画布编辑器",
   "description": "按画面选层、取色和绘制笔画。隐藏与独显只作用于本视图。",

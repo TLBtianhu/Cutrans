@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.score.tracks",
   "title": "谱面分轨演奏",
   "description": "按乐器、谱面和 MIDI 通道独立演奏，按键取轨或重加试听。",

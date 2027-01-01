@@ -1,4 +1,4 @@
-# 0.46 的 Linux 无窗口宿主验收
+# 0.49 的 Linux 无窗口宿主验收
 
 需要 Apple Silicon Mac、系统命令行开发工具、Python 3.9 以上和 Zig 0.17.1。ARM64 直接在 Linux 虚拟机内运行。x86_64 另需本机已安装的 Rosetta for Linux。此时用户进程看到 x86_64，内核仍为 ARM64，不能据此推断 x86_64 实机性能。
 
@@ -14,7 +14,7 @@ python3 -B tools/dev_task.py space
 python3 -B tools/dev_task.py start guest-check
 python3 -B tools/dev_task.py run guest-check -- bash -ec '
   d="$CUTRANS_SCRATCH_DIR"
-  sdk="$PWD/out/releases/Cutrans 0.46 · 构建 109/SDK"
+  sdk="$PWD/out/releases/Cutrans 0.49 · 构建 116/SDK"
   python3 -B tools/build/portable/linux.py --arch aarch64
   python3 -B tools/build/portable/linux.py --arch x86_64
   python3 -B "$sdk/pack.py" "$sdk/example/demo.scale" "$d/demo.scale.cti" --target portable64
@@ -39,7 +39,7 @@ python3 -B tools/dev_task.py audit guest-check
 ```sh
 python3 -B tools/dev_task.py run guest-check -- bash -ec '
   d="$CUTRANS_SCRATCH_DIR"
-  sdk="$PWD/out/releases/Cutrans 0.46 · 构建 109/SDK"
+  sdk="$PWD/out/releases/Cutrans 0.49 · 构建 116/SDK"
   python3 -B examples/zig_plugins/ember/build.py "$sdk" "$d/Deliver"
   python3 -B tests/integration/guest/ember.py --sdk "$sdk" --delivery "$d/Deliver" --arch aarch64 "$d/linux-llvm.zip"
   python3 -B tests/integration/guest/ember.py --sdk "$sdk" --delivery "$d/Deliver" --arch x86_64 "$d/linux-llvm-x86_64.zip"

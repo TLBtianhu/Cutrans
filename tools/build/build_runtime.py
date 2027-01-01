@@ -14,7 +14,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-ABI = 46
+ABI = 49
 VERSION = f"Cutrans LLVM 22.1.8 · ABI {ABI}"
 DYLIB = "libcutrans-llvm.dylib"
 SOURCES = ("src/llvm/Backend.h", "src/llvm/Backend.cpp", "src/llvm/Target.h",

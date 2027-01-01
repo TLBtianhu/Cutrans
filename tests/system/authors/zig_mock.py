@@ -56,7 +56,7 @@ def image(guides):
 def package(work, name, manifest, unit, body):
     path = work / name
     path.mkdir()
-    spec = {"abi": 46, "name": name, "title": name, **manifest}
+    spec = {"abi": 49, "name": name, "title": name, **manifest}
     (path / "plugin.json").write_text(json.dumps(spec))
     (path / unit).write_text(body)
     return path
@@ -121,8 +121,9 @@ def exercise(work):
         CTV ct_render(CT *c, CTV v) {
             double x=c->number(c->get(v,"x"));
             if (x < 0) return c->fail(c,"negative input");
-            Scale scale=(Scale)c->symbol(c,"demo.scale","dial_scale");
-            if (!scale) return NULL;
+            CT *bound = NULL;
+            Scale scale=(Scale)c->symbol(c,"demo.scale","dial_scale",&bound);
+            if (!scale || !bound) return c->fail(c,"missing scale binding");
             CTV out=c->object(c);
             c->put(c,out,"product",c->num(c,scale(x,4)));
             return out;

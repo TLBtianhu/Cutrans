@@ -347,7 +347,7 @@ def main():
     release = args.release.resolve()
     sdk = release / "SDK"
     sys.path.insert(0, str(sdk))
-    binaries = release / "Cutrans 0.46.app" / "Contents" / "MacOS"
+    binaries = release / "Cutrans 0.49.app" / "Contents" / "MacOS"
     cli, gui = binaries / "cutrans-headless", binaries / "cutrans"
     services = args.plugins or release / "Plugins"
     proof = Path(os.environ["CUTRANS_PROOF_DIR"]).resolve()

@@ -77,7 +77,7 @@ pub fn resolve(host: anytype, a: j.A, space: S, id: i64, editor: S, observer: S,
     const previous = if (context) |c| c.sources else j.empty;
     const mounted = try bindings.read(scratch, j.get(entry, "bindings") orelse j.empty, private, record.states);
     const values = try j.field(try j.comp(scratch, g.snapshot, id), "values");
-    const sources = try selection.sourceIds(scratch, spec, values);
+    const sources = try selection.sourceIds(&g, spec, values);
     return j.clone(a, try selection.restored(&g, spec, mounted, values, previous, sources));
 }
 

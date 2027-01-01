@@ -25,7 +25,7 @@ test "link cost" {
         \\ "gain":{"type":"number"}}}
     , .{});
     var draft = try std.json.parseFromSliceLeaky(V, a,
-        \\{"format":"cutrans/46","revision":8,"next":20000,"assets":{},"folders":{},"packages":{"tool":"A"},
+        \\{"format":"cutrans/49","revision":8,"next":20000,"assets":{},"folders":{},"packages":{"tool":"A"},
         \\ "comps":{"1":{"id":1,"title":"test","plugin":"tool","values":{"main":2,"gain":1,"rows":[]}}}}
     , .{});
     const size = 100000;

@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "orbit.ident", "title": "星环片头", "icon": "motion",
+  "abi": 49, "name": "orbit.ident", "title": "星环片头", "icon": "motion",
   "formats": {"orbit.image": {"present": "image", "request": {"type": "object", "fields": {
     "t": {"type":"number","default":0,"unit":"s"},
     "width": {"type":"integer","default":640,"min":1},

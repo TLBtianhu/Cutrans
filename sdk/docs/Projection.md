@@ -1,8 +1,8 @@
-[先读 0.46 公开承诺](Contract.md)。集合的标量描述、分组、选择查询和跨包编辑器以该文档为准。
+[先读 0.49 公开承诺](Contract.md)。集合的标量描述、分组、选择查询和跨包编辑器以该文档为准。
 
-**ABI 46**　先看[投影交付与资源寿命](Delivery.md)。普通同步计算直接返回。后台计算可用 pending，私有设备格式见 [Metal](Metal.md)。缓存只影响复用，不能改变结果。
+**ABI 49**　先看[投影交付与资源寿命](Delivery.md)。普通同步计算直接返回。后台计算可用 pending，私有设备格式见 [Metal](Metal.md)。缓存只影响复用，不能改变结果。
 
-# Cutrans 0.46 · 投影对象、取样与依赖
+# Cutrans 0.49 · 投影对象、取样与依赖
 
 一个合成只有一个投影。格式所有者声明可供选择的集合与取样请求。生产者公布目录并计算被请求的内容。引用者保存来源和对象键。宿主根据声明提供目录、选择、依赖校验与缓存。目录属于同一份投影的公开元数据，读取目录不需要调用渲染函数。
 
@@ -30,12 +30,33 @@ C 插件可用 [media/Signal.h](../api/media/Signal.h) 的 `ct_av_signal(c,c->re
 
 例如由包 lab.measure 定义格式。集合名是字段名。keys 是这个格式自定义的数组，请求中省略时代表全部，由生产者按约定解释。另见 [分层图像](Layers.md) 和 [音频处理](Audio.md)。
 ```json
-{"abi":46,"name":"lab.measure","title":"测点格式","formats":{"lab.measure":{"present":"value","collections":{"stations":{"title":"测点"}},"request":{"type":"object","fields":{"keys":{"type":"array","items":{"type":"string"}}}}}}}
+{"abi":49,"name":"lab.measure","title":"测点格式","formats":{"lab.measure":{"present":"value","collections":{"stations":{"title":"测点"}},"request":{"type":"object","fields":{"keys":{"type":"array","items":{"type":"string"}}}}}}}
 ```
-生产者声明对应的稳定对象表。每个集合在 publish 映射到本合成的顶层 identity 数组。格式属于别的包时，requires 必须直接列出它。本例中未声明额外字段，目录仅暴露有序的 $id 与 name，名称取数组的 label，未指定时显示键。组关系或信号语义由格式自己定义。临时检测结果先作为逻辑行采纳才能成为稳定绑定目标。
+生产者在 publish 中按集合名声明目录的来源。自己维护稳定对象表时，用 path 指向本合成的顶层 identity 数组。格式属于别的包时，requires 必须直接列出它。本例中未声明额外字段，目录仅暴露有序的 $id 与 name，名称取数组的 label，未指定时显示键。组关系或信号语义由格式自己定义。临时检测结果先作为逻辑行采纳才能成为稳定绑定目标。
 ```json
-{"abi":46,"name":"lab.instrument","title":"仪表","requires":["lab.measure"],"projection":"lab.measure","publish":{"stations":{"path":"/rows"}},"schema":{"type":"object","fields":{"rows":{"type":"array","identity":true,"label":"title","items":{"type":"object","fields":{"title":{"type":"string"},"level":{"type":"number"}}}}}}}
+{"abi":49,"name":"lab.instrument","title":"仪表","requires":["lab.measure"],"projection":"lab.measure","publish":{"stations":{"path":"/rows"}},"schema":{"type":"object","fields":{"rows":{"type":"array","identity":true,"label":"title","items":{"type":"object","fields":{"title":{"type":"string"},"level":{"type":"number"}}}}}}}
 ```
+
+## 沿用来源的目录
+
+例如校准器只调整测点读数，保留所有测点。让它沿用仪表的 `stations` 目录，作者增删、改名或移动测点后，下游就能看到同一份变更。校准器无需在自己的逻辑里维护另一张测点表。
+
+```json
+{"abi":49,"name":"lab.calibrate","title":"校准","requires":["lab.measure"],
+ "projection":"lab.measure","publish":{"stations":{"source":"/input"}},
+ "schema":{"type":"object","fields":{
+   "input":{"type":"ref","required":true,"format":"lab.measure"},
+   "offset":{"type":"number"}
+ }}}
+```
+
+`source` 只能指向顶层的必填引用。这里的 `format` 必须与 `projection` 相同，写一个字符串。每个集合分别选择 `path` 或 `source`。写 `source` 时不得再指定 `path`、`parent` 或 `fields`。集合名、键、名称、层级、公开标量和顺序全部来自上游。需要改变这些信息时，请用自己的稳定数组发布该集合。
+
+第二个校准器也可以引用第一个。查询目录时，宿主沿两层 `/input` 找到仪表，对同一份公开目录应用查询条件，全程无需调用 `ct_render`。下游仍只向直接引用的校准器取样。每一层自行处理请求和读数，按格式约定保留成员键。[位置映射](Location.md)也由引用者声明。若上例的 `input` 另行声明 `"locate":"identity"`，沿 `/input` 正查和反查时就会连同位置一起传递 `stations` 成员。
+
+下游若选了 `north`，即使两台仪表都有同名同键的测点，换掉其中一层来源也会改变选择的含义。持久成员需同时清空或明确重绑，临时视图不能自动选中另一台仪表的 `north`。单纯重排原仪表的行不会改掉选中的键。
+
+用 [mock.py](Mock.md) 测试时，给直接来源指定公开目录，例如 `--values '{"input":8}' --catalog '8={"stations":[{"$id":"north","name":"北站"}]}'`。若入口还会取样，另用 `--read` 提供投影。模拟器的 `catalog` 回包可用于检查保留的键和顺序。
 
 ## 选择与读取
 

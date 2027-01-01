@@ -1,8 +1,12 @@
 # Cutrans 的接续记录
 
-当前接口为 [0.46](sdk/docs/Contract.md)，交接见构建 109。用 `python3 -B tests/release_layout.py` 核对发行快照，另加 `--compare-sources` 比对当前作者源码。只更新插件时用托管任务中的 `python3 -B tests/system/regression.py --current-plugins` 复核，见[复验入口](tests/integration/README.md)。
+当前接口为 [0.49](sdk/docs/Contract.md)，交接见构建 116。用 `python3 -B tests/release_layout.py` 核对发行快照，另加 `--compare-sources` 比对当前作者源码。只更新插件时用托管任务中的 `python3 -B tests/system/regression.py --current-plugins` 复核，见[复验入口](tests/integration/README.md)。
 
 接手先读[开发哲学清单](docs/开发哲学清单.md)和当前交接。环境、插件和模型怎么存见[存储与分发规范](docs/存储与分发规范.md)。讨论创作流程、插件边界或分工时，可从长期开发清单了解目标、实测问题和待验证的设想。清单供选择任务，以用户本次要求为准。
+
+## GitHub 同步
+
+日常开发、构建和验收都在本地完成。只有用户明确要求更新 GitHub 仓库时才推送，之前的推送或强制推送指令只适用于当次操作。
 
 ## 目录边界
 
@@ -38,9 +42,9 @@
 
 命令示例和重试方法见[开发任务与构建回收](docs/开发任务与构建回收.md)。
 
-## 0.46 宿主与插件边界
+## 0.49 宿主与插件边界
 
-当前只构建 build.zig、src/host、src/ui、src/desktop 与 vendor/nanoui。出厂业务包在 plugins/src，命名与清单一致。用 tools/plugins/plugin.py 单包构建，tools/plugins/publish.py 显式发布，tools/plugins/studio_user.py 选择用户。发布用冻结 SDK，SDK 依赖从 sdk/dependencies.json 指定的包目录生成。个人插件放到作者自己的开发目录。旧阶段的记录保留为历史资料。磁盘环境为 cutrans.environment/1，各合成按编号独立存成 .cut。内存快照为 cutrans/46，包清单要求 abi 46。
+当前只构建 build.zig、src/host、src/ui、src/desktop 与 vendor/nanoui。出厂业务包在 plugins/src，命名与清单一致。用 tools/plugins/plugin.py 单包构建，tools/plugins/publish.py 显式发布，tools/plugins/studio_user.py 选择用户。发布用冻结 SDK，SDK 依赖从 sdk/dependencies.json 指定的包目录生成。个人插件放到作者自己的开发目录。旧阶段的记录保留为历史资料。磁盘环境为 cutrans.environment/1，各合成按编号独立存成 .cut。内存快照为 cutrans/49，包清单要求 abi 49。
 
 先读[公开约定](sdk/docs/Contract.md)和[运行时与编辑边界](sdk/docs/Runtime.md)。公开协议以 [Spec.md](sdk/docs/Spec.md) 和头文件为准。只在 `sdk/validator/` 和 `sdk/protocol.py` 修改公共规则。运行 `python3 -B sdk/protocol.py --generate --zig src/host/protocol.zig` 生成宿主副本和公开说明。冻结用 `--check` 逐文件核对。宿主的空目录构建不包含 SDK、业务包和作品。开发目录没有定制版 NanoUI 时，按 [补丁](tools/build/nanoui.patch) 开头的两条命令核对后应用。
 
@@ -50,7 +54,23 @@
 
 声音由运行时独立补充。操作控制端发布只读快照，音频设备回调只消费预先算好的 PCM。独立渲染实例之间不共享可变解码器。不能为方便试听引入额外合成投影或用增加缓冲掩盖主线程依赖。保存状态按 env.status 而非当前修订推测。只把当前格式的完整环境交给用户。
 
-## 0.46 的运行实例
+## 0.49 的来源与文件交付
+
+保持身份的中间处理用 [publish.source](sdk/docs/Projection.md#沿用来源的目录)。只改处理参数，别在逻辑里再存一份上游目录。读取内容仍要经过每个处理插件。检查中间改指时，同时覆盖同键替换、直接编辑 CUT、撤销、跨环境复制和重开。环境表的 [memberOrigins](sdk/docs/Origins.md) 由宿主派生，不手写。临时选择只存在视图里。
+
+先用 [capabilities 和 impact](sdk/docs/Impact.md) 核对可能的影响，按具体请求比较实际结果。整笔修改走 [transaction](sdk/docs/Transactions.md)，核对预演不占号、正式提交和一步撤销。[直接导出](sdk/docs/Output.md)指定新目录，生成环境素材另走采纳。验收核对文件内容、编号、修订、同名抢占、取消和大文件末尾。复验命令见构建 116。
+
+## 0.49 的按需调用
+
+先读[声明与选用](sdk/docs/Capabilities.md)和[发声接口](sdk/docs/Speech.md)。生成动作只声明自己需要的能力，不读取实现方的模型格式。提供者和消费者各自依赖约定包。替换验证应保留上层 CTI 原件，核对在空用户中不装原引擎、模型和录音也能根据台词发声。完成采纳后移除临时实现，重新打开环境比较输出和存盘依赖。
+
+定长试听按本路实际交付的样本计数，包含全零内容。保留原来的墙钟播放和立即暂停实验。分别报告设备准备、内容生成、首个有效回调、实际消费和取消。运行资源默认只读汇总，取明细显式指定 instances。
+
+## 0.49 的运行实例
+
+按[调用身份](sdk/docs/Calls.md)只声明直接依赖。动态函数使用绑定到目标包的 Call，需要上下文的联合编译入口用 linked。一次计算共享输入、取消和临时区。实例按提供包和完整依赖摘要分开，析构前保留实际承载代码的镜像。测试替换时同时核对上层 CTI 原始字节、安装摘要、实际结果、创建与命中次数、卸载及重启。仅比较输出无法发现计算悄悄绕过共享资源。普通构造失败不能按预算拒绝处理。
+
+按[资源计量](sdk/docs/Metering.md)区分临时区、输出缓冲、持有的存储、缓存重合字节和外部库的池快照。外部读数不能直接加到宿主总量。按[准备请求](sdk/docs/Preparation.md)区分缺省 request 和显式空对象。对比首播时核对启动到设备收到非零样本的总耗时，单独记录预热等待、空载和实际计算。桌面与 MCP 交接可用 [Pause](sdk/docs/Automation.md) 明确同步，再读回修订和内容。
 
 开发时可先在托管任务运行 `python3 -B sdk/tests/test_protocol.py` 和 `python3 -B sdk/tests/test_instances.py`，提早发现协议声明与作者示例的差异。冻结后用 `python3 -B tests/integration/packages/kit.py` 实际解压独立 SDK 复验。用[无时间投影](tests/integration/packages/segments)对照带时间的预热。`--warmup` 接收代表请求字段的 JSON 对象，`'{}'` 沿用正式请求。不要为了让预热通过就给格式增加时间字段。
 
@@ -60,7 +80,7 @@
 
 验收先核对输出内容，再比较冷启动、复用、回收后的重建和禁用预算的退路。用 runtime.resources 分别记录实例、调用临时区、仍由下游持有的存储和投影缓存。共用底层存储按分配计一次。通过公开分配器自动计量，第三方库和设备用外部票据区分已知、估计和未知，另测进程实际占用。构造前提示只用于预检。按提供包和传递依赖的完整安装摘要测试卸载。用 runtime.trim 测主动回收、并发借用、最后归还和退出。在 GUI 任务页检查同一现场。设备从创建到关闭单独计量，首回调和首个非零样本按流统计，保温期间的静音回调不得记作试听成功。短试听保留 0.3 秒脚本窗口，监听交接须同时核对逐样本结果、缺帧和改动生效时刻。
 
-## 0.46 的编辑边界
+## 0.49 的编辑边界
 
 先看 [VIEW](sdk/docs/ViewFiles.md)、[绘图区](sdk/docs/Geometry.md)和[独立作者说明](sdk/Claude.md)。空间随进程结束，具名视图可以单独绑定到用户目录的 `Views/<名字>.view`。只有明确设置「继续编辑」时，才在 Settings/resume.json 按环境标识和本机 profile 记录有序的文档 uid、文件名提示、观察者与视图名。改名按身份找回，重复身份不能猜。恢复不覆盖仍活动的视图。视图不进入环境依赖、分发、作品撤销与求值。未完成的手势、观察号、窗口和纹理不得持久化。
 
@@ -114,14 +134,14 @@
 盲开发只给冻结的公开 SDK、对应逻辑 Schema 和作者自己的目录。不给原编辑器或宿主实现。独立写完后再由集成方对正式目标执行 GUI、MCP 和 CUT 验证。核对 candidates、catalog 和 selectKeys 时加入层级、局部读取、键换序、指向切换和最终整笔校验。不加兼容分支或信任管控。独立软件项目不参与验证。
 
 
-## 0.46 资源、呈现和播放验收
+## 0.49 资源、呈现和播放验收
 
 公开版本、ABI 和构建号以版本源码与同一批冻结的 SDK 为准。可选资源按[资源协议](sdk/docs/Resources.md)使用。安装只增加候选，保存在合成中的实际选择才产生包依赖。只用于一次生成的模型与产出的素材分别验证。语音权重和个人声库留在本机数据目录，检查分发镜像和示例的真实内容。
 
 嵌入编辑器须检查布局位置、完整包名、引用路径和实际来源。测试同名选项、重复挂载、停用回退、换源时旧手势失效，以及卸载界面后原作品重开。播放优化先做按需、仅缓存、带预测三组对照，再以实际作品做交叉复测。记录画面年龄、空窗、设备欠载、总计算量和进程常驻内存，命中率不能单独作为验收依据。见本轮交接。
 
 
-## 0.46 运行与接入验收
+## 0.49 运行与接入验收
 
 遵循[交付协议](sdk/docs/Delivery.md)。异步任务在取消、失败、无人消费时同样要复核退出、join 和释放顺序。跨设备传递要数实际等待和读回次数。测共享缓存时分开记录在表和在途开销、整进程常驻集、系统物理计费和输出内容。测试程序和正式应用的结果分列。在途的借用和附件要活到最后一个使用者结束。
 
@@ -139,7 +159,7 @@
 冻结后运行 tests/system/frontends/runtime.py、tests/system/views/shared_capture.py、tests/system/desktop/handover.py、tests/system/frontends/layout.py、tests/system/desktop/routes.py、tests/system/desktop/surfaces.py、tests/system/frontends/services.py、tests/system/frontends/install.py、tests/system/frontends/mcp.py，再做出厂插件与作品验收。测性能要分开计入首次 LLVM 编译、控件重建、渲染、等待和编码。密集对照分时执行。用相同输入交错运行、核对最后画面和修订。先独立量底层库，再跑签名应用。新增发布镜像用 tools/release/build_image.py，镜像只带应用和说明。独立 SDK 与本地仓库另行交付。
 
 
-## 0.46 的工作区和播放
+## 0.49 的工作区和播放
 
 [根界面](sdk/docs/Workspace.md)由所选 GUI 的组件树决定。窗口只持有路由和挂接状态，不能把出厂按钮名或页面名写进宿主分支。布局输入不含整份作品。自动表单按目标类型和实际可用区域求值，检查失败时带上提供者、目标和字段位置。观察面按 key 维护挂接，观察者和 viewId 决定共享哪一份编辑状态。目标坐标用 [Automation](sdk/docs/Automation.md) 的可见像素和遮挡范围核对。跨编辑目标、重排、切换提供者时不得把上次按下的动作交给新对象。
 

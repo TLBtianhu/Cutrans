@@ -553,6 +553,36 @@ pub const Gestures = struct {
             }
         }
     }
+
+    /// Repair committed member selections before a view.read, autosave or
+    /// undo can use them. A parked layer can name an indirect source too.
+    pub fn refreshMembers(self: *Gestures, session: anytype, a: A, space: S, snapshot: V) void {
+        const opened = session.spaces.get(space) orelse return;
+        var detail: ?S = null;
+        var g = Graph{ .a = a, .snapshot = snapshot, .pinned = opened.store.head, .modules = &opened.modules, .detail = &detail };
+        defer g.deinit();
+        for (self.contexts.items) |c| {
+            if (!c.slot.shared or c.sources.object.count() == 0 or !eq(c.slot.space, space)) continue;
+            self.refreshMemberSettings(&g, c) catch |err| {
+                self.invalidate(c.slot);
+                c.clear();
+                if (err != error.MissingComposition and err != error.MissingPackage and err != error.MissingDependency)
+                    std.log.warn("failed to refresh member selection ({s})", .{@errorName(err)});
+            };
+        }
+    }
+
+    fn refreshMemberSettings(self: *Gestures, g: *Graph, c: *Context) !void {
+        const entry = try g.editor(c.id, c.editor);
+        const spec = try field(entry, "schema");
+        const values = try field(try j.comp(g.a, g.snapshot, c.id), "values");
+        const sources = try selection_rules.sourceIds(g, spec, values);
+        const settings = try selection_rules.restored(g, spec, c.settings, values, c.sources, sources);
+        if (merge.equal(settings, c.settings) and merge.equal(sources, c.sources)) return;
+        try c.save(settings, sources);
+        self.invalidate(c.slot);
+        c.clear();
+    }
     pub fn selected(self: *Gestures, slot: Slot) ?*Context {
         for (self.contexts.items) |c| if (c.focus == .selected and c.slot.matches(slot)) return c;
         return null;
@@ -564,7 +594,7 @@ pub const Gestures = struct {
         for (self.contexts.items) |c| {
             if (c.id == id and eq(c.editor, editor) and c.slot.matches(slot)) {
                 const own = if (slot.shared) spec else try bindings.expanded(g.a, g.modules, try g.editor(id, editor));
-                return selection_rules.restored(g, own, c.settings, values, c.sources, try selection_rules.sourceIds(g.a, own, values));
+                return selection_rules.restored(g, own, c.settings, values, c.sources, try selection_rules.sourceIds(g, own, values));
             }
         }
         return j.empty;
@@ -588,7 +618,7 @@ pub const Gestures = struct {
             const spec = try bindings.expanded(a, modules, entry);
             const refs = j.get(entry, "bindings") orelse j.empty;
             const values = try field(try j.comp(a, snap, c.id), "values");
-            const sources = try selection_rules.sourceIds(a, spec, values);
+            const sources = try selection_rules.sourceIds(&g, spec, values);
             const mounted = try bindings.read(a, refs, c.settings, self.currentStates(registry, c.slot, c.id));
             const value = try selection_rules.restored(&g, spec, mounted, values, c.sources, sources);
             const own = try bindings.split(a, refs, c.slot.shared, value, null);
@@ -624,7 +654,7 @@ pub const Gestures = struct {
         const c = try self.context(slot, id, editor);
         try c.remember(refs);
         const values = try field(comp, "values");
-        const sources = if (spec) |s| try selection_rules.sourceIds(g.a, s, values) else j.empty;
+        const sources = if (spec) |s| try selection_rules.sourceIds(g, s, values) else j.empty;
         const mounted = try bindings.read(g.a, refs, c.settings, self.currentStates(registry, slot, id));
         var value = if (spec) |s|
             if (settings) |provided|
@@ -728,7 +758,7 @@ pub const Gestures = struct {
             view_value = f.stroke.?.view;
         } else {
             const values = try field(try j.comp(g.a, g.snapshot, id), "values");
-            const sources = try selection_rules.sourceIds(g.a, spec, values);
+            const sources = try selection_rules.sourceIds(g, spec, values);
             const mounted = try bindings.read(g.a, refs, c.settings, self.currentStates(registry, slot, id));
             view_value = try selection_rules.restored(g, spec, mounted, values, c.sources, sources);
             if (!monitor) {
@@ -750,6 +780,7 @@ pub const Gestures = struct {
             pending.?.owner = try pending.?.arena.allocator().dupe(u8, slot.actor);
             reads = pending.?.tracker(g.snapshot, id, g.modules);
             reads.pinned = g.pinned;
+            if (c.sources.object.count() != 0) try selection_rules.trackSources(&reads, spec, view_value);
             g.scope = eval.Scope.tracking(&reads);
         } else if (self.ticket) |t| t.observing(g, id, active);
         if (j.get(request, "position") != null) return error.InvalidViewScope;

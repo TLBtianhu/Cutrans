@@ -17,7 +17,7 @@ sys.path.insert(0, str(SDK))
 from client import Client, install_services
 
 HERE = Path(__file__).resolve().parent
-BIN = RELEASE / "Cutrans 0.46.app" / "Contents" / "MacOS"
+BIN = RELEASE / "Cutrans 0.49.app" / "Contents" / "MacOS"
 HOST = BIN / "cutrans-headless"
 DESKTOP = BIN / "cutrans"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])

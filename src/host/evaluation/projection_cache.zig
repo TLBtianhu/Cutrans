@@ -116,6 +116,7 @@ pub const Summary = struct {
     tableBytes: usize,
     inFlightBytes: usize,
     sharedBytes: usize,
+    uniqueBytes: usize,
     outputBytes: usize,
     outputPeakBytes: usize,
 };
@@ -129,12 +130,14 @@ pub fn summary() Summary {
     const current = charged.bytes();
     const resident = @min(current, table.load(.monotonic));
     const output = storage.output.bytes();
+    const overlap = @min(current, output, shared.load(.monotonic));
     return .{
         .currentBytes = current,
         .peakBytes = @max(current, charged.peakBytes()),
         .tableBytes = resident,
         .inFlightBytes = current - resident,
-        .sharedBytes = @min(current, output, shared.load(.monotonic)),
+        .sharedBytes = overlap,
+        .uniqueBytes = current - overlap + output,
         .outputBytes = output,
         .outputPeakBytes = @max(output, storage.output.peakBytes()),
     };
@@ -1116,6 +1119,7 @@ test "a shared image stays charged after table teardown until the final borrow e
     try std.testing.expectEqual(expected, cache.entries[0].output_bytes);
     try std.testing.expectEqual(baseline.outputBytes + expected, stored.outputBytes);
     try std.testing.expectEqual(baseline.sharedBytes + expected, stored.sharedBytes);
+    try std.testing.expectEqual(baseline.uniqueBytes + before - remaining, stored.uniqueBytes);
     try std.testing.expectEqual(baseline.tableBytes + before - remaining, stored.tableBytes);
     try std.testing.expectEqual(baseline.inFlightBytes, stored.inFlightBytes);
     try std.testing.expect(stored.peakBytes >= stored.currentBytes);
@@ -1137,6 +1141,7 @@ test "a shared image stays charged after table teardown until the final borrow e
     try std.testing.expectEqual(baseline.inFlightBytes + before - remaining, retired.inFlightBytes);
     try std.testing.expectEqual(stored.outputBytes, retired.outputBytes);
     try std.testing.expectEqual(stored.sharedBytes, retired.sharedBytes);
+    try std.testing.expectEqual(stored.uniqueBytes, retired.uniqueBytes);
     try std.testing.expectEqual(233, right[330]);
     reader.deinit();
     try std.testing.expectEqual(before, available());
@@ -1442,6 +1447,7 @@ test "parallel cache users retain one page per backing across misses, hits and t
                 const s = summary();
                 try t.expectEqual(s.currentBytes, s.tableBytes + s.inFlightBytes);
                 try t.expect(s.sharedBytes <= s.currentBytes and s.sharedBytes <= s.outputBytes);
+                try t.expectEqual(s.currentBytes - s.sharedBytes + s.outputBytes, s.uniqueBytes);
                 try t.expect(s.peakBytes >= s.currentBytes and s.outputPeakBytes >= s.outputBytes);
                 if (i % 8 == 0) {
                     const image = pixels.stats();

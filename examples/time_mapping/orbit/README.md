@@ -14,10 +14,10 @@
 
 ## 复验
 
-在仓库根目录用已登记的任务运行，最后一个参数指向 0.46 的公开 SDK。脚本使用 SDK 同级的应用，依赖 Python 3.9 以上和 Zig 0.17.1。
+在仓库根目录用已登记的任务运行，最后一个参数指向 0.49 的公开 SDK。脚本使用 SDK 同级的应用，依赖 Python 3.9 以上和 Zig 0.17.1。
 
 ```sh
-python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/time_mapping/orbit/verify.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run "$TASK" -- python3 -B examples/time_mapping/orbit/verify.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 脚本从空白配置打包安装 SDK 的 `deps/ct.media` 和本目录插件，按「天球 ← 第一道光圈 ← 第二道光圈」建立引用。MCP 核对渲染实际请求、每圈定位、逐像素结果、定格区间、无解、双解、不同视图和移动游标后的反查。像素比较使用本构建 MCP 输出的无滤波 RGBA8 PNG。离屏桌面分别测试进入两层、普通返回和同步返回。结果写入任务验收目录的 `orbit.json` 和四张 PNG。

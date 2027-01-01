@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"relay.pass", "title":"取景", "requires":["ct.media"],
+  "abi":49, "name":"relay.pass", "title":"取景", "requires":["ct.media"],
   "projection":"ct.image",
   "schema":{"type":"object","fields":{
     "source":{"type":"ref","format":"ct.image","locate":"identity","required":true,"title":"来源"}

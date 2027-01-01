@@ -31,16 +31,17 @@ pub fn draw(d: *Desk, c: *ui.Context) !void {
         return;
     }
     if (plan.has(.outline)) {
-        if (d.usage.open and d.usage.revision != d.currentRevision()) d.alert.set("共用位置已改变，请重新核对。");
+        if (d.usage.open and (d.usage.revision != d.currentRevision() or d.usage.providers != d.session().library.changes))
+            d.alert.set("作品或插件已改变，请重新核对来源和位置。");
         try d.usage.refresh(c, d.session(), d.space, d.active, d.currentRevision());
     }
     if (d.usage.open) {
-        const choice = try d.usage.dialog(c, snap);
+        const choice = try d.usage.dialog(c, snap, d.session(), d.space);
         if (choice != .wait) {
-            d.usage.open = false;
-            d.usage.confirm = null;
+            d.usage.close();
             c.changed = true;
             switch (choice) {
+                .insert => |args| try d.submit(c, "transaction", args),
                 .copy => |edge| {
                     const src = try j.comp(a, snap, edge.from);
                     try d.submit(c, "create", try j.obj(a, .{

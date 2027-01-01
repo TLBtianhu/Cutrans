@@ -1,4 +1,4 @@
-// Cutrans ABI 46. Optional ARC helpers for a macOS platform bridge.
+// Cutrans ABI 49. Optional ARC helpers for a macOS platform bridge.
 // The format owner specifies colour, alpha, coordinate and pixel semantics.
 #pragma once
 #include "Cutrans.h"

@@ -5,6 +5,17 @@
 操作另一入口的已有视图前，先用 [view.list 和 view.attach](Views.md) 获取当前目标与视图状态。
 查看或回收本进程闲置资源时，参阅[运行时资源](Runtime.md#运行时资源)。
 
+## runtime.resources 的 instances
+
+省略时返回全局摘要。传 `"all"` 附上全部行。传对象按下表筛选、续页，见[计量示例](Metering.md)。
+
+| 字段 | 类型 | 约束 | 默认值 | 用途 |
+| --- | --- | --- | --- | --- |
+| `provider` | string | `^[A-Za-z][A-Za-z0-9_.-]{0,179}$` | — | 精确匹配实例所属的提供包名。 |
+| `instance` | integer | ≥ 1，≤ 9007199254740991 | — | 精确匹配本进程内的实例号。 |
+| `after` | integer | ≥ 0，≤ 9007199254740991 | 0 | 只读号码大于此值的实例。续页传上次的 entryPage.nextAfter。 |
+| `limit` | integer | ≥ 1，≤ 256 | 64 | 本页最多返回的实例数。 |
+
 ## 观察和复看的 targetQuery
 
 | 字段 | 类型 | 约束 | 默认值 | 用途 |
@@ -28,6 +39,8 @@
 | `editor` | string | `^[A-Za-z][A-Za-z0-9_.-]{0,179}/[A-Za-z][A-Za-z0-9_.-]{0,179}$` | — | 提供监听的完整编辑器标识，写作包名/编辑器键。 |
 | `observer` | string | `^[^\u0000]+$` | — | 空间中的观察者，多个入口可显式挂接。 |
 | `viewId` | string | `^[^\u0000]+$` | — | 观察者名下的视图标识。 |
+
+连续播放和[定长试听](Monitoring.md#定长试听)共用上述来源。按 48 kHz 计，lengthFrames=14400 表示听满 0.3 秒内容。
 
 ## locate 的 request
 
@@ -66,8 +79,9 @@ position 的字段由映射插件解释。path 在工具最外层提供，宿主
 | --- | --- | --- | --- |
 | `service.list` | — | service | services 列出可用服务，providers 另列每个提供包的启用、可用、选中状态和错误。无需打开编辑空间。 |
 | `service.call` | service input | name | 调用已安装服务，可用 name 指定提供包。返回对象的 value 字段为服务结果。 |
-| `runtime.resources` | — | — | 只读查询本进程中插件实例的借用、占用和复用统计，以及音频输出设备的状态。 |
-| `runtime.trim` | — | level | 省略 level 时销毁本进程闲置实例并请求关闭空闲音频设备。也可按压力级别回收。返回本次回收结果与资源状态。 |
+| `runtime.prepare` | space id | request player revision | 异步准备指定合成的代码。显式传 request 时按该请求预热一次，可查进度或取消。 |
+| `runtime.resources` | — | instances | 只读查询本进程的实例、内存、缓存和音频设备摘要。instances 传对象按页查明细，传 all 取完整报告。 |
+| `runtime.trim` | — | level instances | 省略 level 时销毁本进程闲置实例并请求关闭空闲音频设备。也可按压力级别回收。返回本次回收结果与资源摘要，可用 instances 指定 all 附带全部明细。 |
 | `locate` | space id path | request revision | 按引用的稳定路径查询来源和位置。request.member 用公开集合与成员键定位。不切换视图。 |
 | `nav.enter` | space id path | request revision observer viewId | 通过指定 ref 进入来源，保存原视图。request 传 position 和可选的 choice 候选序号。 |
 | `nav.back` | space | request revision observer viewId | 回上层原位置。要跟随子层游标，在 request 传 sync=true 和可选的 position。 |
@@ -82,15 +96,15 @@ position 的字段由映射插件解释。path 在工具最外层提供，宿主
 | `create.plan` | space plugin | current values revision | 按 Schema 试配连接，可传 current 优先使用的来源号。返回创建参数，不发号。 |
 | `env.status` | space | — | 读取内存修订、落盘修订及保存错误。 |
 | `env.flush` | space | — | 等待当前环境的内存修改持久化。 |
-| `playback.start` | space id | t session silent player editor observer viewId waitReady | 播放作品可指定 player。按视图试听须同时指定 editor、observer 和 viewId，不能带 player。t 为起点秒数。silent 为真时照常计量，送出静音。 |
+| `playback.start` | space id | t lengthFrames session silent player editor observer viewId waitReady | 播放作品可指定 player。按视图试听须同时指定 editor、observer 和 viewId，不能带 player。t 为起点秒数。指定 lengthFrames 后按实际消费的帧数结束。silent 为真时照常计量，送出静音。 |
 | `playback.list` | — | — | 查询播放会话、来源、时间、挂接情况和音频输出设备状态。监听失效后保留错误和计量到 playback.stop。 |
-| `playback.status` | session | — | 读取播放进度、监听来源、启动计时、设备回调、欠载及切换记录。 |
-| `playback.seek` | session t | — | 把指定试听移动到内容时间 t 秒。 |
-| `playback.stop` | session | — | 停止指定试听并返回最后一份计量结果。空闲设备可短时保留以供下次播放。 |
+| `playback.status` | session | — | 读取播放状态 phase、等待项 waitingFor、已消费帧数 consumedFrames、监听来源、启动计时、设备回调、欠载及切换记录。 |
+| `playback.seek` | session t | — | 把连续播放移动到内容时间 t 秒。定长试听保持原区间，重新选段须另起会话。 |
+| `playback.stop` | session | — | 立即停止并释放指定会话，返回最后的计量。已播完的定长试听保留 completed 结果。 |
 | `blank` | — | — | 打开独立空白编辑空间。 |
 | `plugins` | — | space | 列出插件的完整声明。指定 space 时为该空间实际使用的版本，省略时为各插件最新的一版。 |
 | `library` | — | — | 列出大文件夹里每个插件的全部版本、大小、使用它的环境，以及读不出来的包。 |
-| `uninstall` | plugin | digest force | 卸载插件。digest 为摘要或其开头，只卸这一版，省略时卸下全部版本。仍有环境使用时需要 force。 |
+| `uninstall` | plugin | digest force | 卸载插件。digest 为摘要或其开头，只卸这一版，省略时卸下全部版本。被已关闭的环境引用时须指定 force。仍被打开的空间使用时请先关闭相应空间。 |
 | `editors` | space id | slot | 列出目标合成可用的完整编辑器标识。给出 slot 时只返回适合该位置的编辑器，按首选和完整标识排序。 |
 | `rename` | space id title | revision | 重命名合成。 |
 | `env.list` | — | — | 列出磁盘环境和打开的空间。 |
@@ -103,7 +117,7 @@ position 的字段由映射插件解释。path 在工具最外层提供，宿主
 | `asset.delete` | space id | revision | 移除未被引用的素材。 |
 | `asset.export` | space id path | — | 将素材写到未占用的绝对路径。 |
 | `assets` | space | — | 列出环境中的素材。 |
-| `candidates` | space id path | revision editor observer viewId action args | 查询逻辑、指定编辑器视图或动作草稿字段的可选值和显示名称。path 相对于表单，editor 与 action 互斥，args 仅用于动作。 |
+| `candidates` | space id path | revision editor observer viewId action args | 查询逻辑、指定编辑器视图或动作草稿字段的可选值和显示名称。path 相对于表单，editor 与 action 互斥，args 仅用于动作。动作的 path 为空字符串时返回按当前 provider 展开后的 schema。 |
 | `catalog` | space id collection | query revision | 读取投影公开的集合及其稳定键。 |
 | `view.create` | space observer viewId | id position focus states | 创建内存视图并挂接。用 view.save 选择是否独立保存。 |
 | `view.entries` | space observer viewId | — | 列出当前现场名、各现场的目标和显式绑定。 |
@@ -128,11 +142,11 @@ position 的字段由映射插件解释。path 在工具最外层提供，宿主
 | `view.close` | space observer viewId | — | 关闭已挂接且无人共用的视图。要保留视图请改用 view.detach。 |
 | `view` | space id | editor settings observer viewId | 选择目标合成的编辑器或其设置。跨连接共享前用 view.attach。 |
 | `pointer` | space observation phase | observer viewId x y pressure includeValues | 以编辑图的像素坐标操作，整笔沿用一个观察号。按下和拖动默认只回预览状态。 |
-| `job.start` | space id name args | plugin request revision | 启动后台动作，保存其输入快照。 |
+| `job.start` | space id name args | plugin request revision output | 在只读快照上启动后台动作。带 output 时直接交付文件，无须采纳。 |
 | `job.list` | space | — | 列出当前空间的后台任务。 |
 | `job.status` | space job | — | 读取进度及冲突状态。 |
 | `job.cancel` | space job | — | 请求取消后台任务。 |
-| `job.discard` | space job | — | 丢弃后台结果。 |
+| `job.discard` | space job | — | 撤回本次需求并移除任务记录，保留已导出的文件。 |
 | `job.observe` | space job | request player | 预览后台结果。 |
 | `job.commit` | space job | — | 检查读取前提并原子采纳结果。 |
 | `install` | path | — | 从本地绝对路径安装插件，可以是 .cti 文件，或带 package.json 的包文件夹。不同版本并存。 |
@@ -141,7 +155,9 @@ position 的字段由映射插件解释。path 在工具最外层提供，宿主
 | `create` | space plugin | title values revision autoConnect current rebind | 创建合成。传 autoConnect=true 使用创建方案，可传 current 指定来源。复制并改指一处时，传 revision 和 rebind，省略 values、autoConnect、current。 |
 | `state` | space | observer viewId | 读取空间状态和修订号。 |
 | `read` | space id | path revision references metadataOnly | 按路径读取合成逻辑。metadataOnly=true 时省去逻辑值，仅返回合成描述。返回的 stablePath 和 revision 可用于 patch。references=true 另列本合成和它直接引用的来源被哪些位置使用。 |
-| `observe` | space id | request revision observer viewId editor player preview stats delivery appearance demand demandTarget targetQuery | 取投影或编辑图。request 决定运算，delivery 决定图像交付。裁框内目标默认给前 64 项，用 frame.targets 续读。若发布了 plot，沿用原图绘图区。 |
+| `observe` | space id | request revision observer viewId editor player preview stats delivery appearance demand demandTarget targetQuery valueRange | 取投影或编辑图。request 决定运算，delivery 决定图像交付。裁框内目标默认给前 64 项，用 frame.targets 续读。若发布了 plot，沿用原图绘图区。值投影可用 valueRange 分段读取。 |
+| `value.read` | space result | valueRange | 取同一结果指定范围的 JSON 文字，沿用原修订和请求，不重新求值。 |
+| `value.release` | space result | — | 归还分段观察的结果编号，不改作品。 |
 | `frame.get` | space frame | delivery targetQuery | 从原图重新交付，不重算。裁框相对原图，返回与新裁框相交的目标。若发布了 plot，沿用原图绘图区。 |
 | `frame.targets` | space frame | targetQuery | 按已保存的裁框查询目标，不新建帧、不取像素。按发布顺序分页，坐标仍在原图上。若发布了 plot，沿用原图绘图区。 |
 | `frame.point` | space frame x y | targetQuery | 将交付图坐标映回原图，只列包含返回坐标的候选。交互还需所属编辑视图的有效 observation。若发布了 plot，沿用原图绘图区。 |
@@ -150,7 +166,10 @@ position 的字段由映射插件解释。path 在工具最外层提供，宿主
 | `frame.release` | space frame | — | 归还一个帧号。不改作品。 |
 | `frame.watch` | space enabled | — | 为这个空间开启或停止保留桌面实际显示的观察图。 |
 | `frame.show` | space | frame observer viewId | 让已打开的桌面只读展示一帧，省略 frame 恢复原画面。 |
-| `preview` | space id patches | request revision | 试算应用一组补丁后的投影。沿用 patch 的合并和校验规则，结果不写入环境或撤销记录。 |
+| `preview` | space id patches | request revision target compare stats includeBefore | 试算应用补丁后本合成或下游的投影。可对照指定取样的前后结果，不产生作品修订。 |
+| `capabilities` | space id | revision | 查询此投影可用的处理工具、插入位置、播放器和编辑器。 |
+| `impact` | space id | revision path | 沿引用反查可能受影响的下游及路径。指定取样的实际变化用 preview 核对。 |
+| `transaction` | space revision steps | preview target request stats includeBefore | 在同一草稿中创建、复制、修改和改指。可先预演，正式提交只产生一次撤销。 |
 | `patch` | space id patches | revision | 按顺序应用 JSON Patch。add 和 replace 需传 value。 |
 | `write` | space id values | revision | 提交完整的合成逻辑。 |
 | `action` | space id name args | plugin request revision | 调用插件动作，名称和参数可用 discover 查询。 |

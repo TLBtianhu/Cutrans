@@ -1,0 +1,8 @@
+{
+  "atelier.patter/plugin.json": "3f530fb3df872c980dc5879b24313a2110db34a84511c06badc917f549b381af",
+  "atelier.patter/plugin.zig": "68b491a19066da028934b018c216b512922110969a6773cc4100af13003dc4f8",
+  "atelier.taps/plugin.json": "84f927051ae2f58be411b18be58b8be825213840e51f3ed0a21d37eb2671272f",
+  "atelier.taps/plugin.zig": "dcbec1983877b12a4cca515080bb7d0f7b0763743501036360a1c2d1927a9ec9",
+  "atelier.vocal/plugin.json": "09fb9ec21eb8c16949d63395ef019ede17dad65a28cc0fc7902b0b4f222b31e1",
+  "build.py": "1693464de932d307cbfe46da97db82274b81cbf8ed74bb33ec59eb2763a600b1"
+}

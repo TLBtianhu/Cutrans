@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "atlas.chart",
   "title": "星图工作台",
   "requires": ["atlas.stars", "atlas.scope"],

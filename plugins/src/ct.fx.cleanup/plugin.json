@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.cleanup",
   "title": "降噪",
   "description": "减少持续的底噪，例如空调声和电流声。",

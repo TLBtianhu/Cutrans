@@ -232,7 +232,8 @@ def prediction(seal):
 
 
 def diagnostics(seal):
-    data = signed(read("diag", "signed/runtime-resources"), seal, sdk=None)
+    task, prefix = ("meter", "") if build >= 112 else ("diag", "signed/")
+    data = signed(read(task, prefix + "runtime-resources"), seal, sdk=None)
     rt = data["runtime"]
     busy, reduced, reused = (rt[k] for k in ("borrowed", "reduced", "reused"))
     require(not data["dev"] and busy["leases"] == 2 and busy["active"] == 1 and not busy["trimmed"] and
@@ -242,8 +243,17 @@ def diagnostics(seal):
             reduced["bytes"] + reduced["shrunkBytes"] == reused["bytes"] == rt["before"]["bytes"] and
             reused["creates"] == reduced["creates"] and reused["hits"] == reduced["hits"] + 2,
             "收缩后没有复用原来的两份对象")
-    require(rt["during"]["destroying"] == rt["trimmed"]["trimmed"] == 2 and
-            not rt["trimmed"]["bytes"] and not rt["trimmed"]["unknownCount"] and
+    live, trimmed = rt["during"], rt["trimmed"]
+    if build >= 113:
+        rescue, partial = rt["rescue"], rt["partial"]
+        require(live["destroying"] == live["idle"] == rescue["destroying"] == rescue["idle"] == 1 and
+                rescue["creates"] == live["creates"] and rescue["hits"] == live["hits"] + 1 and
+                partial["trimmed"] == partial["idle"] == trimmed["trimmed"] == 1 and
+                [e["provider"] for e in partial["entries"]] == ["test.alpha"],
+                "慢析构阻断了另一实例的借用或本轮重复清理")
+    else:
+        require(live["destroying"] == trimmed["trimmed"] == 2, "历史清理记录与签名交付不符")
+    require(not trimmed["bytes"] and not trimmed["unknownCount"] and
             rt["editedAndReadDuringDrop"] and rt["viewAndWorkUnchanged"] and rt["afterUninstall"]["idle"] == 1,
             "回收期间不能编辑或版本卸载范围错误")
     for theme in ("light", "dark"):
@@ -255,7 +265,7 @@ def diagnostics(seal):
                 expanded["hits"] > small["hits"] and not screen["after"]["idle"] and
                 screen["before"]["cache"]["currentBytes"] == screen["after"]["cache"]["currentBytes"] > 0,
                 f"桌面收缩、恢复与原帧持有 {theme}")
-        evidence(directory("diag") / f"signed/shrunk-{theme}.png")
+        evidence(directory(task) / f"{prefix}shrunk-{theme}.png")
     return dict(shrunk=reduced["shrunk"], bytes=reduced["shrunkBytes"], retainedWhileBusy=busy["activeBytes"])
 
 

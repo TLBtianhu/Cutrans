@@ -1,0 +1,12 @@
+{
+  "abi": 49,
+  "name": "ct.speech.assets",
+  "title": "语音资源格式",
+  "description": "声明 GSV5 发声模型、微调权重和参考音色的资源格式。",
+  "icon": "voice",
+  "formats": {
+    "ct.speech.gsv5": {},
+    "ct.speech.lora": {},
+    "ct.speech.sample": {}
+  }
+}

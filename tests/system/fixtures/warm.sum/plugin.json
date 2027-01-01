@@ -1,4 +1,4 @@
-{"abi":46,"name":"warm.sum","title":"求和","requires":["warm.leaf"],"projection":"warm.value",
+{"abi":49,"name":"warm.sum","title":"求和","requires":["warm.leaf"],"projection":"warm.value",
  "schema":{"type":"object","fields":{"a":{"type":"ref","format":"warm.value"},"b":{"type":"ref","format":"warm.value"},"add":{"type":"number"},"loose":{"type":"boolean"}}},
  "editors":{"pad":{"target":"warm.sum","title":"触板","as":"image","pointer":true,"schema":{"type":"object","fields":{}}}},
  "player":{"for":"warm.value","as":"value"}}

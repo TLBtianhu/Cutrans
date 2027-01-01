@@ -113,10 +113,20 @@ pub fn monitorDeclaration(d: *Desk, c: *ui.Context, hints: *host.viewBindings.Pr
         else => return err,
     };
     const source = info.sources.items[info.mode];
-    // A selected monitor or explicit player can supply sound even when
-    // there was no unique automatic choice at target selection.
-    if (audioMonitor(d, source.editor) != null or
-        (source.player != null and audio.players.audible(source.present))) d.prepareOutput();
+    // Use the same choice as Play. An editor may supply a private monitor
+    // mix. Only the device can be prepared in that case, never a guessed
+    // projection in place of the monitor.
+    const monitor = audioMonitor(d, source.editor);
+    const player: ?S = if (monitor != null) null else if (audio.players.audible(source.present) and source.player != null)
+        source.player
+    else switch (info.players.sound) {
+        .native => "",
+        .player => |name| name,
+        .none, .ambiguous => null,
+    };
+    d.play.audible = monitor != null or player != null;
+    if (d.play.audible) d.prepareOutput();
+    d.play.preparation.select(d, a, player);
     const spec = if (source.editor) |key| Picker.spec(d.plugins(), key) orelse j.empty else j.empty;
     return j.obj(a, .{
         .format = j.string(info.format),

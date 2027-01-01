@@ -2,7 +2,7 @@
 
 将 SDK 目录复制到工作区，按 [README](../README.md) 配好 Python 3.9 以上版本和 Zig 0.17.1。在 SDK 根目录运行下面的命令。模拟器不连接 Cutrans，不安装包，也不打开创作环境。
 
-[模拟器](../mock.py) 调用同一份 [打包器](../pack.py) 生成 LLVM 位码，用 Zig 将当前包和 `link` 中逐层声明的库链接成临时动态库。Python 模拟 [ABI 46 回调表](../api/Cutrans.h)，真正执行插件入口。用 `--lib` 指定每个依赖的源码目录，可以重复传入。只在 `requires` 声明的库通过 `symbol` 按包名取函数。`build.json` 指定 `portable64` 时会实际编译这份[公共位码](Portable.md)，随后在本机链接。
+[模拟器](../mock.py) 调用同一份 [打包器](../pack.py) 生成 LLVM 位码，用 Zig 将当前包和 `link` 中逐层声明的库链接成临时动态库。Python 模拟 [ABI 49 回调表](../api/Cutrans.h)，真正执行插件入口。用 `--lib` 指定每个依赖的源码目录，可以重复传入。每个包按自己的清单访问直接依赖。`build.json` 指定 `portable64` 时会实际编译这份[公共位码](Portable.md)，随后在本机链接。
 
 仅在模拟使用系统框架的 macOS 插件时，额外提供 [macOS SDK](Spec.md#可选的-macos-实现)。`plugin.m` 与普通 C 入口使用同一张回调表。
 
@@ -17,7 +17,9 @@ python3 -B pack.py example/demo.dial --check --lib example/demo.scale
 
 第一条的 JSON 结果为 `status: "incomplete"`，`missing` 列出哪一个包依赖 `demo.scale`，标准错误同时提示 `MissingDependency`。仍会检查本包内的字段路径、控件类型和上下限、动作参数、画布归属及高度。第二条补足依赖后得到 `status: "checked"`。两者都以 0 退出。自动化需要全部声明时，应检查 `status`。非法声明会以非零状态退出，诊断包含包名、出错位置和错误名。例如 `ui.children[1].path (/tracks/0)` 后的 `InvalidUiRow` 表示带身份的数组不能按下标寻址。
 
-可重复传入 `--lib` 来检查直接和间接依赖。外部编辑器的 `local`  会对照目标包的公开声明。未提供目标时仍能检查表单内部的选择字段和父子关系，待提供目标后才能核对目标字段确实存在。普通打包也接受 `--lib`，只把待交付的那个包写入 `.cti`。缺少依赖的声明时可先打包，但真正链接或调用需要相关实现。即使声明已齐全，仍需在目标平台验证位码、入口和运行结果。
+可重复传入 `--lib` 来检查直接和间接依赖。外部编辑器的 `local`  会对照目标包的公开声明。未提供目标时仍能检查表单内部的选择字段和父子关系，待提供目标后才能核对目标字段确实存在。普通打包也接受 `--lib`，只把待交付的那个包写入 `.cti`。
+
+只有编译好的依赖库时，`pack.py` 的 `--lib` 可以直接指向它的 `.cti` 文件。打包器核对归档结构、内容摘要、位码、清单与链接条件，构建时还会核对目标平台。`--check` 只检查输入，不选择输出平台。安装时还需要提供者的完整包和附件。模拟执行需要源码目录，只有成品库时请通过已安装该库的宿主实际运行。缺少依赖的声明时可先打包，但真正链接或调用需要相关实现。即使声明已齐全，仍需在目标平台验证位码、入口和运行结果。
 
 ## 试跑刻度盘
 
@@ -61,7 +63,7 @@ python3 -B mock.py example/demo.dial --lib example/demo.scale \
 将以下两段分别保存为工作目录的 `echo/plugin.json` 和 `echo/plugin.zig`。服务只需声明自己提供的名称，函数从 `c.request()` 中取本次选中的名称。这个例子让同一个包提供两种操作。
 
 ```json
-{"abi":46,"name":"demo.tools","title":"服务演示","services":["demo.echo","demo.which"]}
+{"abi":49,"name":"demo.tools","title":"服务演示","services":["demo.echo","demo.which"]}
 ```
 
 ```zig
@@ -100,7 +102,7 @@ CTV ct_service(CT *c, CTV input) {
 
 ```json
 {
-  "abi": 46, "name": "demo.shift", "title": "偏移两秒",
+  "abi": 49, "name": "demo.shift", "title": "偏移两秒",
   "formats": {"demo.clock": {"present": "value", "request": {"type":"object","fields":{"t":{"type":"number","default":0}}}}},
   "projection": "demo.clock",
   "schema": {"type": "object", "fields": {
@@ -170,11 +172,40 @@ python3 -B mock.py "$plugin" --request '{"t":7}'
 
 `--draw --appearance dark` 可测深色编辑图，默认浅色。只有 `ct_draw` 能观察到主题，`preview` 触发的 `ct_render` 仍得到 NULL。参考[外观约定](Appearance.md)。
 
+## 按动作选择实现
+
+将[选择实现示例](Capabilities.md)中的统计约定、平均值实现和调用者分别放在 `demo.api`、`demo.mean` 和 `demo.caller` 目录。调用者与提供者都直接依赖 `demo.api`。要实测选中的提供者，用 `--lib` 提供它的源码和依赖。在调用者的动作参数中填写 `provider` 和这个提供者自己的 `options`。
+
+```sh
+python3 -B mock.py demo.caller --action analyze --lib demo.api --lib demo.mean \
+  --args '{"provider":"demo.mean","count":5,"options":{"weight":2}}'
+```
+
+空选择会得到 `MissingProvider`。未提供相应源码或包没有实现这个格式时，会得到 `UnavailableProvider`。改选后旧参数若不再适用，先检查 `args/options` 下的字段。模拟器按所选声明补充默认值。只有调用方本次动作可以用 `selected` 查找声明的入口。提供者拿到自己的上下文，因而能读取自己的附件和借用自己的实例。多版本同时安装、在途替换和卸载需在宿主验证。
+
+运行 `python3 -B tests/test_functions.py` 可以直接复验两种实现和各自的实参，另测[类型化调用](Calls.md)的动态、联合、纯计算路径及错误签名。
+
+## 按调用包验证依赖
+
+```sh
+python3 -B mock.py example/demo.query --lib example/demo.lookup --lib example/demo.table --warmup '{}'
+```
+
+[demo.query](../example/demo.query/plugin.zig) 只声明 `demo.lookup`。它用 `c.bind` 取得函数地址和调用上下文，`library.invoke` 会把 `library.call.raw` 自动传给这个函数。C 写法是 `CT *bound = NULL`，随后用 `c->symbol(c, "demo.lookup", "lookup", &bound)` 拿到函数地址，把 `bound` 作为函数的第一个参数。地址和上下文都只在本次同步调用内使用。见[公共库调用与替换](Calls.md)。
+
+[demo.lookup](../example/demo.lookup/plugin.zig) 将 `demo.table` 同时列在自己的 `requires` 和 `link` 中。调用已链接的函数时，用 `c.linked("demo.table")` 取得该包的调用上下文。无需传入 CT 的纯函数仍可直接调用。[demo.table](../example/demo.table/plugin.zig) 借用自己的表，无需指定提供包。整条链共享本次请求、临时内存和借用的截止时间。每层读取自己的附件、查找自己的依赖。
+
+这条命令会得到 `result.value = 169`。预热和正式请求各调用一次，`entries` 中只有 `demo.table` 提供的一个实例，`instances` 中创建和命中各一次。把 `--memory-budget 0` 加在命令末尾，结果仍为 169，实例创建数为零。若从 `demo.query` 直接越级借用 `demo.table`，即使传入了全部 `--lib` 也会得到 `UndeclaredDependency`。运行 `python3 -B tests/test_bindings.py` 可核对依赖替换前后的上层 CTI 字节与失败诊断。
+
 ## 运行实例和摘要
 
 用 `python3 -B tests/test_instances.py` 编译[查表示例](Instances.md#接口)。脚本分别冷算和预热两次后再算，结果都是 169。预热一组的 `instances` 报告应为 `{"creates":1,"hits":2,"destroys":1}`，即首次建表，后两次复用，退出前释放一次。测试还会用 C 编辑器在借用独占实例期间调用 `preview`，核对内层和外层各自拿到独立对象。入口返回时收回该次未归还的借用，异步任务开始前借用已经失效。
 
 同一次模拟中，每个包名只有一份实现和依赖。显式指定其他提供包时须在本包的 `requires` 中声明，并用 `--lib` 提供。模拟器串行调用，实例上限为 1024，实例保留预算默认为 128 MiB，可传 `--memory-budget` 覆盖。传 0 可以检查私有路径。返回的 memory 中，current 和 peak 分别记录当前用量与各自峰值。detachedBytes 表示持有者与分配者寿命不同，原分配者已归还而下游仍在使用的字节，已包含在总量里。真实设备、并发等待、后台回收和多版本切换须在[宿主](Runtime.md#运行时资源)核对。
+
+顶层 `entries` 是最后一次同步调用完成后、实例销毁前的快照。`entries[].pool` 为该实例最近一次有效的 `reportPool`，没有报告时为 null。报告描述插件内部的使用和闲置情况，不再加到分配器统计里。模拟器记录 `idleDelayMs`，自动回收时机留给宿主验证。可用 `--warmup '{}'` 配合 `--shrink` 直接测试收缩和再次计算。
+
+当实例分配被拒或构造失败时，`instances` 会增加对应的 `allocationDenied` 或 `failures` 计数。构造器返回空时，只有该实例自己的分配器在本次构造期间明确遇到预算不足才返回 `.budget`。另一个实例的拒绝不改变本次状态。构造器缩减需求后成功返回对象时，状态仍为 `.ok`。
 
 `assetDigest` 读取 `--asset` 指定的素材内容摘要。`fileDigest` 先用 `file` 的相同规则检查附件，再按 [打包收据](Spec.md)的规则算出整个包的摘要。模拟时请将实际要打包的全部附件放在包源码旁的 `files/` 下。同一包里的两个路径返回相同摘要。只改另一个附件，也会改变这个包的摘要。
 

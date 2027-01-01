@@ -55,7 +55,7 @@ def run(host, runtime, sdk, work):
         return dict(type="array", identity=True, items=dict(type="object", fields=fields))
 
     clips = rows(source=dict(type="ref", format=fmt, locate="custom"), offset=dict(type="number"))
-    manifest = dict(name=pkg, title=pkg, abi=46,
+    manifest = dict(name=pkg, title=pkg, abi=49,
                     formats={fmt: dict(present="opaque", collections=dict(tracks=dict(title="Tracks")))},
                     projection=fmt, publish=dict(tracks=dict(path="/tracks")),
                     schema=dict(type="object", fields=dict(tracks=rows(clips=clips))))

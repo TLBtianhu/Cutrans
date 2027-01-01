@@ -18,7 +18,7 @@
 先在仓库根目录登记新的托管任务。下面命令中的 `vistas82` 是本次任务名，回收后重跑请换成新名。
 
 ```sh
-python3 -B tools/dev_task.py run vistas82 -- python3 -B examples/dependencies/workshop/verify.py "out/releases/Cutrans 0.46 · 构建 109"
+python3 -B tools/dev_task.py run vistas82 -- python3 -B examples/dependencies/workshop/verify.py "out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 [verify.py](verify.py) 使用冻结的 `pack.py` 和 `client.py`。它在任务临时目录中生成四个包、两个空白用户和导出副本，退出时移除。桌面部分用正式应用的 NanoUI 离屏窗口执行真实控件事件。窗口坐标从当次布局的 `targets` 读出，MCP 指针则按其观察图的像素给出。验收目录 `$CUTRANS_PROOF_DIR` 保存 `report.json` 和截图，脚本自动检查数值、修订、画布标识、候选、保存结果和导出文件。下列界面细节另经查看截图核对。

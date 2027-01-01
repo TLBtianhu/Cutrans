@@ -1,0 +1,14 @@
+{
+  "abi":49, "name":"lab.stems", "title":"试验信号组",
+  "requires":["ct.multitrack"], "projection":"ct.multitrack",
+  "publish":{"tracks":{"path":"/rows"}},
+  "schema":{"type":"object","fields":{
+    "sum":{"type":"boolean","default":true},
+    "rows":{"type":"array","identity":true,"label":"name","items":{"type":"object","fields":{
+      "name":{"type":"string"},
+      "seed":{"type":"integer","min":0,"max":255},
+      "gain":{"type":"number","min":0,"max":2,"default":1},
+      "lag":{"type":"integer","min":0,"max":100}
+    }}}
+  }}
+}

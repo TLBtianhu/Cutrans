@@ -1,0 +1,60 @@
+--- a/tests/system/playback/device_reuse.py
++++ b/tests/system/playback/device_reuse.py
+@@ -42,7 +42,7 @@
+     from performance.desktop_actions import background
+ 
+     trials = report["desktopTrials"] = []
+-    for index, seconds in enumerate([.3, .9] * args.rounds + [.3]):
++    for index, seconds in enumerate([.3] if args.wake else [.3, .9] * args.rounds + [.3]):
+         # The first short and long trials each follow a measured idle gap.
+         # The final short one reuses a process which has just played 0.9 s.
+         replay = index == 2 * args.rounds
+@@ -58,6 +58,10 @@
+                      f"id:transport/play;live:{seconds};id:transport/pause")
+         else:
+             steps = f"chord:space;live:{seconds};chord:space"
++        if args.wake == "ready":
++            # Leave the play interval untouched. Verify the first device
++            # callback has actually occurred *before* pressing the key.
++            steps = "live:1.5;" + steps
+         command = [launch["exe"].with_name("cutrans"), "--studio", "--silent", "--environment", m.ENV,
+                    "--id", str(report["ids"]["cut"]), "--nanoui-dark",
+                    f"--nanoui-snapshot={launch['settings']['cwd'] / 'start.png'}", "--nanoui-script=" + steps]
+@@ -67,6 +71,10 @@
+         if not args.baseline:
+             row["device"] = result["device"]
+         stream = desktop_audio(row["audio"])
++        if args.wake == "ready":
++            d = row["device"]
++            assert d["requestedNs"] + d["firstCallbackNs"] < stream["startedNs"]
++            assert stream["deviceReused"]
+         print("Desktop", index, seconds, "callback ns", stream["firstCallbackNs"],
+               "signal ns", stream["firstSignalNs"], "stopped ns", stream["stoppedNs"], flush=True)
+         try:
+@@ -316,7 +324,8 @@
+     from performance.desktop_actions import background
+ 
+     record = json.loads((base / "frozen.json").read_bytes())
+-    assert args.baseline == (record["version"] != banner), record["version"]
++    if not args.wake:
++        assert args.baseline == (record["version"] != banner), record["version"]
+     app, = base.glob("*.app")
+     gui, host, runtime = app / m.binary, app / m.headless, base / "Runtime" / m.compiler
+     assert sha(gui) == record["binary"] and sha(host) == record["headless"]
+@@ -377,10 +386,15 @@
+     parser.add_argument("--case", choices=("all", "desktop", "lifecycle", "load", "setup"), default="all")
+     parser.add_argument("--idle-seconds", type=int, default=40)
+     parser.add_argument("--rounds", type=int, default=2)
++    parser.add_argument("--wake", choices=("immediate", "ready"), help="one cold 0.3 s desktop trial")
+     args = parser.parse_args()
++    if args.wake:
++        if args.baseline or args.idle_seconds != 40:
++            parser.error("cold trials require full startup counters and a 40 s idle interval")
++        args.case, args.rounds = "desktop", 1
+     if args.rounds < 1 or args.idle_seconds < 0:
+         parser.error("rounds must be positive, idle-seconds must be non-negative")
+-    label = "baseline" if args.baseline else "current"
++    label = args.wake or ("baseline" if args.baseline else "current")
+     path = Path(os.environ["CUTRANS_PROOF_DIR"]) / f"device-{args.case}-{label}-{time.time_ns()}.json"
+     report = dict(case=args.case, script=sha(Path(__file__)), passed=False, failures=[],
+                   rounds=args.rounds, idleSeconds=args.idle_seconds, silent=True, rate=RATE)

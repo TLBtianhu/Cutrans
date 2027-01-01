@@ -1,9 +1,9 @@
-# 0.46 · 自己定义编辑空间
+# 0.49 · 自己定义编辑空间
 
 新建 `plugin.json` 和 `plugin.zig`，两份都放在自己的包目录。下面这个 GUI 没有工具栏，只有两块可同时编辑的画面。可以保留已有首页，也可以在返回的对象上设置 chrome 为 false 隐藏编辑空间上方的应用栏。首页依然能独立管理环境和安装入口。
 
 ```json
-{"abi":46,"name":"example.pair","title":"双屏","services":["gui"],"uses":["canvas"]}
+{"abi":49,"name":"example.pair","title":"双屏","services":["gui"],"uses":["canvas"]}
 ```
 
 ```zig

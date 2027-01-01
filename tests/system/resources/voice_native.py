@@ -85,9 +85,10 @@ def digest(path):
 
 
 def run(args, work):
-    assets = ROOT / "plugins/assets/ct.speech"
+    assets = ROOT / "plugins/assets/ct.speech.gsv5"
     if args.release:
-        assets, = (args.release / "Packages/ct.speech").glob("*/files")
+        assets, = (args.release / "Packages/ct.speech.gsv5").glob("*/files")
+    assert not (assets / "libcutrans-speech.dylib").exists()
     for line in (assets / "SHA256SUMS.txt").read_text().splitlines():
         sha, relative = line.split("  ", 1)
         path = assets / relative if relative.startswith("./") else ROOT / relative

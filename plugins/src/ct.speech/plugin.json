@@ -1,19 +1,10 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.speech",
-  "title": "本机语音",
-  "description": "在这台 Mac 上识别说话内容、给每个字标时间，也能用一段录音的音色读台词。不联网，声音不会离开本机。",
+  "title": "发声接口",
+  "description": "约定如何把一句台词交给所选的发声插件，取回音频样本和生成记录。",
   "icon": "voice",
-  "data": [
-    "ct.speech.models"
-  ],
-  "frameworks": [
-    "Accelerate",
-    "CoreFoundation"
-  ],
   "formats": {
-    "ct.speech.gsv5": {},
-    "ct.speech.lora": {},
-    "ct.speech.sample": {}
+    "ct.speech.synthesis": { "entry": "ct_synthesize" }
   }
 }

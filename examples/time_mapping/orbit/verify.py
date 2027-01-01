@@ -1,4 +1,4 @@
-"""Exercise the installed 0.46 package through MCP and the desktop."""
+"""Exercise the installed 0.49 package through MCP and the desktop."""
 import base64
 import json
 import math
@@ -11,7 +11,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 SDK = Path(sys.argv[1]).resolve()
-BIN = SDK.parent / "Cutrans 0.46.app/Contents/MacOS"
+BIN = SDK.parent / "Cutrans 0.49.app/Contents/MacOS"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 sys.path.insert(0, str(SDK))
 from client import install_services, Client, ToolError

@@ -51,7 +51,7 @@ def package(tmp):
                   gain=dict(type="number", default=1))
     request = dict(type="object", fields=dict(t=dict(type="number", default=0),
                   rate=dict(type="integer", default=48000, min=1), frames=dict(type="integer", default=2048, min=1)))
-    manifest = dict(name=plugin.name, abi=46, title="素材取样", schema=dict(type="object", fields=fields),
+    manifest = dict(name=plugin.name, abi=49, title="素材取样", schema=dict(type="object", fields=fields),
                     formats={"test.sound": dict(present="audio", request=request)}, projection="test.sound")
     (plugin / "plugin.json").write_text(json.dumps(manifest))
     (plugin / "plugin.c").write_text(SOURCE)

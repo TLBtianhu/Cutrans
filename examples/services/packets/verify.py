@@ -1,4 +1,4 @@
-"""Run against an unmodified Cutrans 0.46 release using only its SDK and stdlib."""
+"""Run against an unmodified Cutrans 0.49 release using only its SDK and stdlib."""
 import base64
 import hashlib
 import json
@@ -15,7 +15,7 @@ import zlib
 HERE = Path(__file__).resolve().parent
 RELEASE = Path(sys.argv[1]).resolve()
 SDK = RELEASE / "SDK"
-BIN = RELEASE / "Cutrans 0.46.app/Contents/MacOS"
+BIN = RELEASE / "Cutrans 0.49.app/Contents/MacOS"
 PLUGINS = RELEASE / "Plugins"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"])
 sys.path.insert(0, str(SDK))

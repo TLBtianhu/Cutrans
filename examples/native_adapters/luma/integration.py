@@ -21,7 +21,7 @@ import baseline as b
 ROOT = Path(__file__).resolve().parent
 RELEASE = Path(sys.argv[1]).resolve()
 SDK = RELEASE / "SDK"
-APP = RELEASE / "Cutrans 0.46.app/Contents/MacOS"
+APP = RELEASE / "Cutrans 0.49.app/Contents/MacOS"
 HOST, DESKTOP = APP / "cutrans-headless", APP / "cutrans"
 PROOF = Path(os.environ["CUTRANS_PROOF_DIR"]).resolve()
 sys.path.insert(0, str(SDK))
@@ -304,7 +304,7 @@ def main():
     assert frozen['source'] == b.code_info()
     files = sources()
     version = plistlib.loads((APP.parent/'Info.plist').read_bytes())
-    report = dict(**fingerprints(),version=f"0.46 build {version['CFBundleVersion']}",baseline=baseline.name,
+    report = dict(**fingerprints(),version=f"0.49 build {version['CFBundleVersion']}",baseline=baseline.name,
                   started=start.isoformat(),hardware=frozen['cpu'],source=files,
                   unchanged=b.code_info()['sha256'],sizes=[],
                   lines=dict(core=0,cli=0,adapter=files['plugin.c']['lines'],

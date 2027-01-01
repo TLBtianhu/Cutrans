@@ -96,7 +96,7 @@ def service_setup(host, work, env, kit):
     # Bootstrap from an unrelated provider with only the base command present.
     author = work / "alternate.canvas"
     author.mkdir()
-    (author / "plugin.json").write_text(json.dumps(dict(name=author.name, title="Alternate", abi=46,
+    (author / "plugin.json").write_text(json.dumps(dict(name=author.name, title="Alternate", abi=49,
                                   services=["canvas", "home", "demo.stroke", "demo-stroke"])))
     (author / "plugin.c").write_text("""
 #include "Cutrans.h"
@@ -224,7 +224,7 @@ def run(work, sdk, host, desktop, runtime):
         (shift / "plugin.json").write_text(json.dumps(declaration))
         origin = work / "origin"
         origin.mkdir()
-        (origin / "plugin.json").write_text(json.dumps(dict(name="demo.origin", title="Origin", abi=46,
+        (origin / "plugin.json").write_text(json.dumps(dict(name="demo.origin", title="Origin", abi=49,
             presentation=dict(transport=True),
             requires=["demo.shift"], projection="demo.clock", schema=dict(type="object", fields={}))))
         (origin / "plugin.c").write_text('#include "Cutrans.h"\nCTV ct_render(CT *c, CTV v) { '

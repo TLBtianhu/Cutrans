@@ -1,6 +1,6 @@
 # 色带的后台计算
 
-本例用两个 ABI 46 插件验证同一份投影在同步和后台计算下的使用方法。先按 [交付约定](../../sdk/docs/Delivery.md)打包生产者，再打包观察者。
+本例用两个 ABI 49 插件验证同一份投影在同步和后台计算下的使用方法。先按 [交付约定](../../sdk/docs/Delivery.md)打包生产者，再打包观察者。
 
 ```sh
 python3 -B "$SDK/pack.py" demo.tiles34 "$OUT/demo.tiles34.cti"

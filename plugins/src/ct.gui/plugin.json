@@ -2,7 +2,7 @@
   "name": "ct.gui",
   "title": "桌面编辑界面",
   "description": "编辑空间的导航、区域选择和布局。",
-  "abi": 46,
+  "abi": 49,
   "services": ["gui"],
   "uses": ["schema", "canvas"],
   "requires": ["ct.timeline"],

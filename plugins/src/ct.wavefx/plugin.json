@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.wavefx",
   "title": "均衡与声场",
   "description": "调整均衡和声场，下游始终收到处理后的音频。",

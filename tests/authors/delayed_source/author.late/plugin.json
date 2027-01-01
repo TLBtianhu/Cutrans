@@ -1,0 +1,13 @@
+{
+  "abi": 49,
+  "name": "author.late",
+  "title": "慢启动校验源",
+  "requires": ["ct.media"],
+  "projection": "ct.audio",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "amplitude": {"type":"number","title":"校验信号幅度","min":0,"max":0.25,"default":0}
+    }
+  }
+}

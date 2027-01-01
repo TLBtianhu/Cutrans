@@ -7,6 +7,7 @@ const documents = @import("../documents.zig");
 const identity = @import("identity.zig");
 const manifest = @import("../validator/manifest.zig");
 const schema = @import("../validator/schema.zig");
+const origins = @import("member_sources.zig");
 const A = j.A;
 const S = j.S;
 const V = j.V;
@@ -181,9 +182,10 @@ fn checkBindings(a: A, book: V) !void {
 
 fn checkLayer(layer: V, parent: bool) !void {
     if (parent) {
-        try fields(layer, &.{ "target", "position", "focus", "states", "editor", "editors", "sources", "path", "source", "mapped", "request", "hit", "returnEntry" });
+        try fields(layer, &.{ "target", "position", "focus", "states", "editor", "editors", "sources", "path", "source", "mapped", "request", "hit", "requestSources", "hitSources", "returnEntry" });
         if ((try j.field(layer, "mapped")) != .bool) return error.ExpectedBoolean;
         if ((try j.field(layer, "request")) != .object or (try j.field(layer, "hit")) != .object) return error.ExpectedObject;
+        for ([_]S{ "requestSources", "hitSources" }) |name| if (j.get(layer, name)) |ids| try origins.checkChain(ids, false);
         // A subset export may intentionally omit this parent entry.
         if (j.get(layer, "returnEntry")) |name| _ = try key(name);
     } else try fields(layer, &.{ "target", "position", "focus", "states", "editor", "editors", "sources", "trail" });
@@ -213,8 +215,7 @@ fn checkLayer(layer: V, parent: bool) !void {
         if (sources != .object) return error.InvalidViewFile;
         for (sources.object.keys(), sources.object.values()) |name, refs| {
             if (!editors.object.contains(name)) return error.InvalidMemberSource;
-            if (refs != .object) return error.InvalidViewFile;
-            for (refs.object.values()) |v| _ = try idOrZero(v);
+            try origins.checkEditor(refs);
         }
     }
 }
@@ -231,7 +232,14 @@ fn rebindLayer(a: A, layer: V, mapping: V) !void {
     }
     if (j.get(layer, "sources")) |sources| {
         for (sources.object.values()) |refs| {
-            for (refs.object.values()) |*v| v.* = try remapId(a, mapping, v.*);
+            for (refs.object.values()) |chain| {
+                for (chain.array.items) |*v| v.* = try remapId(a, mapping, v.*);
+            }
+        }
+    }
+    for ([_]S{ "requestSources", "hitSources" }) |name| {
+        if (j.get(layer, name)) |ids| {
+            for (ids.array.items) |*v| v.* = try remapId(a, mapping, v.*);
         }
     }
 }
@@ -352,9 +360,10 @@ test "view book rebinds targets, member sources and routes, preserving opaque da
     const file = try identity.parse(a,
         \\{"kind":"view","uid":"b865213c-dd6d-4254-99b4-ce7990027daf","environment":"febded32-18e9-4651-b672-534abb442157",
         \\ "active":"a","entries":{
-        \\ "a":{"target":2,"states":{},"position":{"target":2},"editors":{"m/e":{}},"sources":{"m/e":{"/x":3,"/y":0}},
-        \\      "trail":[{"target":1,"states":{},"editors":{"m/e":{}},"sources":{"m/e":{"/x":2}},
-        \\        "source":2,"path":"/x","mapped":false,"request":{"position":{}},"hit":{},"returnEntry":"omitted"}]},
+        \\ "a":{"target":2,"states":{},"position":{"target":2},"editors":{"m/e":{}},"sources":{"m/e":{"/x#rows":[3],"/y#rows":[0]}},
+        \\      "trail":[{"target":1,"states":{},"editors":{"m/e":{}},"sources":{"m/e":{"/x#rows":[2,3]}},
+        \\        "source":2,"path":"/x","mapped":true,"request":{"position":{}},
+        \\        "hit":{"position":{},"member":{"collection":"rows","key":"a"}},"hitSources":[2,3],"returnEntry":"omitted"}]},
         \\ "b":{"target":3,"states":{},"editors":{},"trail":[]}},
         \\ "bindings":[{"target":2,"entry":"a"},{"target":3,"entry":"b"},
         \\             {"target":2,"entry":"a","via":[{"target":1,"source":2,"path":"/x"}]}]}
@@ -371,11 +380,14 @@ test "view book rebinds targets, member sources and routes, preserving opaque da
     try t.expectEqual(12, try targetOf(doc));
     try t.expectEqual(2, try targetOf(try j.field(doc, "position")));
     const sources = try j.field(try j.field(doc, "sources"), "m/e");
-    try t.expectEqual(13, (try j.field(sources, "/x")).integer);
-    try t.expectEqual(0, (try j.field(sources, "/y")).integer);
+    try t.expectEqual(13, (try j.field(sources, "/x#rows")).array.items[0].integer);
+    try t.expectEqual(0, (try j.field(sources, "/y#rows")).array.items[0].integer);
     const step = (try j.field(doc, "trail")).array.items[0];
     try t.expectEqual(11, try targetOf(step));
-    try t.expectEqual(12, (try j.field(try j.field(try j.field(step, "sources"), "m/e"), "/x")).integer);
+    const path = (try j.field(try j.field(try j.field(step, "sources"), "m/e"), "/x#rows")).array.items;
+    try t.expectEqual(12, path[0].integer);
+    try t.expectEqual(13, path[1].integer);
+    try t.expectEqual(13, (try j.field(step, "hitSources")).array.items[1].integer);
     const via = (try j.field(result, "bindings")).array.items[2];
     try t.expectEqual(11, try targetOf((try j.field(via, "via")).array.items[0]));
     try t.expectEqual(2, try targetOf(try j.field(try j.field(file, "entries"), "a")));

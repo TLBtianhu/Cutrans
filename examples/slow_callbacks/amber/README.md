@@ -9,7 +9,7 @@
 ```sh
 python3 -B tools/dev_task.py list
 python3 -B tools/dev_task.py start amber-repeat
-sdk="$PWD/out/releases/Cutrans 0.46 · 构建 109/SDK"
+sdk="$PWD/out/releases/Cutrans 0.49 · 构建 116/SDK"
 python3 -B tools/dev_task.py run amber-repeat -- python3 -B examples/slow_callbacks/amber/check.py "$sdk" --theme dark
 python3 -B tools/dev_task.py run amber-repeat -- python3 -B examples/slow_callbacks/amber/check.py "$sdk" --theme light
 ```

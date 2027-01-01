@@ -1,6 +1,6 @@
 # 转角展馆
 
-`atlas.route` 是 ABI 46 的独立 Zig 合成包。复验只需构建 109 的 SDK、应用与已打包的服务。三份合成构成两层引用。大厅从右门通往双门厅，双门厅的两扇门都通往同一份陶瓷厅。
+`atlas.route` 是 ABI 49 的独立 Zig 合成包。复验只需构建 116 的 SDK、应用与已打包的服务。三份合成构成两层引用。大厅从右门通往双门厅，双门厅的两扇门都通往同一份陶瓷厅。
 
 每次向右走转 90°，向左走反转 90°。画面上北、右东、下南、左西，粗线指向当前选中的圆点。位置为 `{"wall":"西"}` 这样的对象，缺省朝北。出现不认识的方向时定位无解。插件在 `ct_locate` 里按 `path` 区分门，反查时转向相反。
 
@@ -11,7 +11,7 @@
 在仓库根目录的已登记**活动**任务中运行。若原任务已回收，先按开发约定注册新任务并替换下面的任务名。使用 macOS 上的 Zig 0.17.1 和 Python 3.9 以上版本。
 
 ```sh
-python3 -B tools/dev_task.py run route99 -- python3 -B examples/navigation/route/verify.py 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run route99 -- python3 -B examples/navigation/route/verify.py 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 脚本在临时空用户安装服务与新打包的 CTI，再创建并保存展馆。独立 MCP 分别验证两条路径，使用编辑器图内目标点击西。两次都从大厅朝北出发，先右转到双门厅朝东。

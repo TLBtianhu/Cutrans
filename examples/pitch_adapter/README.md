@@ -9,7 +9,7 @@
 
 ## 复验
 
-在仓库根目录执行。将命令中的任务名替换为本轮登记的任务，`SDK`、`HOST` 和 `RUNTIME` 分别指向当前 0.46 的独立 SDK 目录、无界面宿主与配套 LLVM 运行组件。
+在仓库根目录执行。将命令中的任务名替换为本轮登记的任务，`SDK`、`HOST` 和 `RUNTIME` 分别指向当前 0.49 的独立 SDK 目录、无界面宿主与配套 LLVM 运行组件。
 
 ```sh
 python3 -B tools/dev_task.py run 任务名 -- python3 -B tests/system/authors/pitch.py --sdk "$SDK"

@@ -161,6 +161,11 @@ fn editor(self: *Panel, c: *Ctx, d: ui.Div, lines: f32) !void {
     const surface = theme.surface(d, .field, 6, null);
     defer surface.end();
     surface.focus(self.problem != null);
+    if (self.input_held) {
+        _ = surface.content.justifyCenter().px(9).clip();
+        ui.text(c, self.input.text(), colors.body);
+        return;
+    }
     const placeholder: Str = if (self.gesture.field.kind == .text) "输入内容" else "输入数值";
     var submitted = false;
     var focused = false;

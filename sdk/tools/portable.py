@@ -1,4 +1,4 @@
-"""ABI 46 portable64. Normalize only Zig 0.17.1's freestanding scalar IR.
+"""ABI 49 portable64. Normalize only Zig 0.17.1's freestanding scalar IR.
 
 The compiler driver requires a recognized architecture even for bitcode.
 Use one fixed LP64 little-endian carrier with no OS, libc, SDK or vector ISA.
@@ -10,7 +10,7 @@ import re
 FRONTEND = "riscv64-freestanding"
 TRIPLE = "riscv64-unknown-none"
 LAYOUT = "e-m:e-p:64:64-i64:64-i128:128-n32:64-S128"
-FLAG = '!{i32 1, !"cutrans.portable64", i32 46}'
+FLAG = '!{i32 1, !"cutrans.portable64", i32 49}'
 SCALARS = {"i32": "i32", "u32": "i32", "i64": "i64", "u64": "i64",
            "f32": "float", "f64": "double"}
 INTRINSIC = re.compile(

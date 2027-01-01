@@ -1,4 +1,4 @@
-"""Run Cutrans 0.46 core, SDK and desktop acceptance in a managed task."""
+"""Run Cutrans 0.49 core, SDK and desktop acceptance in a managed task."""
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
@@ -53,6 +53,7 @@ FACTORY = (
     "navigation/tracks_location",
     "navigation/clip_location",
     "evaluation/planning",
+    "evaluation/impact",
 )
 
 

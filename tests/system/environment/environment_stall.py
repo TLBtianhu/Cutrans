@@ -38,7 +38,7 @@ def seed(c, work, name, bundled=False):
     source = work / name
     source.mkdir()
     fmt = name + ".output"
-    manifest = dict(abi=46, name=name, title=name, projection=fmt, formats={fmt: dict(present="value")},
+    manifest = dict(abi=49, name=name, title=name, projection=fmt, formats={fmt: dict(present="value")},
                     schema=dict(type="object", fields=dict(level=dict(type="integer"), slow=dict(type="integer"))))
     (source / "plugin.c").write_text(SOURCE)
     (source / "plugin.json").write_text(json.dumps(manifest))

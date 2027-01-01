@@ -1,4 +1,4 @@
-// Minimal ABI 46 worker. All callbacks are independent even for two readers
+// Minimal ABI 49 worker. All callbacks are independent even for two readers
 // of the same composition. Optional event logging is for the integration test.
 #include "Cutrans.h"
 #include <fcntl.h>

@@ -570,7 +570,7 @@ const Choices = struct {
         if (same(t, "member")) {
             const source = str(node, "source");
             const refs = if (self.view_sources)
-                self.roots.field(source)
+                self.roots.field(try sourceKey(c.a, source, str(node, "collection")))
             else if (std.mem.startsWith(u8, source, "/"))
                 self.roots.field(source[1..])
             else
@@ -622,6 +622,12 @@ const Choices = struct {
     }
 };
 
+// One projection may forward different collections through different refs.
+// Neither field names nor collection names allow '#'.
+pub fn sourceKey(a: A, source: Str, collection: Str) !Str {
+    return a.print("{s}#{s}", .{ source, collection });
+}
+
 pub fn requireRebind(a: A, schema: V, before: V, proposed: V, confirmed: *const Confirmed) !void {
     var path: ?Str = null;
     return requireRebindWithPath(a, schema, before, proposed, confirmed, &path);
@@ -662,7 +668,7 @@ pub fn mergeWithPath(a: A, schema: V, base: V, proposed: V, latest: V, path: *?S
     path.* = null;
     var c: Cursor = .{ .a = a };
     errdefer path.* = c.path.items;
-    if (containsChoice(schema)) {
+    if (!sameStorage(base, latest) and containsChoice(schema)) {
         const choices: Choices = .{ .roots = .{ .b = base, .p = proposed, .l = latest } };
         try choices.check(&c, schema, choices.roots, choices.roots);
     }
@@ -996,13 +1002,17 @@ test "same-named view fields never stand in for logical member sources" {
         \\{"choice":"same","table":"blue"}
     );
     const old = try json(a,
-        \\{"/table":1}
+        \\{"/table#rows":[1,2],"/table#other":[1,5]}
     );
     const next = try json(a,
-        \\{"/table":2}
+        \\{"/table#rows":[1,3],"/table#other":[1,5]}
     );
     var path: ?Str = null;
     try requireViewBindings(a, form, before, after, old, old, &path);
+    const unrelated = try json(a,
+        \\{"/table#rows":[1,2],"/table#other":[1,4]}
+    );
+    try requireViewBindings(a, form, before, after, old, unrelated, &path);
     try expectError(error.RebindRequired, requireViewBindings(a, form, before, before, old, next, &path));
     try expectString("/choice", path.?);
 }

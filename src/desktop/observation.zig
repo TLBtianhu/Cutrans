@@ -163,7 +163,7 @@ pub const Lane = struct {
                 pool.next_channel += 1; // Written only by the UI thread.
                 self.channel = pool.next_channel;
             };
-            try self.enqueue(session, "observe", args, true, self.channel);
+            try self.enqueue(session, "observe", args, true, self.channel, null);
         }
         const task = self.poll(c) orelse return null;
         self.retry = false;
@@ -179,14 +179,19 @@ pub const Lane = struct {
 
     // Commands and exact reads never participate in replacement.
     pub fn submit(self: *Lane, session: *host.Session, op: j.S, args: j.V, native: bool) !void {
-        try self.enqueue(session, op, args, native, 0);
+        try self.enqueue(session, op, args, native, 0, null);
+    }
+
+    pub fn submitPrepared(self: *Lane, session: *host.Session, op: j.S, args: j.V, prepare: Request.Prepare) !void {
+        try self.enqueue(session, op, args, true, 0, prepare);
     }
 
     /// All request fields are immutable from this point until release.
-    fn enqueue(self: *Lane, session: *host.Session, op: j.S, args: j.V, native: bool, channel: u64) !void {
+    fn enqueue(self: *Lane, session: *host.Session, op: j.S, args: j.V, native: bool, channel: u64, prepare: ?Request.Prepare) !void {
         std.debug.assert(self.task == null);
         const task = try heap.create(Request);
         task.* = .{ .session = session, .native = native, .channel = channel, .convert = bgra };
+        task.prepare_output = prepare;
         errdefer task.release();
         const a = task.arena.allocator();
         task.op = try a.dupe(u8, op);
@@ -206,7 +211,9 @@ pub const Lane = struct {
                 return;
             }
         } else {
-            task.result = if (native or !@hasDecl(host.Session, "call"))
+            task.result = if (native and @hasDecl(host.Session, "rawOperation"))
+                session.rawOperation(a, op, task.args, &task.detail, &task.raw)
+            else if (native or !@hasDecl(host.Session, "call"))
                 session.raw(a, task.args, &task.detail, &task.raw)
             else if (@hasField(host.Session, "jobs") and j.eq(op, "job.snapshot"))
                 session.jobs.preview(session, a, try j.str(task.args, "space"), try j.str(task.args, "job"), &task.detail)
@@ -226,6 +233,7 @@ pub const Lane = struct {
         }
         self.task = null;
         if (j.eq(task.op, "patch") or j.eq(task.op, "action") or j.eq(task.op, "job.commit") or
+            (j.eq(task.op, "transaction") and !(j.get(task.args, "preview") orelse j.V{ .bool = false }).bool) or
             j.eq(task.op, "write") or j.eq(task.op, "create") or j.eq(task.op, "delete") or j.eq(task.op, "organize.copy") or
             (j.eq(task.op, "pointer") and j.eq(j.str(task.args, "phase") catch "", "up"))) published = true;
         return task;

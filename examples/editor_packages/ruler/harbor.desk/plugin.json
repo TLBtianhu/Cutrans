@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "harbor.desk",
   "title": "雾港值班台",
   "services": ["gui"],

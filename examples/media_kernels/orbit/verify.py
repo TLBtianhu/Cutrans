@@ -15,7 +15,7 @@ from baseline import ROOT, PROOF, digest, sha, isolate, compile_core
 
 RELEASE = Path(sys.argv[1]).resolve()
 SDK = RELEASE / "SDK"
-BIN = RELEASE / "Cutrans 0.46.app/Contents/MacOS"
+BIN = RELEASE / "Cutrans 0.49.app/Contents/MacOS"
 HEADLESS, DESKTOP = BIN / "cutrans-headless", BIN / "cutrans"
 ENV = "Orbit"
 sys.path.insert(0, str(SDK))
@@ -206,7 +206,7 @@ def session(tmp):
     cti = tmp / "orbit.eclipse.cti"
     pack(ROOT, cti)
     report = dict(host=digest(HEADLESS), desktop=digest(DESKTOP),
-                  sdk=digest(RELEASE / "Cutrans-SDK-0.46.zip"),
+                  sdk=digest(RELEASE / "Cutrans-SDK-0.49.zip"),
                   baseline=digest(PROOF / "baseline.json"), packages={cti.name:digest(cti)})
     n, report["mcp"] = isolated(tmp, cti, baseline)
     report["instrumented_ct_render"] = bench(tmp, baseline)

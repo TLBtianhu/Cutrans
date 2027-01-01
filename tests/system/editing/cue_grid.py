@@ -117,7 +117,7 @@ def exercise(release, plugin, editor, work):
     from client import Client, ToolError, install_services
 
     home = work / "profile"
-    host = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     shelf = release / "Plugins"
     env = dict(os.environ, HOME=str(work), CFFIXED_USER_HOME=str(work), TMPDIR=str(work) + "/",
                CUTRANS_HOME=str(home), CUTRANS_PROVIDERS="{}")
@@ -133,7 +133,7 @@ def exercise(release, plugin, editor, work):
                   gui=sha256((shelf / "ct.gui.cti").read_bytes()).hexdigest(),
                   subtitle=sha256(plugin.read_bytes()).hexdigest(), editor=sha256(editor.read_bytes()).hexdigest())
     with connect() as c:
-        for path in (shelf / "ct.timeline.cti", shelf / "ct.media.cti", shelf / "ct.speech.cti", plugin, editor):
+        for path in (shelf / "ct.timeline.cti", shelf / "ct.media.cti", shelf / "ct.mlx.cti", shelf / "ct.speech.asr.cti", plugin, editor):
             assert c.call("install", path=str(path))["name"] == path.stem
         c.call("env.create", environment=LABEL)
         space = c.call("open", environment=LABEL)["space"]

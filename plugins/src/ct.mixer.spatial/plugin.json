@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.mixer.spatial",
   "title": "空间声场",
   "description": "在平面上拖动各轨的声音位置。",

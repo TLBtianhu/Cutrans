@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.score.voice",
   "title": "谱面乐器音源",
   "description": "为谱面演奏和分轨演奏提供同一套立体声合成函数。",

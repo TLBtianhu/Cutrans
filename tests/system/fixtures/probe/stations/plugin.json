@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "probe.stations", "title": "测点表",
+  "abi": 49, "name": "probe.stations", "title": "测点表",
   "formats": {
     "probe.points": {
       "present": "value", "collections": {"stations": {"title": "测点"}},

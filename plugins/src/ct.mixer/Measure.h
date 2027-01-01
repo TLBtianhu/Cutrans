@@ -1,5 +1,5 @@
 // Optional public ct.mixer function. Resolve "ct_mixer_measure" with CT.symbol.
-// Pass the target's normalized, read-only values and the current draw context.
+// Pass the target's normalized, read-only values and the CT* returned by that binding.
 // groups is 0 for input strips, 1 for groups. peaks receives an absolute peak
 // for each row in values order. Supply at least one double per row. The return
 // value is the same ct.audio as ct_render, computed in that pass. On failure

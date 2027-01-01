@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"pass.sky", "title":"日落天幕",
+  "abi":49, "name":"pass.sky", "title":"日落天幕",
   "formats":{"pass.frame":{"present": "image", "request": {"type": "object", "fields": {
     "t": {"type":"number","default":0,"unit":"s"},
     "width": {"type":"integer","default":640,"min":1},

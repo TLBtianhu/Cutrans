@@ -23,10 +23,10 @@ from frontends.install import LEFT_CANVAS
 import disk
 
 ENVIRONMENT = "出厂插件联合验收"
-COMPOSITIONS = 61  # one of each kind
+COMPOSITIONS = 63  # one of each kind
 # Called by symbol while an action runs. Their own tests execute them.
-CALLED = {"ct.listen": "music.py", "ct.singing.voice": "music.py", "ct.speech": "speech.py"}
-USED = 77  # excludes editors and their shared view type provider
+CALLED = {"ct.listen": "music.py", "ct.singing.voice": "music.py", "ct.speech.asr": "speech.py"}
+USED = 81  # transitive composition dependencies, excluding optional synthesis providers
 PNG = b"\x89PNG\r\n\x1a\n"
 # These six views can show only the artwork in their initial state. Their
 # pixels alone cannot tell us whether editing aids respond to the theme.
@@ -61,7 +61,7 @@ def packages(folder):
         spec = json.loads(text)
         code = base64.b64decode(archive["bitcode"], validate=True)
         check(sha(text.encode() + b"\0" + code) == archive["sha256"], f"{name} 包内摘要不符")
-        check(type(spec["abi"]) is int and spec["abi"] == 46 and spec["name"] == name and len(code) == info["llvmBytes"],
+        check(type(spec["abi"]) is int and spec["abi"] == 49 and spec["name"] == name and len(code) == info["llvmBytes"],
               f"{name} 包头错误")
         target = bundle.identify(code) if code else "any"
         check(target == info["target"] and target in {"any", "portable64", "aarch64-macos"},
@@ -167,6 +167,8 @@ def sample_values(name, ids):
     if name == "ct.puppet":
         return {"source": ids["ct.canvas"], "pins": [{"layer": "art", "x": .4, "y": .68,
                 "keys": [{"t": 0, "x": .4, "y": .56}]}]}
+    if name == "ct.layers.adjust":
+        return {"source": ids["ct.canvas"], "adjustments": [{"layer": "art", "x": 8, "y": -3, "opacity": .75}]}
     if name == "ct.edit":
         return {"tracks": [{"name": "画面", "clips": [
             {"name": "沿山路向北", "source": ids["ct.canvas.image"], "duration": 4}]},
@@ -185,6 +187,8 @@ def sample_values(name, ids):
         return {"audio": ids["ct.tts"], "cues": [{"text": "沿着山脊，看云往北去。", "end": 3}]}
     if name == "ct.tracks":
         return {"tracks": [{"$id": "first", "name": "首轨", "source": ids["ct.tts"]}]}
+    if name == "ct.multitrack.insert":
+        return {"source": ids["ct.tracks"], "inserts": [{"track": "first", "effect": ids["ct.fx.equalizer"]}]}
     if name == "ct.mixer":
         return {"tracks": [{"name": "旁白", "source": ids["ct.tracks"], "member": "first", "db": -3},
                            {"name": "钢琴", "source": ids["ct.score"], "db": -6, "x": .3}]}
@@ -299,7 +303,7 @@ def canvas_replacement(args, env, work, sdk):
     """Uninstall the default canvas and reopen the official GUI with another provider."""
     author = work / "author.canvas"
     author.mkdir()
-    (author / "plugin.json").write_text(json.dumps(dict(abi=46, name=author.name, title="左对齐画布",
+    (author / "plugin.json").write_text(json.dumps(dict(abi=49, name=author.name, title="左对齐画布",
                                                         services=["canvas"])))
     (author / "plugin.zig").write_text(LEFT_CANVAS)
     package = work / "author.canvas.cti"
@@ -420,6 +424,21 @@ def mcp(args, env, specs, report, sdk):
         state = c.call("state", space=space)
         revision = state["revision"]
         check(len(ids) == len(state["comps"]) == revision == COMPOSITIONS, "合成数量或修订不符")
+        # Discover the installed implementations without producing audio, selecting an engine
+        # or adding its data formats to the document.
+        voice = dict(space=space, id=ids["ct.tts"], action="synthesize")
+        choices = c.call("candidates", **voice, path="/provider")
+        engines = sorted(row["value"] for row in choices["items"] if row["value"])
+        check(engines == ["ct.speech.apple", "ct.speech.gsv5"], f"发声插件选项与安装结果不符 {engines}")
+        resources = set()
+        for engine in engines:
+            fields = specs[engine]["implements"]["ct.speech.synthesis"]["args"]["fields"]
+            form = c.call("candidates", **voice, path="", args=dict(provider=engine))["schema"]
+            check(form["fields"]["options"]["fields"] == fields, f"{engine} 参数表与实现声明不符")
+            report[engine]["options"] = sorted(fields)
+            resources.update(field["format"] for field in fields.values() if field["type"] == "resource")
+        check(resources == specs["ct.speech.assets"]["formats"].keys(), "语音资源格式未全部接回发声插件")
+        report["ct.speech.assets"]["formats"] = sorted(resources)
         for name, i in ids.items():
             spec = specs[name]
             target = dict(space=space, id=i)
@@ -483,7 +502,8 @@ def mcp(args, env, specs, report, sdk):
                 used.update(specs[name].get("requires", []))
         expected = {name: report[name]["digest"] for name in used}
         check(state["packages"] == expected and len(expected) == USED
-              and not any(specs[n].get("editors") or specs[n].get("viewTypes") for n in used),
+              and not any(specs[n].get("editors") or specs[n].get("viewTypes") for n in used)
+              and not used.intersection(engines + ["ct.speech.assets"]),
               f"作品引用图不符或独立编辑器被写入作品，预期 {USED} 包，依赖闭包 {len(expected)} 包，"
               f"差异 {set(state['packages'].items()) ^ set(expected.items())}")
         current = c.call("state", space=space)
@@ -492,7 +512,8 @@ def mcp(args, env, specs, report, sdk):
             entry["inDocument"] = name in used
             if entry["codeBytes"]:
                 check("id" in entry or entry.get("editors") or entry.get("player") or entry.get("services")
-                      or entry["linkedBy"] or name in CALLED, f"{name} 没有执行或链接覆盖")
+                      or entry["linkedBy"] or name in CALLED or entry.get("options"),
+                      f"{name} 没有执行、链接或动作选项覆盖")
             elif specs[name].get("viewTypes"):
                 # A declaration-only provider is exercised through its consumers.
                 # Count only editors whose pixels and frame recalls were checked.
@@ -509,7 +530,8 @@ def mcp(args, env, specs, report, sdk):
                               f"{editor} 未覆盖 {kind} 的声明和观察")
                     entry.setdefault("viewTypes", {})[kind] = consumers
             else:
-                check(specs[name].get("formats") and entry["inDocument"], f"{name} 未覆盖格式声明")
+                check(specs[name].get("formats") and (entry["inDocument"] or entry.get("formats")),
+                      f"{name} 未覆盖格式声明")
     return ids, revision
 
 

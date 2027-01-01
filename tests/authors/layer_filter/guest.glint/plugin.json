@@ -1,0 +1,14 @@
+{
+  "abi": 49,
+  "name": "guest.glint",
+  "title": "单层高光",
+  "description": "按图层键提亮或压暗高光，保留原稿的遮罩和剪贴关系。",
+  "requires": ["ct.layers"],
+  "projection": "ct.layers",
+  "publish": {"layers": {"source": "/source"}},
+  "schema": {"type":"object","fields":{
+    "source":{"type":"ref","format":"ct.layers","required":true,"locate":"identity","title":"原画"},
+    "layer":{"type":"member","source":"/source","collection":"layers","required":true,"title":"调整图层"},
+    "strength":{"type":"integer","min":-64,"max":64,"default":16,"title":"最亮处增量"}
+  }}
+}

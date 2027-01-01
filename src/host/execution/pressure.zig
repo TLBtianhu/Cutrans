@@ -5,6 +5,8 @@ const j = @import("../values.zig");
 const platform = @import("../platform/pressure.zig");
 const projections = @import("../evaluation/projection_cache.zig");
 const instances = @import("instances.zig");
+const api = @import("../protocol.zig");
+const schema = @import("../validator/schema.zig");
 const Level = platform.Level;
 pub const Mode = enum { idle, warning, critical };
 
@@ -36,13 +38,42 @@ fn onChange(level: Level) void {
 pub fn parse(args: j.V, trim: bool) !Mode {
     if (args != .object) return error.ExpectedObject;
     for (args.object.keys()) |key| {
-        if (!j.eq(key, "_client") and !(trim and j.eq(key, "level"))) return error.UnknownField;
+        if (!j.eq(key, "_client") and !j.eq(key, "instances") and !(trim and j.eq(key, "level"))) return error.UnknownField;
     }
     const value = j.get(args, "level") orelse return .idle;
     const text = j.text(value) catch return error.InvalidPressure;
     if (j.eq(text, "warning")) return .warning;
     if (j.eq(text, "critical")) return .critical;
     return error.InvalidPressure;
+}
+
+pub fn page(args: j.V, trim: bool) !?instances.Page {
+    const value = j.get(args, "instances") orelse return null;
+    if (value == .string and j.eq(value.string, "all")) return .{};
+    // Reject a filter on a mutating operation before reclaiming anything.
+    if (trim or value != .object) return error.InvalidInstanceQuery;
+    var result: instances.Page = .{ .size = api.instance_limit_default };
+    var seen: usize = 0;
+    inline for (api.instance_query_fields) |field| {
+        if (j.get(value, field)) |v| {
+            seen += 1;
+            if (comptime j.eq(field, "provider")) {
+                if (v != .string or !schema.formatName(v.string)) return error.InvalidInstanceQuery;
+                result.provider = v.string;
+            } else {
+                const n = j.number(v) catch return error.InvalidInstanceQuery;
+                if (n < @field(api, "instance_" ++ field ++ "_minimum") or
+                    n > @field(api, "instance_" ++ field ++ "_maximum")) return error.InvalidInstanceQuery;
+                if (comptime j.eq(field, "limit")) {
+                    result.size = @intCast(n);
+                } else {
+                    @field(result, field) = @intCast(n);
+                }
+            }
+        }
+    }
+    if (seen != value.object.count()) return error.InvalidInstanceQuery;
+    return result;
 }
 
 pub const Result = struct {

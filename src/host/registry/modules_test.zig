@@ -57,17 +57,17 @@ test "CTI fields are strings, checksum covers the original manifest" {
         \\{"manifest":"{}", "bitcode":"", "sha256":""}
     ));
     const raw = try box(a,
-        \\{ "name": "lib", "title":"title", "abi":46 }
+        \\{ "name": "lib", "title":"title", "abi":49 }
     );
     try t.expectEqualStrings("lib", (try parse(a, raw)).name);
     const bad = try box(a,
-        \\{"name":"lib","title":"title","abi":"46"}
+        \\{"name":"lib","title":"title","abi":"49"}
     );
     var location: Str = "";
     try t.expectError(error.WrongAbi, manifest.Package.init(a, try parse(a, bad), &location));
 }
 
-test "ABI 46 runtime checks dependencies and links real CTI packages" {
+test "ABI 49 runtime checks dependencies and links real CTI packages" {
     const runtime = try env("CUTRANS_TEST_LLVM");
     const dir = try env("CUTRANS_TEST_MODULES_DIR");
     var arena = std.heap.ArenaAllocator.init(t.allocator);
@@ -102,23 +102,23 @@ test "ABI 46 runtime checks dependencies and links real CTI packages" {
     _ = try m.symbol("demo.dial", "ct_interact");
 
     _ = try m.install(try box(a,
-        \\{"abi":46,"name":"a","title":"A","requires":["b"]}
+        \\{"abi":49,"name":"a","title":"A","requires":["b"]}
     ));
     try t.expectError(error.DependencyCycle, m.install(try box(a,
-        \\{"abi":46,"name":"b","title":"B","requires":["a"],"formats":{"b.val":{}}}
+        \\{"abi":49,"name":"b","title":"B","requires":["a"],"formats":{"b.val":{}}}
     )));
     try t.expect(m.manifest("b") == null and m.format("b.val") == null);
     try t.expectError(error.NotLinkLibrary, m.install(try box(a,
-        \\{"abi":46,"name":"b","title":"B","requires":["demo.dial"],"link":["demo.dial"]}
+        \\{"abi":49,"name":"b","title":"B","requires":["demo.dial"],"link":["demo.dial"]}
     )));
     try t.expectError(error.UndeclaredLink, m.install(try box(a,
-        \\{"abi":46,"name":"b","title":"B","link":["demo.scale"]}
+        \\{"abi":49,"name":"b","title":"B","link":["demo.scale"]}
     )));
     try t.expectError(error.DuplicateFormat, m.install(try box(a,
-        \\{"abi":46,"name":"b","title":"B","formats":{"demo.level":{}}}
+        \\{"abi":49,"name":"b","title":"B","formats":{"demo.level":{}}}
     )));
     _ = try m.install(try box(a,
-        \\{"abi":46,"name":"b","title":"B","formats":{"b.val":{}}}
+        \\{"abi":49,"name":"b","title":"B","formats":{"b.val":{}}}
     ));
     try m.require("a");
 }
@@ -135,11 +135,27 @@ test "instance providers follow the declared closure and keep imported code aliv
     defer m.deinit();
     for ([_]Str{ "demo.scale", "demo.dial", "demo.readout" }) |name| try installFile(&m, dir, name);
     _ = try m.symbol("demo.readout", "ct_render");
-    _ = try m.importedSymbol("demo.readout", "demo.dial", "ct_render");
-    try t.expectError(error.UndeclaredDependency, m.importedSymbol("demo.readout", "demo.scale", "dial_scale"));
-    const scale: *const fn (f64, f64) callconv(.c) f64 = @ptrCast(@alignCast(try m.importedSymbol("demo.dial", "demo.scale", "dial_scale")));
-    const scope = m.instanceScope("demo.readout");
-    const dial = m.instanceScope("demo.dial");
+    const scope = m.callScope("demo.readout");
+    const dial = (try scope.imported("demo.dial", "ct_render")).scope;
+    try t.expectError(error.UndeclaredDependency, scope.imported("demo.scale", "dial_scale"));
+    try t.expectError(error.UndeclaredDependency, scope.linked("demo.dial"));
+    try t.expectError(error.UndeclaredDependency, scope.linked("demo.scale"));
+    const linked = try dial.linked("demo.scale");
+    const standalone = try dial.imported("demo.scale", "dial_scale");
+    const scale: *const fn (f64, f64) callconv(.c) f64 = @ptrCast(@alignCast(standalone.address));
+    // Static and dynamic calls share the same logical version. Their native
+    // callbacks reside in distinct images, never in the unrelated readout.
+    const combined = linked.provider(null).?;
+    const separate = standalone.scope.provider(null).?;
+    try t.expectEqualStrings("demo.scale", combined.name);
+    try t.expectEqual(combined.digest, separate.digest);
+    try t.expectEqual(combined.pin.context, dial.provider(null).?.pin.context);
+    try t.expect(combined.pin.context != separate.pin.context);
+    try t.expect(combined.pin.context != scope.provider(null).?.pin.context);
+    try t.expect(!m.declaresFile("demo.readout", "demo.scale"));
+    try t.expect(m.declaresFile("demo.dial", "demo.scale"));
+    try t.expectError(error.UndeclaredDependency, linked.imported("demo.dial", "ct_render"));
+    try t.expectError(error.UndeclaredDependency, linked.linked("demo.scale"));
     const caller = scope.provider(null).?;
     const provider = scope.provider("demo.dial").?;
     try t.expectEqual(caller.pin.context, provider.pin.context);
@@ -154,7 +170,7 @@ test "instance providers follow the declared closure and keep imported code aliv
     const raw = try sample(a, dir, "demo.scale");
     const previous = try std.json.parseFromSliceLeaky(std.json.Value, a, raw, .{});
     const changed =
-        \\{"abi":46,"name":"demo.scale","title":"Another scale"}
+        \\{"abi":49,"name":"demo.scale","title":"Another scale"}
     ;
     const replacement = try std.json.Stringify.valueAlloc(a, .{
         .manifest = changed,
@@ -218,6 +234,65 @@ test "native images are reused only with an intact matching digest" {
     }
 }
 
+test "cold observers can compile distinct images and publish each shared image once" {
+    const runtime = try env("CUTRANS_TEST_LLVM");
+    const dir = try env("CUTRANS_TEST_MODULES_DIR");
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cache = try testCache(a);
+    defer std.Io.Dir.cwd().deleteTree(t.io, cache) catch @panic("test cache cleanup failed");
+    var root = try Modules.init(a, runtime, cache);
+    defer root.deinit();
+    try installFile(&root, dir, "demo.scale");
+    try installFile(&root, dir, "demo.dial");
+    const Worker = struct {
+        gate: *std.Io.Event,
+        root: *Modules,
+        dial_first: bool,
+        failure: ?anyerror = null,
+
+        fn run(w: *@This()) void {
+            w.check() catch |err| {
+                w.failure = err;
+            };
+        }
+        fn check(w: *@This()) !void {
+            var memory = std.heap.ArenaAllocator.init(std.heap.c_allocator);
+            defer memory.deinit();
+            var view = try w.root.fork(memory.allocator());
+            defer view.deinit();
+            w.gate.waitUncancelable(t.io);
+            if (w.dial_first) _ = try view.symbol("demo.dial", "ct_render");
+            const scale: *const fn (f64, f64) callconv(.c) f64 = @ptrCast(@alignCast(try view.symbol("demo.scale", "dial_scale")));
+            try t.expectEqual(@as(f64, 25), scale(0.25, 100));
+            if (!w.dial_first) _ = try view.symbol("demo.dial", "ct_render");
+        }
+    };
+    var gate: std.Io.Event = .unset;
+    var workers: [8]Worker = undefined;
+    {
+        var threads: [workers.len]std.Thread = undefined;
+        var started: usize = 0;
+        defer {
+            gate.set(t.io);
+            for (threads[0..started]) |thread| thread.join();
+        }
+        for (&workers, 0..) |*w, i| {
+            w.* = .{ .gate = &gate, .root = &root, .dial_first = i % 2 == 0 };
+            threads[i] = try std.Thread.spawn(.{}, Worker.run, .{w});
+            started += 1;
+        }
+    }
+    for (workers) |w| if (w.failure) |err| return err;
+    const folder = try std.Io.Dir.cwd().openDir(t.io, cache, .{ .iterate = true });
+    defer folder.close(t.io);
+    var it = folder.iterate();
+    var files: usize = 0;
+    while (try it.next(t.io)) |_| files += 1;
+    try t.expectEqual(4, files); // two native images, two stamps and no partial output
+}
+
 test "foreign bitcode with a valid CTI checksum is rejected before registration" {
     const runtime = try env("CUTRANS_TEST_LLVM");
     const foreign = try env("CUTRANS_TEST_WRONG_TARGET");
@@ -274,7 +349,7 @@ test "versions are published side by side, survive a restart, and only complete 
         var lib = try Library.init(t.io, home, runtime);
         defer lib.deinit();
         for ([_]Str{ "One", "Two" }, &digests, 1..) |title, *digest, n| {
-            try cwd.writeFile(t.io, .{ .sub_path = file, .data = try box(a, try a.print("{{\"abi\":46,\"name\":\"demo\",\"title\":\"{s}\",\"formats\":{{\"demo.format\":{{}}}}}}", .{title})) });
+            try cwd.writeFile(t.io, .{ .sub_path = file, .data = try box(a, try a.print("{{\"abi\":49,\"name\":\"demo\",\"title\":\"{s}\",\"formats\":{{\"demo.format\":{{}}}}}}", .{title})) });
             const item = try lib.open(file);
             defer item.release();
             try t.expectEqual(@as(i64, @intCast(n)), item.release_number);
@@ -282,7 +357,7 @@ test "versions are published side by side, survive a restart, and only complete 
             try lib.publish(item, file);
         }
         try cwd.writeFile(t.io, .{ .sub_path = file, .data = try box(a,
-            \\{"abi":46,"name":"demo","title":"Title","requires":["demo"]}
+            \\{"abi":49,"name":"demo","title":"Title","requires":["demo"]}
         ) });
         try t.expectError(error.SelfDependency, lib.open(file));
         try t.expectEqualStrings("demo: requires", lib.why.text);
@@ -330,22 +405,22 @@ test "view type providers can arrive last and be replaced without disabling the 
     // Exercise dependency resolution with declaration-only fixtures. The
     // registry does not inspect executable symbols until requested.
     const editor = try Installed.read(try box(a,
-        \\{"abi":46,"name":"plot","title":"Plot","requires":["field","grid"],"editors":{
+        \\{"abi":49,"name":"plot","title":"Plot","requires":["field","grid"],"editors":{
         \\ "main":{"title":"Plot","target":"field","as":"image","schema":{"type":"object","fields":{}},
         \\ "bindings":{"visible":{"type":"grid/range","instance":"viewport"}}}}}
     ), &why);
     defer editor.release();
     const target = try Installed.read(try box(a,
-        \\{"abi":46,"name":"field","title":"Field","formats":{"sample":{}},"projection":"sample",
+        \\{"abi":49,"name":"field","title":"Field","formats":{"sample":{}},"projection":"sample",
         \\ "schema":{"type":"object","fields":{}}}
     ), &why);
     defer target.release();
     const provider = try Installed.read(try box(a,
-        \\{"abi":46,"name":"grid","title":"Grid","viewTypes":{"range":{"type":"object","fields":{}}}}
+        \\{"abi":49,"name":"grid","title":"Grid","viewTypes":{"range":{"type":"object","fields":{}}}}
     ), &why);
     defer provider.release();
     const changed = try Installed.read(try box(a,
-        \\{"abi":46,"name":"grid","title":"Changed","viewTypes":{"point":{"type":"object","fields":{}}}}
+        \\{"abi":49,"name":"grid","title":"Changed","viewTypes":{"point":{"type":"object","fields":{}}}}
     ), &why);
     defer changed.release();
     try m.add(editor);
@@ -376,13 +451,13 @@ test "wanted versions work together, and one that does not fit them says so in u
     var items: [4]*Installed = undefined;
     // good plays what base 1 makes. bad collides with it. base 2 makes something else.
     for ([_]Str{
-        \\{"abi":46,"name":"base","title":"Base","formats":{"base.v":{}}}
+        \\{"abi":49,"name":"base","title":"Base","formats":{"base.v":{}}}
         ,
-        \\{"abi":46,"name":"good","title":"Good","requires":["base"],"player":{"for":"base.v","as":"value"}}
+        \\{"abi":49,"name":"good","title":"Good","requires":["base"],"player":{"for":"base.v","as":"value"}}
         ,
-        \\{"abi":46,"name":"bad","title":"Bad","formats":{"base.v":{}}}
+        \\{"abi":49,"name":"bad","title":"Bad","formats":{"base.v":{}}}
         ,
-        \\{"abi":46,"name":"base","title":"Base again","formats":{"base.w":{}}}
+        \\{"abi":49,"name":"base","title":"Base again","formats":{"base.w":{}}}
         ,
     }, &items) |raw, *item| {
         var why: module_file.Why = .{};
@@ -410,7 +485,7 @@ test "wanted versions work together, and one that does not fit them says so in u
 
 fn layoutPackage(a: Allocator, ui: Str, location: *Str) !manifest.Package {
     const base =
-        \\{"abi":46,"name":"studio","title":"Studio","formats":{"out":{}},"projection":"out",
+        \\{"abi":49,"name":"studio","title":"Studio","formats":{"out":{}},"projection":"out",
         \\ "schema":{"type":"object","fields":{
         \\   "gain":{"type":"number","min":0,"max":1},"mute":{"type":"boolean"},
         \\   "tag":{"type":"string"},"mode":{"type":"string","enum":["a","b"],"default":"a"},
@@ -491,6 +566,58 @@ fn sample(a: Allocator, folder: Str, name: Str) !Str {
     return std.Io.Dir.cwd().readFileAlloc(t.io, path, a, .unlimited);
 }
 
+test "capability entries follow the format version and reject missing or incompatible exports" {
+    const runtime = try env("CUTRANS_TEST_LLVM");
+    const dir = try env("CUTRANS_TEST_MODULES_DIR");
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cache = try testCache(a);
+    defer std.Io.Dir.cwd().deleteTree(t.io, cache) catch @panic("test cache cleanup failed");
+    var m = try Modules.init(a, runtime, cache);
+    defer m.deinit();
+
+    // Reuse the same bitcode. ct_draw has three pointer arguments and
+    // ct_render has two. No test needs to execute a mismatched prototype.
+    const dial = try manifest.Archive.parse(a, try sample(a, dir, "demo.dial"));
+    const implementation = try withCode(a,
+        \\{"abi":49,"name":"demo.impl","title":"Impl","requires":["demo.api","demo.scale"],"link":["demo.scale"],
+        \\ "implements":{"demo.run":{"args":{"type":"object","fields":{}}}}}
+    , dial.code);
+    const correct = try box(a,
+        \\{"abi":49,"name":"demo.api","title":"API","formats":{"demo.run":{"entry":"ct_draw"}}}
+    );
+    const wrong = try box(a,
+        \\{"abi":49,"name":"demo.api","title":"API","formats":{"demo.run":{"entry":"ct_render"}}}
+    );
+    const missing = try box(a,
+        \\{"abi":49,"name":"demo.api","title":"API","formats":{"demo.run":{"entry":"no_such_entry"}}}
+    );
+    try installFile(&m, dir, "demo.scale");
+    _ = try m.install(implementation);
+    try t.expectError(error.MissingDependency, m.require("demo.impl"));
+    try t.expectError(error.MissingSymbol, m.install(missing));
+    try t.expectEqualStrings("demo.impl: no_such_entry", m.diagnostic);
+    try t.expectError(error.InvalidCapabilitySignature, m.install(wrong));
+    try t.expectEqualStrings("demo.impl: ct_render", m.diagnostic);
+    try t.expect(m.format("demo.run") == null);
+    _ = try m.install(correct);
+    _ = try m.symbol("demo.impl", "ct_draw");
+
+    var why: module_file.Why = .{};
+    const next = try Installed.read(wrong, &why);
+    defer next.release();
+    try m.swap(next);
+    try t.expectError(error.InvalidCapabilitySignature, m.require("demo.impl"));
+    m.drop("demo.impl");
+    try t.expectError(error.InvalidCapabilitySignature, m.install(implementation));
+    try t.expect(m.manifest("demo.impl") == null);
+    m.drop("demo.api");
+    _ = try m.install(correct);
+    _ = try m.install(implementation);
+    try m.require("demo.impl");
+}
+
 test "third-party providers can arrive first, are ordered by preference, and disappear on removal" {
     const runtime = try env("CUTRANS_TEST_LLVM");
     const dir = try env("CUTRANS_TEST_MODULES_DIR");
@@ -504,7 +631,7 @@ test "third-party providers can arrive first, are ordered by preference, and dis
     const rows = try sample(a, dir, "demo.rows");
     const code = (try manifest.Archive.parse(a, rows)).code;
     const other = try withCode(a,
-        \\{"abi":46,"name":"third","title":"Third","requires":["demo.rows"],"editors":{
+        \\{"abi":49,"name":"third","title":"Third","requires":["demo.rows"],"editors":{
         \\ "desk":{"title":"Desk","target":"demo.rows","as":"image","schema":{"type":"object","fields":{}}},
         \\ "best":{"title":"Best","target":"demo.rows","as":"image","primary":true,
         \\ "schema":{"type":"object","fields":{"selected":{"type":"local","target":"/rows"}}}}}}
@@ -522,7 +649,7 @@ test "third-party providers can arrive first, are ordered by preference, and dis
     try t.expectEqualStrings("demo.rows/main", choices[1].string);
     try t.expectEqualStrings("third/desk", choices[2].string);
     const bad = try withCode(a,
-        \\{"abi":46,"name":"foreign","title":"Unrelated","requires":["demo.rows"],"editors":{
+        \\{"abi":49,"name":"foreign","title":"Unrelated","requires":["demo.rows"],"editors":{
         \\ "other":{"title":"Wrong","target":"demo.rows","as":"image","schema":{
         \\ "type":"object","fields":{"selected":{"type":"local","target":"/nonexistent"}}}}}}
     , code);
@@ -530,7 +657,7 @@ test "third-party providers can arrive first, are ordered by preference, and dis
     try t.expect(std.mem.startsWith(u8, m.diagnostic, "foreign: editors.other"));
     try t.expect(m.manifest("foreign") == null);
     const invalid_ui = try box(a,
-        \\{"abi":46,"name":"bad","title":"Invalid","projection":"out","schema":{"type":"object","fields":{}},
+        \\{"abi":49,"name":"bad","title":"Invalid","projection":"out","schema":{"type":"object","fields":{}},
         \\ "ui":{"kind":"group","title":"G","children":[{"kind":"field","path":"/typo"}]}}
     );
     try t.expectError(error.UnknownUiField, m.install(invalid_ui));
@@ -596,7 +723,7 @@ test "attachment leases belong to actual readers and survive the uninstall race"
     const a = arena.allocator();
     var why: module_file.Why = .{};
     const item = try Installed.read(try box(a,
-        \\{"abi":46,"name":"sample","title":"Sample"}
+        \\{"abi":49,"name":"sample","title":"Sample"}
     ), &why);
     defer item.release();
     item.files = &.{ "piano/A4", "piano/A5" };
@@ -628,7 +755,7 @@ test "attachment leases belong to actual readers and survive the uninstall race"
     // silently give the old reader the new instance.
     owner.drop("sample");
     const next = try Installed.read(try box(a,
-        \\{"abi":46,"name":"sample","title":"New sample"}
+        \\{"abi":49,"name":"sample","title":"New sample"}
     ), &why);
     defer next.release();
     next.files = item.files;
@@ -650,7 +777,7 @@ test "unused declared attachments do not invalidate a worker, an observed absenc
     defer owner.deinit();
     var why: module_file.Why = .{};
     const observer = try Installed.read(try box(a,
-        \\{"abi":46,"name":"read","title":"Read","data":["sample"]}
+        \\{"abi":49,"name":"read","title":"Read","data":["sample"]}
     ), &why);
     defer observer.release();
     try owner.add(observer);
@@ -664,7 +791,7 @@ test "unused declared attachments do not invalidate a worker, an observed absenc
     defer files.deinit();
     try t.expect(try files.get(a, &missing, "sample", "A4") == null);
     const data = try Installed.read(try box(a,
-        \\{"abi":46,"name":"sample","title":"Sample"}
+        \\{"abi":49,"name":"sample","title":"Sample"}
     ), &why);
     defer data.release();
     try owner.add(data);
@@ -697,7 +824,7 @@ const Table = struct {
 
     fn borrow(self: *Table, m: *Modules, caller: Str, provider: ?Str) !instances.Lease {
         _ = try m.symbol(caller, "ct_render");
-        const owner = m.instanceScope(caller).provider(provider) orelse return error.NoProvider;
+        const owner = m.callScope(caller).provider(provider) orelse return error.NoProvider;
         return instances.acquire(.{
             .provider = owner.name,
             .digest = &owner.digest,
@@ -714,6 +841,111 @@ const Table = struct {
         try t.expectEqual(1, self.builds);
     }
 };
+
+test "call scopes separate declaration identity from native code across mixed edges and removal" {
+    const bridge = @import("../execution/bridge.zig");
+    const CT = @import("../execution/bridge/abi.zig").CT;
+    const CTV = @import("../execution/bridge/frame.zig").CTV;
+    const V = std.json.Value;
+    const Fixture = struct {
+        table: Table = .{},
+        fault: enum { none, leap, link, no_binding, provider } = .none,
+        status: u32 = 999,
+        seen: usize = 0,
+
+        fn read(_: *anyopaque, _: i64, _: V) anyerror!V {
+            return error.UnexpectedRead;
+        }
+        fn file(raw: *anyopaque, caller: Str, name: Str, _: Str) anyerror!?[:0]const u8 {
+            const self: *@This() = @ptrCast(@alignCast(raw));
+            try t.expectEqualStrings("", name);
+            try t.expectEqualStrings("demo.scale", caller);
+            self.seen += 1;
+            return "scale";
+        }
+        fn nested(ct: *CT, input: CTV) callconv(.c) CTV {
+            const self: *@This() = @ptrCast(@alignCast(ct.user.frame.ctx.user));
+            var target: ?*CT = ct;
+            var object: ?*anyopaque = null;
+            switch (self.fault) {
+                .none => {},
+                .leap => _ = ct.symbol(ct, "demo.scale", "dial_scale", &target),
+                .link => _ = ct.linked(ct, "demo.dial"),
+                .no_binding => _ = ct.symbol(ct, "demo.dial", "ct_render", null),
+                .provider => _ = ct.acquireInstance(ct, "demo.scale", "test", null, 0, 0, 0, &self.table, Table.create, Table.destroy, null, &object, &self.status),
+            }
+            if (self.fault != .none) return input; // An ignored error must still reject the call.
+            _ = ct.symbol(ct, "demo.dial", "ct_render", &target) orelse return null;
+            const dial = target orelse return null;
+            const leaf = dial.linked(dial, "demo.scale") orelse return null;
+            if (leaf != dial.linked(dial, "demo.scale") or leaf == dial or leaf.memory != ct.memory or
+                leaf.request != ct.request or leaf.state != ct.state) return ct.fail(ct, "different frame");
+            // No separate image for this leaf has been loaded yet.
+            _ = leaf.acquireInstance(leaf, null, "test", null, 0, 0, 0, &self.table, Table.create, Table.destroy, null, &object, &self.status) orelse return null;
+            const original = object;
+            const fn_ptr = leaf.symbol(leaf, "demo.scale", "dial_scale", &target) orelse return null;
+            const dynamic = target orelse return null;
+            if (dynamic == leaf or dynamic == dial) return ct.fail(ct, "wrong containing image");
+            const calc: *const fn (f64, f64) callconv(.c) f64 = @ptrCast(@alignCast(fn_ptr));
+            if (calc(25, 4) != 100) return ct.fail(ct, "wrong symbol");
+            const token = dynamic.acquireInstance(dynamic, null, "test", null, 0, 0, 0, &self.table, Table.create, Table.destroy, null, &object, &self.status) orelse return null;
+            if (original != object) return ct.fail(ct, "lost shared provider");
+            ct.releaseInstance(ct, token);
+            if (leaf.file(leaf, null, "test") == null or dynamic.fileDigest(dynamic, null, "test") == null)
+                return ct.fail(ct, "lost file scope");
+            return if (ct.user.frame.entry == .ct_locate) ct.array(ct) else input;
+        }
+    };
+    const runtime = try env("CUTRANS_TEST_LLVM");
+    const dir = try env("CUTRANS_TEST_MODULES_DIR");
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const cache = try testCache(a);
+    defer std.Io.Dir.cwd().deleteTree(t.io, cache) catch @panic("test cache cleanup failed");
+    var m = try Modules.init(a, runtime, cache);
+    defer m.deinit();
+    for ([_]Str{ "demo.scale", "demo.dial", "demo.readout" }) |name| try installFile(&m, dir, name);
+    _ = try m.symbol("demo.readout", "ct_render");
+    var probe = Fixture{};
+    instances.open();
+    defer instances.close();
+    var ctx = bridge.Context{
+        .scope = m.callScope("demo.readout"),
+        .read = Fixture.read,
+        .user = &probe,
+        .file = Fixture.file,
+        .file_digest = Fixture.file,
+    };
+    const empty = V{ .object = .empty };
+    for ([_]@TypeOf(probe.fault){ .leap, .link, .no_binding, .provider }) |fault| {
+        probe.fault = fault;
+        try t.expectError(if (fault == .no_binding) error.MissingBoundCall else error.UndeclaredDependency, bridge.invoke(a, ctx, @ptrCast(&Fixture.nested), "ct_render", empty, empty, null, empty));
+    }
+    try t.expectEqual(@backingInt(instances.Status.invalid), probe.status);
+    try t.expectEqual(0, probe.table.builds);
+    probe.fault = .none;
+    var load_lock: std.c.pthread_mutex_t = .{};
+    for ([_]Str{ "ct_render", "ct_service", "ct_locate" }) |entry| {
+        if (std.mem.eql(u8, entry, "ct_service")) ctx.scope.?.load_lock = &load_lock;
+        _ = try bridge.invoke(a, ctx, @ptrCast(&Fixture.nested), entry, empty, empty, null, empty);
+        try t.expectEqual(0, instances.stats().leases);
+        try t.expectEqual(1, probe.table.builds);
+        try t.expectEqual(@backingInt(instances.Status.ok), probe.status);
+    }
+    try t.expectEqual(6, probe.seen);
+
+    const Image = @import("modules_runtime.zig").Image;
+    const outer: *Image = @ptrCast(@alignCast(ctx.scope.?.provider(null).?.pin.context));
+    const actual: *Image = @ptrCast(@alignCast(m.callScope("demo.dial").provider(null).?.pin.context));
+    try t.expectEqual(1, outer.refs.load(.acquire)); // No extra pin held by the instance.
+    m.drop("demo.scale");
+    try t.expectEqual(1, actual.refs.load(.acquire));
+    try t.expectEqual(1, actual.imports.items[0].refs.load(.acquire));
+    try t.expectEqual(0, probe.table.drops);
+    try t.expectEqual(1, instances.trim());
+    try t.expectEqual(1, probe.table.drops);
+}
 
 // Same manifest and bitcode, a different installation due solely to a file.
 fn scaleWithAttachment(a: Allocator, home: Str, dir: Str, original: Str) !Str {
@@ -866,15 +1098,15 @@ test "resolved version set deduplicates a diamond and excludes optional data" {
     defer m.deinit();
     var why: module_file.Why = .{};
     for ([_]Str{
-        \\{"abi":46,"name":"top","title":"Top","requires":["left","right"],"data":["unused"]}
+        \\{"abi":49,"name":"top","title":"Top","requires":["left","right"],"data":["unused"]}
         ,
-        \\{"abi":46,"name":"left","title":"Left","requires":["leaf"]}
+        \\{"abi":49,"name":"left","title":"Left","requires":["leaf"]}
         ,
-        \\{"abi":46,"name":"right","title":"Right","requires":["leaf"]}
+        \\{"abi":49,"name":"right","title":"Right","requires":["leaf"]}
         ,
-        \\{"abi":46,"name":"leaf","title":"Leaf"}
+        \\{"abi":49,"name":"leaf","title":"Leaf"}
         ,
-        \\{"abi":46,"name":"unused","title":"Optional data"}
+        \\{"abi":49,"name":"unused","title":"Optional data"}
         ,
     }) |raw| {
         const item = try Installed.read(try box(a, raw), &why);

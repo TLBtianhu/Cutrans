@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "field.changes",
   "title": "状态转移统计",
   "requires": ["field.codebook"],

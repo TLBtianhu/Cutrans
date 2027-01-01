@@ -233,6 +233,7 @@ pub fn pollNavigation(d: *Desk, c: *ui.Context) !void {
         }
         if (!result.object.get("linked").?.bool) d.alert.set("上级引用已改变，已回到原位。");
     }
+    d.resetOutput();
     d.active = active;
     std.debug.assert(d.editor.?.id == d.active);
     d.play.t = 0;

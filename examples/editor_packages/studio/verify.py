@@ -152,7 +152,7 @@ def pick_first_book(program, home, root, revision):
 
 def run(release, root, proof):
     sdk = release / "SDK"
-    macos = release / "Cutrans 0.46.app" / "Contents" / "MacOS"
+    macos = release / "Cutrans 0.49.app" / "Contents" / "MacOS"
     host, gui = macos / "cutrans-headless", macos / "cutrans"
     sys.path.insert(0, str(sdk))
     from client import Client, ToolError, install_services

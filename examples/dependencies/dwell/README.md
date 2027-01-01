@@ -31,7 +31,7 @@
 在已登记的开发任务内运行下面的命令。把“任务名”换成当前任务，已回收任务须另取新名。包、空用户、临时环境和控件树位于临时目录，脚本退出时一并清理。
 
 ```sh
-python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/dependencies/dwell/verify.py "out/releases/Cutrans 0.46 · 构建 109/SDK"
+python3 -B tools/dev_task.py run 任务名 -- python3 -B examples/dependencies/dwell/verify.py "out/releases/Cutrans 0.49 · 构建 116/SDK"
 ```
 
 这次最费时间的是给 CUT 输入整段 JSON。点击 `cut/text` 后直接 `type` 会插入文本，原内容仍在。公开脚本说明里没有找到全选步骤，尝试的几种全选键名都返回 `UnknownKey`。脚本按实测的文本框范围拖选后再输入，固定了浅色窗口的尺寸为 1200 × 860 点。若窗口布局变化，应先从 `targets` 重新取 `cut/text` 的位置。没有验证系统键盘快捷键、跨机器并发或视频帧的显示时序。

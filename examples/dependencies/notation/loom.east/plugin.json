@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "loom.east", "title": "右斜与菱格", "requires": ["loom.notation"],
+  "abi": 49, "name": "loom.east", "title": "右斜与菱格", "requires": ["loom.notation"],
   "exports": {
     "twill": {"format": "loom.card8", "title": "斜纹", "path": "twill.card", "description": "经线浮长两格，每行右移一格。"},
     "diamond": {"format": "loom.card8", "title": "菱格", "path": "diamond.card", "description": "四向对称的菱形环。"}

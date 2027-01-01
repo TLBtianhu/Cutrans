@@ -21,7 +21,7 @@ from delivery.target_scope import ReplyMeter
 def measure(release, work, rounds):
     sys.path.insert(0, str(release / 'SDK'))
     from client import Client, install_services
-    host = release / 'Cutrans 0.46.app/Contents/MacOS/cutrans-headless'
+    host = release / 'Cutrans 0.49.app/Contents/MacOS/cutrans-headless'
     home, plugins = work / 'user', release / 'Plugins'
     env = dict(os.environ, HOME=str(work), TMPDIR=str(work) + '/', CFFIXED_USER_HOME=str(work),
                CUTRANS_HOME=str(home), CUTRANS_PROVIDERS='{}')
@@ -33,7 +33,7 @@ def measure(release, work, rounds):
     with conn as c:
         meter = ReplyMeter(c.process.stdout)
         c.process.stdout = meter
-        for name in ('ct.timeline', 'ct.media', 'ct.speech', 'ct.subtitle', 'ct.subtitle.editor'):
+        for name in ('ct.timeline', 'ct.media', 'ct.mlx', 'ct.speech.asr', 'ct.subtitle', 'ct.subtitle.editor'):
             package = plugins / (name + '.cti')
             assert c.call('install', path=str(package))['name'] == name
             report['packages'][name] = hashlib.sha256(package.read_bytes()).hexdigest()

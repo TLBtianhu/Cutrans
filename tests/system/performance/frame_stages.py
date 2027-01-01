@@ -49,7 +49,7 @@ def desktop_trials(folder, home, env, client, sdk, target, proof, fixed=True, na
     if fixed:
         source = folder / "monitor"
         source.mkdir()
-        manifest = dict(name=name, title="定帧监看", abi=46, services=["gui"], uses=["canvas"])
+        manifest = dict(name=name, title="定帧监看", abi=49, services=["gui"], uses=["canvas"])
         (source / "plugin.c").write_text(MONITOR)
         (source / "plugin.json").write_text(json.dumps(manifest))
         archive = folder / (name + ".cti")

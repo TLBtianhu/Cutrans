@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.decode",
   "title": "影音解码",
   "description": "读取图片、声音或影片。缺少的轨道输出透明画面或静音。",

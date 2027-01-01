@@ -37,7 +37,7 @@ def digest(path):
 
 def prepare(release, tmp, proof):
     global Client, ToolError, host, desktop, home
-    host = release / "Cutrans 0.46.app/Contents/MacOS/cutrans-headless"
+    host = release / "Cutrans 0.49.app/Contents/MacOS/cutrans-headless"
     desktop = host.with_name("cutrans")
     sdk = release / "SDK"
     sys.path.insert(0, str(sdk))

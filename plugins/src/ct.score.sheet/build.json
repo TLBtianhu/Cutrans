@@ -1,5 +1,6 @@
 {
   "modules": {
+    "output": "../../shared/output/Writer.zig",
     "roll": "../../shared/timing/Roll.zig"
   }
 }

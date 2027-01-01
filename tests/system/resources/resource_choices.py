@@ -12,6 +12,7 @@ import zlib
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from service_fixture import prepare_services
 from editing.local import Client, SDK, ToolError, obj
+from automation import Pause
 import disk
 
 
@@ -53,7 +54,7 @@ def packages(tmp):
     plugin = "test.material"
     resource = dict(type="resource", format=fmt, title="表面")
     other = "test.light"
-    owner = dict(abi=46, name=plugin, title="材料", formats={fmt: {"present": "value"}, other: {}},
+    owner = dict(abi=49, name=plugin, title="材料", formats={fmt: {"present": "value"}, other: {}},
                  schema=obj(face=resource), projection=fmt, ui=dict(kind="column", children=[
                      dict(kind="field", path="/face", control="menu"), dict(kind="action", name="bake")]),
                  actions=dict(bake=dict(title="烘焙", args=obj(face=dict(resource, required=True)))))
@@ -66,15 +67,56 @@ CTV ct_action(CT *c, const char *op, CTV input, CTV args) {
 }
 '''
     archive = pack(tmp, owner, code=code)
-    one = dict(abi=46, name="test.tiles", title="样品", requires=[plugin], exports={
+    one = dict(abi=49, name="test.tiles", title="样品", requires=[plugin], exports={
         "red": dict(format=fmt, title="釉面", path="model.bin", avatar="tile.png",
                     description="红色釉面", preview="sample.wav"),
         "studio": dict(format=other, title="灯光", path="model.bin"),
     })
-    two = dict(abi=46, name="test.ground", title="土样", requires=[plugin],
+    two = dict(abi=49, name="test.ground", title="土样", requires=[plugin],
                exports={"clay": dict(format=fmt, title="釉面", path="model.bin")})
     payload = fixture(tmp)
     return [archive, *(pack(tmp, p, deps=(plugin,), payload=payload) for p in (one, two))]
+
+
+def open_menu(desktop, host, env, tmp, proof, target, revision):
+    """Availability can change even when the CUT revision stays put."""
+    disable, enable = Pause(tmp), Pause(tmp)
+    script = ["resize:862x560", "live:0.2", "id:tab/inspector", "id:field/face",
+              "live:0.1", disable.step, "live:0.2", f"targets:{tmp}/hidden.json",
+              f"snap:{proof}/choice-hidden.png", enable.step, "live:0.2",
+              f"targets:{tmp}/restored.json"]
+    command = [desktop, "--studio", "--silent", "--environment", "objects", "--id", str(target),
+               f"--nanoui-snapshot={proof}/choice-restored.png", "--nanoui-script=" + ";".join(script)]
+    process = subprocess.Popen(command, cwd=tmp, env=env, stdout=subprocess.PIPE, text=True)
+    try:
+        disable.wait(process)
+        reader = Client(host, home=env["CUTRANS_HOME"], mode="attach")
+        reader.env.update(env)
+        with reader as c:
+            space, = (s["space"] for s in c.call("env.list")["spaces"] if s["environment"] == "objects")
+            labels = {}
+            for gate, enabled, step in [(disable, False, "hidden"), (enable, True, "restored")]:
+                if enabled:
+                    gate.wait(process)
+                c.call("plugin.set", plugin="test.tiles", enabled=enabled)
+                result = c.call("candidates", space=space, id=target, path="/face")
+                assert result["revision"] == revision
+                labels[step] = [row["label"] for row in result["items"]]
+                gate.resume()
+        output, _ = process.communicate(timeout=30)
+        assert process.returncode == 0
+    except BaseException:
+        process.kill()
+        process.communicate()
+        raise
+    state = json.loads(output)
+    assert state["revision"] == revision and state["menuReads"] == 3, state
+    assert labels["hidden"] == ["无", "釉面"] and len(labels["restored"]) == 3
+    for step, expected in labels.items():
+        rows = json.loads((tmp / (step+".json")).read_bytes())
+        actual = [row["label"] for row in rows if row["id"].startswith("option/face/")]
+        assert actual == expected, (step, actual, expected)
+    return dict(revision=revision, menuReads=state["menuReads"], **labels)
 
 
 def check(desktop, host, runtime, tmp):
@@ -140,6 +182,7 @@ def check(desktop, host, runtime, tmp):
         assert set(disk.read(saved)["packages"]) == {"test.material", "test.ground"}
         check_busy(c, s, "test.ground", "PackageInUse")
 
+    report["live"] = open_menu(desktop, host, env, tmp, proof, target, rev)
     for theme, script, value, edits in (
         ("dark", "id:field/face;live:0.15", clay["value"], 0),
         ("light", "id:field/face;live:0.12;id:option/face/test.tiles%2Fred;live:0.1", red["value"], 1),

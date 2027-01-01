@@ -1,5 +1,5 @@
 {
-  "abi":46, "name":"harbor.panel", "title":"联调参数板",
+  "abi":49, "name":"harbor.panel", "title":"联调参数板",
   "description":"为单个对象列表组合嵌入画布、列表和选中项的数值控件。",
   "services":["schema"]
 }

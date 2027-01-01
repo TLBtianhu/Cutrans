@@ -1,5 +1,5 @@
 {
-  "abi": 46, "name": "tide.scene", "title": "潮汐海报",
+  "abi": 49, "name": "tide.scene", "title": "潮汐海报",
   "formats": {"tide.poster": {"present": "image", "request": {"type": "object", "fields": {
     "t": {"type":"number","default":0,"unit":"s"},
     "width": {"type":"integer","default":640,"min":1},

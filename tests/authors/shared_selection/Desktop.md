@@ -5,7 +5,7 @@
 按本目录 README 的方式先登记任务，另跑以下命令。桌面脚本使用独立的临时用户，重新打包插件并安装所需服务，不需要事先跑纯 MCP 实验。
 
 ```sh
-python3 -B tools/dev_task.py run garden-recheck -- python3 -B tests/authors/shared_selection/desktop.py 'out/releases/Cutrans 0.46 · 构建 109'
+python3 -B tools/dev_task.py run garden-recheck -- python3 -B tests/authors/shared_selection/desktop.py 'out/releases/Cutrans 0.49 · 构建 116'
 ```
 
 1. GUI 在完整编辑器中按 `row/beds/@east` 选中同名第二行。此时应显示 85% 水量。脚本保存截图和可见控件状态，然后运行两秒真实事件循环。

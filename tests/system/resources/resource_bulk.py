@@ -37,7 +37,7 @@ def bulk(tmp):
     for i in range(100):
         name = f"lab.samples{i:03d}"
         (payload / "samples").write_bytes(bytes([i]) * (1024 * 1024))
-        manifest = dict(abi=46, name=name, title=f"样品 {i}", requires=["test.material"],
+        manifest = dict(abi=49, name=name, title=f"样品 {i}", requires=["test.material"],
                         exports=dict(sample=dict(title=f"样品 {i}", path="samples", format="test.surface")))
         result.append(pack(tmp, manifest, deps=("test.material",), payload=payload))
     return result

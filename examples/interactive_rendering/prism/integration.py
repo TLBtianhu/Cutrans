@@ -17,7 +17,7 @@ sdk = root/'SDK'
 sys.path.insert(0, str(sdk))
 from client import install_services, Client
 
-app = root/'Cutrans 0.46.app/Contents/MacOS'
+app = root/'Cutrans 0.49.app/Contents/MacOS'
 desktop = app/'cutrans'
 host = app/'cutrans-headless'
 proof = Path(os.environ['CUTRANS_PROOF_DIR'])
@@ -294,7 +294,7 @@ def linked(i,d,rect):
             dict(frame=converted,redo=redo,save=saved))
 
 def main(d):
-    result=dict(host=sha(host),desktop=sha(desktop),sdk=sha(root/'Cutrans-SDK-0.46.zip'),
+    result=dict(host=sha(host),desktop=sha(desktop),sdk=sha(root/'Cutrans-SDK-0.49.zip'),
                 baseline=sha(proof/'baseline.json'),kernel_changes=0,
                 sources={f:dict(sha256=sha(f),lines=len(Path(f).read_text().splitlines()))
                          for f in [*baseline['source'],'plugin.c','plugin.json','integration.py']})

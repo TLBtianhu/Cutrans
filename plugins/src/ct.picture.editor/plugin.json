@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.picture.editor",
   "title": "画面效果编辑器",
   "description": "比较处理前后的画面，拖动分界线。",

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "folio.print",
   "title": "印量清单",
   "description": "按文件分别拼页，逐份向上取整，汇总备纸张数。",

@@ -1,4 +1,4 @@
-"""Exercise public collections and asset staging with two standalone C packages."""
+"""Exercise local and forwarded public collections with independent C packages."""
 import argparse
 import hashlib
 import json
@@ -41,12 +41,20 @@ CTV ct_render(CT *c, CTV v) {
 }
 """
 
+RELAY = r"""
+#include "Cutrans.h"
+CTV ct_render(CT *c, CTV v) {
+    return c->read(c,c->number(c->get(v,"input")),c->request);
+}
+"""
+
 CONSUMER = WINDOW + r"""
 CTV ct_render(CT *c, CTV v) {
     CTV out=c->object(c);
     uint64_t source=c->number(c->get(v,"source"));
     c->put(c,out,"rows",c->catalogQuery(c,source,"nodes",window(c,"height")));
     c->put(c,out,"full",c->num(c,c->count(c->catalog(c,source,"nodes"))));
+    if (c->number(c->get(c->request,"catalogOnly"))) return out;
     CTV req=c->object(c), keys=c->array(c);
     c->append(c,keys,c->str(c,"a"));
     c->put(c,req,"keys",keys);
@@ -92,9 +100,10 @@ def fixtures(tmp, sdk):
         directory = tmp / name
         directory.mkdir()
         (directory / "plugin.c").write_text(source)
-        (directory / "plugin.json").write_text(json.dumps(dict(abi=46, name=name, title=name, **manifest)))
+        (directory / "plugin.json").write_text(json.dumps(dict(abi=49, name=name, title=name, **manifest)))
         archive = tmp / (name + ".cti")
-        subprocess.run([sys.executable, "-B", sdk / "pack.py", directory, archive],
+        libs = [arg for dep in manifest.get("requires", []) for arg in ("--lib", tmp / dep)]
+        subprocess.run([sys.executable, "-B", sdk / "pack.py", directory, archive, *libs],
                        cwd=tmp, check=True, stdout=subprocess.DEVNULL)
         return str(archive)
 
@@ -106,17 +115,21 @@ def fixtures(tmp, sdk):
                        formats={"cat.source": dict(present="value", collections=dict(nodes=nodes), request=request)},
                        publish=dict(nodes=dict(path="/rows", parent="group", fields=dict(height="raw"))),
                        schema=obj(rows=dict(type="array", identity=True, label="title", items=row)))
+    relay = package("cat.relay", RELAY, projection="cat.source", requires=["cat.source"],
+                    publish=dict(nodes=dict(source="/input")),
+                    schema=obj(input=dict(type="ref", format="cat.source", required=True)))
     selector = dict(args=obj(), background=True)
     consumer = package("cat.sink", CONSUMER, projection="cat.sink", requires=["cat.source"],
-                       formats={"cat.sink": dict(present="value")},
+                       formats={"cat.sink": dict(present="value", request=obj(catalogOnly=dict(type="boolean")))},
                        schema=obj(source=dict(type="ref", format="cat.source"), file=dict(type="asset"),
+                                  choice=dict(type="member", source="/source", collection="nodes"),
                                   same=dict(type="integer")),
                        actions=dict(write=dict(title="Write", args=obj()),
                                     undeclared=dict(title="Undeclared", args=obj()),
                                     job=dict(title="Job", background=True, args=obj()),
                                     local=dict(title="Local", **selector),
                                     catalog=dict(title="Catalog", **selector)))
-    return producer, consumer
+    return producer, relay, consumer
 
 
 def exercise(exe, runtime, tmp):
@@ -204,6 +217,25 @@ def exercise(exe, runtime, tmp):
         assert path.read_bytes() == data
         fail("asset.export", "PathAlreadyExists", path=str(path), id=asset)
 
+        def relay(source):
+            return call("create", plugin="cat.relay", values=dict(input=source))["id"]
+
+        first, twin = relay(producer), relay(producer)
+        second = relay(first)
+        call("patch", id=consumer, patches=[dict(op="replace", path="/source", value=second)])
+        routed = call("catalog", id=second, collection="nodes", query=query)
+        assert routed["items"] == catalog["items"] and routed["id"] == second
+        fail("catalog", "InvalidNumericField", id=second, collection="nodes", query=dict(field="secret"))
+        probe = call("observe", id=consumer, request=dict(catalogOnly=True), stats=True)
+        assert probe["value"] == dict(rows=catalog["items"], full=4)
+        assert probe["stats"]["renders"] == 1 and [s["id"] for s in probe["stats"]["samples"]] == [consumer]
+        assert observation() == dict(sample=dict(keys=["a"]), byte=170, rows=catalog["items"], full=4)
+        candidates = call("candidates", id=consumer, path="/choice")
+        assert candidates["kind"] == "member" and candidates["items"][1:] == [
+            dict(value=r["$id"], label=r["title"]) for r in rows]
+        report["forwarded"] = dict(chain=[second, first, producer], catalogOnlySamples=probe["stats"]["samples"],
+                                   candidates=candidates["items"])
+
         # One background action reads only the ordered selected keys. The
         # second reads the same subset as descriptors, including its labels.
         checks = {"selectKeys": start("local"), "catalogQuery": start("catalog")}
@@ -214,6 +246,13 @@ def exercise(exe, runtime, tmp):
             assert actual == dict(selectKeys=local, catalogQuery=catalog), (reason, actual)
             report["stale"][reason] = actual
 
+        # Same direct source, same producer, same descriptors. Changing
+        # only an intermediate occurrence still invalidates both jobs.
+        call("patch", id=second, patches=[dict(op="replace", path="/input", value=twin)])
+        assert call("catalog", id=second, collection="nodes", query=query)["items"] == catalog["items"]
+        stale("intermediateChanged", local=True, catalog=True)
+        call("undo")
+        stale("intermediateRestored")
         change("/rows/@b/secret", 17)
         stale("private")
         change("/rows/@e/title", "unselected")
@@ -235,6 +274,8 @@ def exercise(exe, runtime, tmp):
         for key in checks.values():
             call("job.discard", job=key)
 
+        call("patch", id=consumer, patches=[dict(op="replace", path="/choice", value="b")])
+        fail("patch", "DanglingMember", id=producer, patches=[dict(op="remove", path="/rows/@b")])
         call("action", id=consumer, name="write", args={})
         assert observation()["byte"] == 80 and len(call("assets")["items"]) == 2
         call("undo")
@@ -258,6 +299,8 @@ def exercise(exe, runtime, tmp):
     with Client(exe, home=home, mode="isolated") as client:
         space = client.call("open", environment="check")["space"]
         assert observation()["byte"] == 80
+        assert call("read", id=consumer, path="/choice")["value"] == "b"
+        assert call("catalog", id=second, collection="nodes", query=query)["items"] == catalog["items"]
         out = tmp / "adopted.bin"
         call("asset.export", path=str(out), id=values["file"])
         assert out.read_bytes() == b"BLIP"

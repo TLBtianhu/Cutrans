@@ -33,7 +33,7 @@ class Proof(unittest.TestCase):
         for name in ("__init__.py", "version.py"):
             shutil.copy2(ROOT / "tools/maintenance" / name, self.root / "tools/maintenance")
         (self.root / "src/host").mkdir(parents=True)
-        (self.root / "src/host/version.zig").write_text('pub const version = "0.46.0";\npub const build = 109;\n')
+        (self.root / "src/host/version.zig").write_text('pub const version = "0.49.0";\npub const build = 116;\n')
         self.env = dict(PATH=os.defpath + ":/usr/sbin", HOME=str(self.root), TMPDIR=str(self.root))
         self.task = self.root / ".local/tasks/demo"
         self.scratch = self.task / "scratch"
@@ -56,8 +56,8 @@ class Proof(unittest.TestCase):
         self.script("""
 for name in ('profile/Packages/sample/sample.cti', 'profile/Packages/sample/package.json', 'profile/Views/work.view',
              'project/Compositions/1.cut', 'project/environment.json', 'project/Assets/1.ctdata',
-             'requests.jsonl', 'test.wav', 'compiler.zip', 'Cutrans 0.46.app/Contents/MacOS/cutrans-headless',
-             'Cutrans 0.46.app/Contents/Resources/Runtime/libcutrans-llvm.dylib'):
+             'requests.jsonl', 'test.wav', 'compiler.zip', 'Cutrans 0.49.app/Contents/MacOS/cutrans-headless',
+             'Cutrans 0.49.app/Contents/Resources/Runtime/libcutrans-llvm.dylib'):
     file = s / name
     file.parent.mkdir(exist_ok=True, parents=True)
     file.write_text('fixture')

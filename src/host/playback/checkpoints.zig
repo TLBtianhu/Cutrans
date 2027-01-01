@@ -168,11 +168,11 @@ test "same cursor and root with a different implementation of a dependency canno
     defer modules.drop("base");
     defer modules.drop("producer");
     const declarations = [_]j.S{
-        \\{"abi":46,"name":"producer","title":"Output","requires":["base"],"formats":{"producer.out":{}}}
+        \\{"abi":49,"name":"producer","title":"Output","requires":["base"],"formats":{"producer.out":{}}}
         ,
-        \\{"abi":46,"name":"base","title":"First","formats":{"base.v":{}}}
+        \\{"abi":49,"name":"base","title":"First","formats":{"base.v":{}}}
         ,
-        \\{"abi":46,"name":"base","title":"Second","formats":{"base.v":{}}}
+        \\{"abi":49,"name":"base","title":"Second","formats":{"base.v":{}}}
         ,
     };
     const snapshot = try j.obj(a, .{ .comps = try j.obj(a, .{ .@"1" = try j.obj(a, .{ .values = j.empty, .plugin = j.string("producer") }) }) });

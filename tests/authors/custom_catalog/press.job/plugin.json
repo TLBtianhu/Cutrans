@@ -1,0 +1,10 @@
+{
+  "abi": 49, "name": "press.job", "title": "装订估算",
+  "requires": ["press.stock"], "projection": "press.run",
+  "formats": {"press.run": {"present": "value"}},
+  "schema": {"type": "object", "fields": {
+    "stock": {"type": "ref", "format": "press.stock", "required": true, "title": "纸张来源"},
+    "lot": {"type": "member", "source": "/stock", "collection": "lots", "required": true, "title": "纸张批次"},
+    "leaves": {"type": "integer", "title": "每册用纸张数", "min": 1, "max": 10000, "default": 8}
+  }}
+}

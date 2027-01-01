@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.fx.gate",
   "title": "门限与扩展",
   "description": "声音低于阈值时把它压低，去掉停顿里的杂音。",

@@ -59,7 +59,7 @@ def packages(work, sdk, env):
     ed = {"target": "demo.rows", "title": "延迟测试", "as": "image",
           "schema": {"type": "object", "fields": {"guide": {"type": "boolean"}}}}
     pen = dict(ed, pointer=True)
-    manifest = dict(name=source.name, abi=46, title="延迟测试", requires=["demo.rows"],
+    manifest = dict(name=source.name, abi=49, title="延迟测试", requires=["demo.rows"],
                     editors=dict(readonly=ed, pen=pen, delayed=pen))
     (source / "plugin.json").write_text(json.dumps(manifest))
     (source / "plugin.c").write_text(SOURCE)

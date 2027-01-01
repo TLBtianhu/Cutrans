@@ -14,7 +14,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 RELEASE = Path(sys.argv[1]).resolve()
 SDK = RELEASE / "SDK"
-APP = RELEASE / "Cutrans 0.46.app/Contents/MacOS"
+APP = RELEASE / "Cutrans 0.49.app/Contents/MacOS"
 HOST = APP / "cutrans-headless"
 PLUGINS = RELEASE / "Plugins"
 SCRATCH = Path(os.environ["CUTRANS_SCRATCH_DIR"])

@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "ct.wavefx.editor",
   "title": "均衡与声场编辑器",
   "description": "在当前视图试听原声、处理后声音和差值。",

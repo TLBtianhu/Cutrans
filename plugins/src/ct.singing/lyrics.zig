@@ -70,8 +70,8 @@ pub fn paste(c: Call, v: V, args: V) V {
     const literal = c.number(args, "lines") != 0;
     const text = c.text(c.get(args, "text")) orelse "";
     const words = if (literal) lines(c, text) else blk: {
-        const split = voice.entry(c, voice.Lyrics, "lyrics") orelse return c.fail("缺少歌词拆分引擎");
-        break :blk split(c.raw, text);
+        const split = voice.entry(c, "lyrics") orelse return c.fail("缺少歌词拆分引擎");
+        break :blk split.invoke(voice.Lyrics, .{text});
     };
     if (words == null) return null;
     if (c.count(words) == 0) return c.fail("没有读到歌词");
@@ -86,10 +86,10 @@ pub fn paste(c: Call, v: V, args: V) V {
             return c.fail("指定音符是休止，请关闭「跳过原有休止」");
         return fill(c, v, words, &.{.{ .start = 0, .key = from }}, literal, true);
     }
-    const when = voice.entry(c, voice.Notes, "times") orelse return c.fail("缺少歌声时间表");
+    const when = voice.entry(c, "times") orelse return c.fail("缺少歌声时间表");
     const times = c.allocator().alloc(voice.Sung, c.count(notes)) catch return c.fail("内存不足");
     defer c.allocator().free(times);
-    if (times.len != 0 and when(c.raw, v, times.ptr, times.len) == 0) return c.fail("读不到音符时间");
+    if (times.len != 0 and when.invoke(voice.Notes, .{ v, times.ptr, times.len }) == 0) return c.fail("读不到音符时间");
     const slots = c.allocator().alloc(Slot, times.len) catch return c.fail("内存不足");
     defer c.allocator().free(slots);
     var used: usize = 0;

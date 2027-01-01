@@ -1,5 +1,5 @@
 {
-  "abi": 46,
+  "abi": 49,
   "name": "author.ruler",
   "title": "游标尺",
   "formats": {"author.position": {"present": "value"}},

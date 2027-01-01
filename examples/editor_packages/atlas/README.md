@@ -13,7 +13,7 @@
 给 `--release` 提供包含 SDK、Plugins 和签名应用的发行目录。在托管任务里运行以下命令，保持默认 Python 断言开启。需要 Zig 0.17.1 和可运行 NanoUI 快照的 macOS 桌面环境。
 
 ```sh
-python3 -B examples/editor_packages/atlas/verify.py --release "out/releases/Cutrans 0.46 · 构建 109"
+python3 -B examples/editor_packages/atlas/verify.py --release "out/releases/Cutrans 0.49 · 构建 116"
 ```
 
 脚本使用 `CUTRANS_SCRATCH_DIR` 下的临时目录，程序结束后清理，`CUTRANS_PROOF_DIR` 留存报告与两张全窗截图。预编译入口只请求 GUI 和 MCP，画面对照直接取 RGBA 字节。脚本分别打包三个插件，在空用户中安装，创建带两颗同名“翼”的预置星群。
@@ -23,7 +23,7 @@ python3 -B examples/editor_packages/atlas/verify.py --release "out/releases/Cutr
 ## 独立接入时容易走错的地方
 
 - 在桌面上，“视图”菜单切换监看来源。“协作视图”才是切换作者的入口。桌面先创建临时视图，`view.resume` 对已存在的同名视图优先沿用现场。这里显式创建 `author/stage` 和 `scout/stage`，恢复后再分别挂接。两个视图故意使用相同的 `viewId`。
-- 读 `state.view.settings` 能同时看见 `star`、`camera`、`tool`。手改 0.46 的文件时，先退出写入进程，按 `active` 给出的名字在 `entries` 中找到现场。这三项分别在该现场的 `focus.keys`、`states.sky.value` 和 `editors["atlas.chart/map"].tool`。通过 `view.patch` 在线改工具时，路径里的斜线要转义为 `~1`。
+- 读 `state.view.settings` 能同时看见 `star`、`camera`、`tool`。手改 0.49 的文件时，先退出写入进程，按 `active` 给出的名字在 `entries` 中找到现场。这三项分别在该现场的 `focus.keys`、`states.sky.value` 和 `editors["atlas.chart/map"].tool`。通过 `view.patch` 在线改工具时，路径里的斜线要转义为 `~1`。
 - 窗口脚本的 `at` 接收窗口逻辑点，图内目标和 MCP 手势采用原图像素。先用 `targets` 取 `image/stage` 的完整设备像素矩形，确认点击位置可见且没有被遮挡，再将像素坐标除以 `deviceScale`。仅比较两条连接的设置值，无法证明桌面已刷新。这里还用 `frame.watch` 读回实际呈现的图。
 - 脚本按 NanoUI 的 `live` 窗口留出跨进程操作时间。机器负载过高时，先看异常停在哪个目标文件或桌面帧，再增加对应的 `live` 时长。覆盖的是真实 NanoUI 离屏桌面与 MCP，通过脚本注入窗口事件。
 

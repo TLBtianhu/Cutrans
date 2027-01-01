@@ -95,7 +95,7 @@ def summary(pairs):
 def run(d, count):
     assert count >= 4 and count % 2 == 0
     sdk = d / 'SDK'
-    host = d / 'Cutrans 0.46.app/Contents/MacOS/cutrans-headless'
+    host = d / 'Cutrans 0.49.app/Contents/MacOS/cutrans-headless'
     report = proof / 'report.json'
     original = json.loads(report.read_text())
     files = [base_path, report, host] + [here / name for name in original['lineCounts']]

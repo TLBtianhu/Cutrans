@@ -1,0 +1,11 @@
+{
+  "abi": 49,
+  "name": "ct.speech.asr",
+  "title": "本机语音识别",
+  "description": "在 Apple 芯片的 Mac 上识别说话内容，按录音给文稿逐字标时间。",
+  "icon": "voice",
+  "requires": ["ct.mlx"],
+  "link": ["ct.mlx"],
+  "data": ["ct.speech.models"],
+  "frameworks": ["Accelerate", "CoreFoundation"]
+}

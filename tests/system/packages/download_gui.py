@@ -120,13 +120,14 @@ def check(work, desktop, runtime, repo, plugins):
     _, ui = stage("shared-library", "id:studio/plugins;click:ct.media")
     assert "library/enable" not in ui and "library/disable" not in ui
 
-    # A slow real transfer must remain cancellable from another tab.
+    # The transfer starts with MLX. Its status should still name the selected package.
+    assert rows["ct.speech.asr"]["requires"] == ["ct.mlx"]
     with serve(repo, port=0, slow=0.75, quiet=True) as server:
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
         before = work / "running.json"
         try:
-            script = (choose + ";id:repository/search;type:ct.speech;id:download/ct.speech;live:0.6;"
+            script = (choose + ";id:repository/search;type:ct.speech.asr;id:download/ct.speech.asr;live:0.6;"
                       f"targets:{before};snap:{proof / 'running.png'};id:library/installed;"
                       "id:download/cancel;live:1.4")
             count, ui = stage("cancelled", script, source=f"http://127.0.0.1:{server.server_port}")
@@ -134,7 +135,7 @@ def check(work, desktop, runtime, repo, plugins):
             server.shutdown()
             worker.join(5)
     progress = targets(before)["download/status"]
-    assert progress["value"] == "running" and "/" in progress["label"] and "ct.speech" in progress["label"], progress
+    assert progress["value"] == "running" and "/" in progress["label"] and "ct.speech.asr" in progress["label"], progress
     assert count == len(expected) and ui["download/status"]["value"] == "cancelled", report
     report["steps"]["running"] = dict(label=progress["label"])
     inspect(True)

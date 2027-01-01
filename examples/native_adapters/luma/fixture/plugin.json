@@ -1,5 +1,5 @@
 {
-  "abi":46,
+  "abi":49,
   "name":"luma.fixture",
   "title":"Luma 测试卡",
   "requires":["ct.media"],
