@@ -1,0 +1,7 @@
+{
+  "abi":46,
+  "name":"lab.table",
+  "title":"共享积分表",
+  "requires":["lab.integral"],
+  "link":["lab.integral"]
+}

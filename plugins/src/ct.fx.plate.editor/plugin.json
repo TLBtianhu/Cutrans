@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.plate.editor",
+  "title": "板式混响编辑器",
+  "description": "在板式混响中显示混响衰减。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.plate"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.plate",
+      "slot": "processor",
+      "title": "混响衰减",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": false,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

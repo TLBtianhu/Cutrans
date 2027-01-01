@@ -1,0 +1,44 @@
+{
+  "abi": 46,
+  "name": "ct.track.extract",
+  "title": "提取单轨",
+  "description": "在分轨来源中按键选择一轨，原样输出这轨的音频，也可用于相互重叠的编组。",
+  "icon": "extract",
+  "requires": [
+    "ct.media",
+    "ct.multitrack"
+  ],
+  "projection": "ct.audio",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "ref",
+        "locate": "custom",
+        "title": "分轨来源",
+        "format": "ct.multitrack",
+        "required": true
+      },
+      "track": {
+        "type": "member",
+        "title": "音轨",
+        "source": "/source",
+        "collection": "tracks",
+        "required": true
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/source"
+      },
+      {
+        "kind": "field",
+        "path": "/track"
+      }
+    ]
+  }
+}

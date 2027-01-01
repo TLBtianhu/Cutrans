@@ -1,0 +1,16 @@
+{
+  "abi": 46, "name": "probe.record", "title": "记录器", "requires": ["probe.meter"],
+  "formats": {"probe.record": {"present": "value"}},
+  "projection": "probe.record",
+  "schema": {"type": "object", "fields": {
+    "source": {"type": "ref", "format": "probe.reading", "required": true},
+    "saved": {"type": "integer"},
+    "savedOrder": {"type": "array", "items": {"type": "string"}},
+    "note": {"type": "string"}
+  }},
+  "actions": {
+    "save": {"title": "记录读数或顺序", "background": true,
+      "args": {"type": "object", "fields": {"order": {"type": "boolean"}}}
+    }
+  }
+}

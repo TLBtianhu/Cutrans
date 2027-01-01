@@ -1,0 +1,40 @@
+{
+  "abi": 46,
+  "name": "ct.analysis.editor",
+  "title": "音频分析编辑器",
+  "description": "显示拍点、调性、和弦、旋律和响度。点标尺定位。",
+  "icon": "sound",
+  "requires": [
+    "ct.analysis",
+    "ct.timeline"
+  ],
+  "frameworks": [
+    "CoreFoundation",
+    "CoreGraphics",
+    "CoreText"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.analysis",
+      "title": "分析图",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      },
+      "tools": [],
+      "primary": true,
+      "bindings": {
+        "range": {
+          "type": "ct.timeline/range",
+          "instance": "timeline"
+        }
+      },
+      "presentation": {
+        "ruler": "self"
+      },
+      "slot": "main"
+    }
+  }
+}

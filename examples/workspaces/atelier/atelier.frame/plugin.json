@@ -1,0 +1,8 @@
+{
+  "abi": 46,
+  "name": "atelier.frame",
+  "title": "花版工作台",
+  "requires": ["atelier.print"],
+  "services": ["gui"],
+  "uses": ["canvas"]
+}

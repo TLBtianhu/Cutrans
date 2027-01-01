@@ -1,0 +1,16 @@
+{
+  "abi": 46,
+  "name": "clay.kiln",
+  "title": "瓷窑试烧",
+  "formats": {"clay.firing": {"present": "value"}},
+  "projection": "clay.firing",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "peak": {"type": "integer", "title": "目标温度", "unit": "°C", "min": 900, "max": 1350, "default": 1100},
+      "limit": {"type": "integer", "title": "窑具耐温", "unit": "°C", "min": 900, "max": 1350, "default": 1300},
+      "glaze": {"type": "boolean", "title": "上釉", "default": false},
+      "hold": {"type": "integer", "title": "保温", "unit": "min", "min": 0, "max": 90, "default": 15}
+    }
+  }
+}

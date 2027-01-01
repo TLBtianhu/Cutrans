@@ -1,0 +1,11 @@
+{
+  "abi": 46,
+  "name": "ct.processor",
+  "title": "音频处理器",
+  "formats": {"ct.processor": {
+      "request":{"type":"object","fields":{
+          "rate":{"type":"integer","min":1,"default":48000},
+          "frames":{"type":"integer","min":1,"default":2048},
+          "t":{"type":"number","default":0,"unit":"s"}
+        }},"present": "opaque"}}
+}

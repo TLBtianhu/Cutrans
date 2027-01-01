@@ -1,0 +1,14 @@
+{
+  "abi": 46,
+  "name": "loom.station",
+  "title": "织机观察位置",
+  "viewTypes": {
+    "side": {
+      "type": "object",
+      "title": "朝向",
+      "fields": {
+        "rear": {"type": "boolean", "title": "机背", "default": false}
+      }
+    }
+  }
+}

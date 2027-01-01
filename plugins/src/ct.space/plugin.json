@@ -1,0 +1,952 @@
+{
+  "abi": 46,
+  "name": "ct.space",
+  "title": "三维场景",
+  "description": "编辑场景、镜头、灯光与三角网格，导出静态 GLB。",
+  "icon": "cube",
+  "requires": [
+    "ct.media",
+    "ct.curve"
+  ],
+  "link": [
+    "ct.curve"
+  ],
+  "projection": "ct.video",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "camera": {
+        "type": "object",
+        "title": "作品镜头",
+        "fields": {
+          "yaw": {
+            "type": "number",
+            "title": "方位角",
+            "min": -360,
+            "max": 360,
+            "default": 10,
+            "unit": "°",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "pitch": {
+            "type": "number",
+            "title": "仰角",
+            "min": -90,
+            "max": 90,
+            "default": 12,
+            "unit": "°",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "distance": {
+            "type": "number",
+            "title": "距离",
+            "min": 0.05,
+            "max": 100,
+            "default": 7.6
+          },
+          "fov": {
+            "type": "number",
+            "title": "垂直视角",
+            "min": 5,
+            "max": 150,
+            "default": 38,
+            "unit": "°",
+            "display": {
+              "decimals": 1,
+              "sensitivity": 0.25
+            }
+          },
+          "x": {
+            "type": "number",
+            "title": "目标 X",
+            "min": -100,
+            "max": 100
+          },
+          "y": {
+            "type": "number",
+            "title": "目标 Y",
+            "min": -100,
+            "max": 100
+          },
+          "z": {
+            "type": "number",
+            "title": "目标 Z",
+            "min": -100,
+            "max": 100
+          },
+          "keys": {
+            "type": "array",
+            "identity": true,
+            "title": "关键帧",
+            "summary": [
+              "t",
+              "yaw",
+              "pitch"
+            ],
+            "maxItems": 256,
+            "items": {
+              "type": "object",
+              "fields": {
+                "t": {
+                  "type": "number",
+                  "title": "时间",
+                  "min": 0,
+                  "max": 86400,
+                  "unit": "s",
+                  "display": {
+                    "decimals": 3,
+                    "sensitivity": 0.01
+                  }
+                },
+                "yaw": {
+                  "type": "number",
+                  "title": "方位角增量",
+                  "min": -3600,
+                  "max": 3600,
+                  "unit": "°",
+                  "display": {
+                    "decimals": 1,
+                    "plus": true,
+                    "sensitivity": 0.25
+                  }
+                },
+                "pitch": {
+                  "type": "number",
+                  "title": "仰角增量",
+                  "min": -180,
+                  "max": 180,
+                  "unit": "°",
+                  "display": {
+                    "decimals": 1,
+                    "plus": true,
+                    "sensitivity": 0.25
+                  }
+                },
+                "zoom": {
+                  "type": "number",
+                  "title": "距离倍率",
+                  "min": 0.01,
+                  "max": 100,
+                  "default": 1,
+                  "unit": "×",
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "light": {
+        "type": "object",
+        "title": "平行光",
+        "fields": {
+          "yaw": {
+            "type": "number",
+            "title": "方位角",
+            "min": -360,
+            "max": 360,
+            "default": -50,
+            "unit": "°",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "pitch": {
+            "type": "number",
+            "title": "仰角",
+            "min": -90,
+            "max": 90,
+            "default": 48,
+            "unit": "°",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "intensity": {
+            "type": "number",
+            "title": "亮度",
+            "min": 0,
+            "max": 4,
+            "default": 0.88,
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.005
+            }
+          },
+          "ambient": {
+            "type": "number",
+            "title": "环境光",
+            "min": 0,
+            "max": 2,
+            "default": 0.35,
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.005
+            }
+          }
+        }
+      },
+      "sky": {
+        "type": "string",
+        "title": "背景",
+        "enum": [
+          "stars",
+          "solid",
+          "transparent"
+        ],
+        "labels": {
+          "stars": "星空",
+          "solid": "纯色",
+          "transparent": "透明"
+        },
+        "default": "stars"
+      },
+      "background": {
+        "type": "string",
+        "title": "底色",
+        "default": "#10152E",
+        "description": "按 #RRGGBB 填写，如 #10152E。",
+        "display": {
+          "style": "color"
+        }
+      },
+      "meshes": {
+        "type": "array",
+        "identity": true,
+        "label": "name",
+        "title": "模型",
+        "maxItems": 64,
+        "default": [
+          {
+            "name": "珊瑚星",
+            "shape": "sphere",
+            "sx": 2.66,
+            "sy": 2.66,
+            "sz": 2.66,
+            "color": "#FF775A",
+            "keys": [
+              {
+                "t": 0
+              },
+              {
+                "t": 12,
+                "ry": 360
+              }
+            ]
+          },
+          {
+            "name": "主星环",
+            "shape": "torus",
+            "sx": 5.48,
+            "sy": 1.4,
+            "sz": 5.48,
+            "rx": 10,
+            "rz": 21,
+            "tube": 0.063,
+            "color": "#FFBD68"
+          },
+          {
+            "name": "外环",
+            "shape": "torus",
+            "sx": 6.24,
+            "sy": 2,
+            "sz": 6.24,
+            "rx": 10,
+            "rz": 21,
+            "tube": 0.012,
+            "color": "#FFAE76"
+          },
+          {
+            "name": "冰卫星",
+            "shape": "sphere",
+            "sx": 0.69,
+            "sy": 0.69,
+            "sz": 0.69,
+            "x": -2.35,
+            "y": 1.03,
+            "z": 0.4,
+            "color": "#62E5ED",
+            "keys": [
+              {
+                "t": 0
+              },
+              {
+                "t": 3,
+                "x": 0.8,
+                "y": 0.42,
+                "z": 1.2
+              },
+              {
+                "t": 6,
+                "x": 2,
+                "y": 0.7,
+                "z": 0.3
+              }
+            ]
+          },
+          {
+            "name": "远星",
+            "shape": "sphere",
+            "x": 2.94,
+            "y": -1.15,
+            "z": -0.2,
+            "sx": 0.37,
+            "sy": 0.37,
+            "sz": 0.37,
+            "color": "#86A9FF"
+          }
+        ],
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "名称",
+              "default": "模型"
+            },
+            "shape": {
+              "type": "string",
+              "title": "形状",
+              "enum": [
+                "box",
+                "sphere",
+                "cylinder",
+                "cone",
+                "torus",
+                "custom"
+              ],
+              "labels": {
+                "box": "方块",
+                "sphere": "球体",
+                "cylinder": "圆柱",
+                "cone": "圆锥",
+                "torus": "圆环",
+                "custom": "自定义"
+              },
+              "default": "box"
+            },
+            "color": {
+              "type": "string",
+              "title": "颜色",
+              "default": "#79D4FF",
+              "description": "按 #RRGGBB 填写，如 #146D85。",
+              "display": {
+                "style": "color"
+              }
+            },
+            "x": {
+              "type": "number",
+              "title": "中心 X",
+              "min": -1000,
+              "max": 1000
+            },
+            "y": {
+              "type": "number",
+              "title": "中心 Y",
+              "min": -1000,
+              "max": 1000
+            },
+            "z": {
+              "type": "number",
+              "title": "中心 Z",
+              "min": -1000,
+              "max": 1000
+            },
+            "sx": {
+              "type": "number",
+              "title": "宽度",
+              "min": 0.001,
+              "max": 1000,
+              "default": 1
+            },
+            "sy": {
+              "type": "number",
+              "title": "高度",
+              "min": 0.001,
+              "max": 1000,
+              "default": 1
+            },
+            "sz": {
+              "type": "number",
+              "title": "深度",
+              "min": 0.001,
+              "max": 1000,
+              "default": 1
+            },
+            "rx": {
+              "type": "number",
+              "title": "绕 X 轴",
+              "min": -3600,
+              "max": 3600,
+              "unit": "°",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "ry": {
+              "type": "number",
+              "title": "绕 Y 轴",
+              "min": -3600,
+              "max": 3600,
+              "unit": "°",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "rz": {
+              "type": "number",
+              "title": "绕 Z 轴",
+              "min": -3600,
+              "max": 3600,
+              "unit": "°",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "tube": {
+              "type": "number",
+              "title": "环管半径",
+              "min": 0.001,
+              "max": 0.24,
+              "default": 0.07,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.005
+              }
+            },
+            "vertices": {
+              "type": "array",
+              "title": "自定义顶点",
+              "maxItems": 4096,
+              "items": {
+                "type": "object",
+                "fields": {
+                  "x": {
+                    "type": "number",
+                    "title": "X",
+                    "min": -1000,
+                    "max": 1000
+                  },
+                  "y": {
+                    "type": "number",
+                    "title": "Y",
+                    "min": -1000,
+                    "max": 1000
+                  },
+                  "z": {
+                    "type": "number",
+                    "title": "Z",
+                    "min": -1000,
+                    "max": 1000
+                  }
+                }
+              }
+            },
+            "faces": {
+              "type": "array",
+              "title": "三角面",
+              "maxItems": 8192,
+              "items": {
+                "type": "object",
+                "fields": {
+                  "a": {
+                    "type": "integer",
+                    "title": "顶点 A",
+                    "min": 0,
+                    "max": 4095
+                  },
+                  "b": {
+                    "type": "integer",
+                    "title": "顶点 B",
+                    "min": 0,
+                    "max": 4095,
+                    "default": 1
+                  },
+                  "c": {
+                    "type": "integer",
+                    "title": "顶点 C",
+                    "min": 0,
+                    "max": 4095,
+                    "default": 2
+                  }
+                }
+              },
+              "description": "每个面填三个顶点下标，下标从 0 开始。"
+            },
+            "keys": {
+              "type": "array",
+              "identity": true,
+              "title": "关键帧 · 相对初始姿态",
+              "summary": [
+                "t",
+                "x",
+                "y",
+                "z"
+              ],
+              "maxItems": 256,
+              "items": {
+                "type": "object",
+                "fields": {
+                  "t": {
+                    "type": "number",
+                    "title": "时间",
+                    "min": 0,
+                    "max": 86400,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "x": {
+                    "type": "number",
+                    "title": "X 位移",
+                    "min": -1000,
+                    "max": 1000
+                  },
+                  "y": {
+                    "type": "number",
+                    "title": "Y 位移",
+                    "min": -1000,
+                    "max": 1000
+                  },
+                  "z": {
+                    "type": "number",
+                    "title": "Z 位移",
+                    "min": -1000,
+                    "max": 1000
+                  },
+                  "rx": {
+                    "type": "number",
+                    "title": "绕 X 轴",
+                    "min": -3600,
+                    "max": 3600,
+                    "unit": "°",
+                    "display": {
+                      "decimals": 1,
+                      "plus": true,
+                      "sensitivity": 0.25
+                    }
+                  },
+                  "ry": {
+                    "type": "number",
+                    "title": "绕 Y 轴",
+                    "min": -3600,
+                    "max": 3600,
+                    "unit": "°",
+                    "display": {
+                      "decimals": 1,
+                      "plus": true,
+                      "sensitivity": 0.25
+                    }
+                  },
+                  "rz": {
+                    "type": "number",
+                    "title": "绕 Z 轴",
+                    "min": -3600,
+                    "max": 3600,
+                    "unit": "°",
+                    "display": {
+                      "decimals": 1,
+                      "plus": true,
+                      "sensitivity": 0.25
+                    }
+                  },
+                  "scale": {
+                    "type": "number",
+                    "title": "等比缩放",
+                    "min": 0.001,
+                    "max": 100,
+                    "default": 1,
+                    "unit": "×",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "glb": {
+        "type": "asset",
+        "title": "GLB 素材"
+      }
+    }
+  },
+  "actions": {
+    "exportGLB": {
+      "title": "导出静态 GLB 素材",
+      "args": {
+        "type": "object",
+        "fields": {
+          "t": {
+            "type": "number",
+            "title": "快照时间",
+            "min": 0,
+            "max": 86400,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 212
+      },
+      {
+        "kind": "list",
+        "path": "/meshes"
+      },
+      {
+        "kind": "group",
+        "title": "模型属性",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/meshes/@/name"
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/shape",
+            "control": "menu"
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/color"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "初始姿态",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/meshes/@/x"
+              },
+              {
+                "kind": "field",
+                "path": "/meshes/@/y"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/z"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/meshes/@/sx"
+              },
+              {
+                "kind": "field",
+                "path": "/meshes/@/sy"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/sz"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/meshes/@/rx"
+              },
+              {
+                "kind": "field",
+                "path": "/meshes/@/ry"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/rz"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "姿态关键帧",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/meshes/@/keys"
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/keys/@/t"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/meshes/@/keys/@/x"
+              },
+              {
+                "kind": "field",
+                "path": "/meshes/@/keys/@/y"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/keys/@/z"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/meshes/@/keys/@/rx"
+              },
+              {
+                "kind": "field",
+                "path": "/meshes/@/keys/@/ry"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/keys/@/rz"
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/keys/@/scale"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "网格细节",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/meshes/@/tube",
+            "when": {
+              "path": "/meshes/@/shape",
+              "is": [
+                "torus"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/vertices",
+            "when": {
+              "path": "/meshes/@/shape",
+              "is": [
+                "custom"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/meshes/@/faces",
+            "when": {
+              "path": "/meshes/@/shape",
+              "is": [
+                "custom"
+              ]
+            }
+          }
+        ],
+        "collapsed": true,
+        "when": {
+          "path": "/meshes/@/shape",
+          "is": [
+            "torus",
+            "custom"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "作品镜头",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/camera/yaw"
+              },
+              {
+                "kind": "field",
+                "path": "/camera/pitch"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/camera/distance"
+              },
+              {
+                "kind": "field",
+                "path": "/camera/fov"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/camera/x"
+              },
+              {
+                "kind": "field",
+                "path": "/camera/y"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/camera/z"
+          },
+          {
+            "kind": "group",
+            "title": "镜头关键帧",
+            "children": [
+              {
+                "kind": "list",
+                "path": "/camera/keys"
+              },
+              {
+                "kind": "field",
+                "path": "/camera/keys/@/t"
+              },
+              {
+                "kind": "field",
+                "path": "/camera/keys/@/zoom"
+              },
+              {
+                "kind": "row",
+                "children": [
+                  {
+                    "kind": "field",
+                    "path": "/camera/keys/@/yaw"
+                  },
+                  {
+                    "kind": "field",
+                    "path": "/camera/keys/@/pitch"
+                  }
+                ]
+              }
+            ],
+            "collapsed": true
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "照明与背景",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/light/yaw"
+              },
+              {
+                "kind": "field",
+                "path": "/light/pitch"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/light/intensity",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/light/ambient",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/sky",
+            "control": "menu"
+          },
+          {
+            "kind": "field",
+            "path": "/background",
+            "when": {
+              "path": "/sky",
+              "is": [
+                "stars",
+                "solid"
+              ]
+            }
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "静态模型",
+        "children": [
+          {
+            "kind": "action",
+            "name": "exportGLB"
+          },
+          {
+            "kind": "field",
+            "path": "/glb"
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

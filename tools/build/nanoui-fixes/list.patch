@@ -1,0 +1,83 @@
+diff --git a/src/ui/list.zig b/src/ui/list.zig
+--- a/src/ui/list.zig
++++ b/src/ui/list.zig
+@@ -65,16 +65,26 @@
+     }, null);
+     std.debug.assert(c.node(i).id == id);
+     const pitch = opts.row_height + opts.gap;
+-    // The view's height as the last frame laid it out; a screenful at first.
+-    const view_h = if (c.rects.get(id)) |r| r.h else c.size.h;
+-    // The list knows its height: keep the offset inside it before building
+-    // the spacers that make it, which layout would otherwise clamp too late.
++    const previous = c.rects.get(id);
++    const view_h = switch (opts.height) {
++        .px => |h| @max(0, h),
++        else => if (previous) |r| r.h else c.size.h,
++    };
++    // A fill list may receive all the new window height before layout runs.
++    // Cover that range for this frame only. If siblings also rearrange,
++    // ask for a follow-up only when the actual list bounds have changed.
++    const root_h = if (c.rects.get(c.node(0).id)) |r| r.h else c.size.h;
++    const growth = if (opts.height == .fill and previous != null) @max(0, c.size.h - root_h) else 0;
++    c.node(i).layout_dependent = opts.height == .fill and previous != null;
+     const content_h = pitch * @as(f32, @floatFromInt(opts.count)) - opts.gap + opts.padding.vertical();
+     const max_scroll = @max(0, content_h - view_h);
+     if (c.scroll.getPtr(id)) |sc| sc.* = std.math.clamp(sc.*, 0, max_scroll);
+-    const offset = @max(0, (c.scroll.get(id) orelse 0) - opts.padding.top);
++    // At the end, a taller viewport reveals earlier rows. Extend the
++    // range upward without moving a list whose parent stays the same size.
++    const start = @min(c.scroll.get(id) orelse 0, max_scroll - growth);
++    const offset = @max(0, start - opts.padding.top);
+     const first_visible: usize = @intFromFloat(@floor(offset / pitch));
+-    const visible: usize = @intFromFloat(@ceil(view_h / pitch) + 1);
++    const visible: usize = @intFromFloat(@ceil((view_h + growth) / pitch) + 1);
+     const first = first_visible -| opts.overscan;
+     const last = @min(opts.count, first_visible + visible + opts.overscan);
+     if (first > 0) _ = c.leaf(.{ .height = .{ .px = pitch * @as(f32, @floatFromInt(first)) - opts.gap } }, .none, "list-before");
+diff --git a/src/ui/tests_layout.zig b/src/ui/tests_layout.zig
+--- a/src/ui/tests_layout.zig
++++ b/src/ui/tests_layout.zig
+@@ -99,6 +99,43 @@
+     tester.resize(220, 160);
+     try std.testing.expectEqual(first.y, tester.findText("Three").?.y);
+     try std.testing.expectEqual(first.y + 24, tester.findText("After").?.y);
++}
++
++test "Cutrans virtual list covers the first taller frame at both ends" {
++    const testing = std.testing;
++    const Big = struct {
++        fn view(_: *@This(), c: *ui.Context) void {
++            var rows = ui.list(c, .{ .count = 100_000, .row_height = 28, .gap = 2 });
++            while (rows.next()) |i| {
++                ui.row(c, .{ .height = .{ .px = 28 }, .align_items = .center });
++                defer ui.end(c);
++                ui.textf(c, .{}, "Row {d}", .{i});
++            }
++            rows.end();
++        }
++    };
++    var s: Big = .{};
++    var t: ui.Tester = undefined;
++    try t.init(testing.allocator, .init(&s, Big.view), .{ .width = 400, .height = 300 });
++    defer t.deinit();
++    try testing.expect(!t.hasText("Row 29"));
++    t.resize(400, 900);
++    const bottom = t.findText("Row 29") orelse return error.RowNotBuilt;
++    try testing.expect(bottom.y >= 870 and bottom.y + bottom.h <= 900);
++    try testing.expect(t.ctx.nodes.items.len < 90);
++
++    t.resize(400, 300);
++    t.frame();
++    try testing.expect(t.ctx.nodes.items.len < 60);
++    t.scroll(100, 100, -1e9);
++    try testing.expect(!t.hasText("Row 99970"));
++    t.resize(400, 900);
++    const top = t.findText("Row 99970") orelse return error.RowNotBuilt;
++    try testing.expect(top.y >= 0 and top.y + top.h <= 32);
++    try testing.expect(t.hasText("Row 99999"));
++    try testing.expect(t.ctx.nodes.items.len < 90);
++    t.frame();
++    try testing.expect(!t.ctx.animating);
+ }
+ 
+ test "wrapping row isolates fill and oversized children without changing tab order" {

@@ -1,0 +1,20 @@
+{
+  "abi": 46,
+  "name": "ct.multitrack",
+  "title": "分轨音频与混合函数",
+  "formats": {
+    "ct.multitrack": {
+      "present": "opaque",
+      "collections": {"tracks": {"title": "音轨"}},
+      "request": {
+        "type": "object",
+        "fields": {
+          "rate":{"type":"integer","min":1,"default":48000},
+          "frames":{"type":"integer","min":1,"default":2048},
+          "t":{"type":"number","default":0,"unit":"s"},
+          "trackKeys": {"type": "array", "items": {"type": "string"}, "default": []}
+        }
+      }
+    }
+  }
+}

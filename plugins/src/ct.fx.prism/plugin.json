@@ -1,0 +1,168 @@
+{
+  "abi": 46,
+  "name": "ct.fx.prism",
+  "title": "分频声场",
+  "description": "低、中、高三段各自调宽度。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "low": {
+        "type": "number",
+        "title": "低频分界",
+        "min": 70,
+        "max": 360,
+        "default": 140,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "high": {
+        "type": "number",
+        "title": "高频分界",
+        "min": 1000,
+        "max": 10500,
+        "default": 5200,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "bass": {
+        "type": "number",
+        "title": "低频宽度",
+        "min": 0,
+        "max": 225,
+        "default": 20,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.75
+        }
+      },
+      "body": {
+        "type": "number",
+        "title": "中频宽度",
+        "min": 0,
+        "max": 225,
+        "default": 96,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.75
+        }
+      },
+      "air": {
+        "type": "number",
+        "title": "高频宽度",
+        "min": 0,
+        "max": 225,
+        "default": 115,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.75
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Low side",
+          "Mid side",
+          "High side",
+          "Change",
+          "All side"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Low side": "低频两侧",
+          "Mid side": "中频两侧",
+          "High side": "高频两侧",
+          "Change": "变化量",
+          "All side": "全部两侧"
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "宽度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/bass"
+          },
+          {
+            "kind": "field",
+            "path": "/body"
+          },
+          {
+            "kind": "field",
+            "path": "/air"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "分界",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/low"
+          },
+          {
+            "kind": "field",
+            "path": "/high"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/listen"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

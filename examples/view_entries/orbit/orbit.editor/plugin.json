@@ -1,0 +1,23 @@
+{
+  "abi": 46,
+  "name": "orbit.editor",
+  "title": "观星台",
+  "requires": ["orbit.world"],
+  "editors": {
+    "perspective": {
+      "target": "orbit.world", "title": "透视 · 拖空白环绕，拖星体平移",
+      "as": "image", "primary": true, "pointer": true,
+      "presentation": {"ruler":"none"},
+      "focus": "selected",
+      "schema": {
+        "type": "object",
+        "fields": {
+          "azimuth": {"type": "number", "title": "方位", "unit": "°", "min": -180, "max": 180, "default": 0},
+          "elevation": {"type": "number", "title": "仰角", "unit": "°", "min": -85, "max": 85, "default": 0},
+          "zoom": {"type": "number", "title": "放大", "min": 0.4, "max": 2, "default": 1},
+          "selected": {"type": "local", "title": "选中", "target": "/bodies"}
+        }
+      }
+    }
+  }
+}

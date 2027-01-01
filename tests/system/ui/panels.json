@@ -1,0 +1,62 @@
+[
+  {
+    "id":"pitch", "icon":"music.note", "path":"/notes", "keys":["n1","n3"],
+    "schema":{"type":"object","title":"音符参数","fields":{
+      "notes":{"type":"array","title":"音符","identity":true,"label":"name","items":{"type":"object","fields":{
+        "name":{"type":"string","title":"名称"},
+        "transpose":{"type":"number","title":"移调","min":-12,"max":12,"unit":"半音","neutral":0,"display":{"plus":true,"decimals":1,"sensitivity":0.1}},
+        "tune":{"type":"integer","title":"微调","min":-100,"max":100,"unit":"音分","neutral":0,"display":{"plus":true,"sensitivity":1}},
+        "strength":{"type":"integer","title":"力度","min":1,"max":127,"default":80,"unit":"MIDI"},
+        "slide":{"type":"number","title":"滑音时长","min":0,"max":250,"default":60,"unit":"ms","display":{"decimals":0,"sensitivity":1}},
+        "join":{"type":"string","title":"衔接","enum":["自然","连音","断音"],"default":"自然"},
+        "vibrato":{"type":"boolean","title":"颤音"}
+      }}}
+    }},
+    "logic":{"notes":[
+      {"$id":"n1","name":"E4     风","transpose":-2,"tune":8,"strength":94,"slide":60,"join":"连音","vibrato":true},
+      {"$id":"n2","name":"D4     吹","transpose":0,"tune":0,"strength":74,"slide":80,"join":"自然","vibrato":false},
+      {"$id":"n3","name":"G4     过","transpose":3,"tune":8,"strength":94,"slide":60,"join":"连音","vibrato":true},
+      {"$id":"n4","name":"A4     海","transpose":0,"tune":-2,"strength":82,"slide":45,"join":"断音","vibrato":false}
+    ]}
+  },
+  {
+    "id":"mix", "icon":"slider.vertical.3", "path":"/channels", "keys":["lead"],
+    "schema":{"type":"object","title":"混音通道","fields":{
+      "channels":{"type":"array","title":"通道","identity":true,"label":"name","items":{"type":"object","fields":{
+        "name":{"type":"string","title":"名称"},
+        "gain":{"type":"number","title":"增益","min":-72,"max":12,"unit":"dB","neutral":0,"display":{"decimals":1,"plus":true,"sensitivity":0.25}},
+        "pan":{"type":"integer","title":"声像","min":-100,"max":100,"unit":"%","neutral":0,"display":{"plus":true}},
+        "send":{"type":"number","title":"混响发送","min":-72,"max":0,"unit":"dB","default":-72,"display":{"decimals":1,"sensitivity":0.25}},
+        "route":{"type":"string","title":"输出","enum":["主输出","总线 A","总线 B"],"default":"主输出"},
+        "solo":{"type":"boolean","title":"独奏"},
+        "mute":{"type":"boolean","title":"静音"}
+      }}}
+    }},
+    "logic":{"channels":[
+      {"$id":"lead","name":"主唱","gain":-3.5,"pan":0,"send":-12,"route":"主输出","solo":true,"mute":false},
+      {"$id":"double","name":"和声","gain":-8,"pan":25,"send":-18,"route":"总线 A"},
+      {"$id":"piano","name":"电钢琴","gain":-9,"pan":-25,"send":-20,"route":"总线 B"},
+      {"$id":"room","name":"房间混响","gain":-6,"pan":0}
+    ]}
+  },
+  {
+    "id":"caption", "icon":"textformat", "path":"/styles", "keys":["lyrics"],
+    "schema":{"type":"object","title":"字幕样式","fields":{
+      "styles":{"type":"array","title":"样式","identity":true,"label":"name","items":{"type":"object","fields":{
+        "name":{"type":"string","title":"名称"},
+        "weight":{"type":"string","title":"字重","enum":["常规","中等","粗体"],"default":"常规"},
+        "size":{"type":"integer","title":"字号","min":10,"max":120,"unit":"px","default":36},
+        "tracking":{"type":"number","title":"字间距","min":-5,"max":15,"unit":"px","neutral":0,"display":{"decimals":1,"plus":true,"sensitivity":0.1}},
+        "opacity":{"type":"integer","title":"不透明度","min":0,"max":100,"unit":"%","default":90,"neutral":100},
+        "align":{"type":"string","title":"对齐","enum":["左对齐","居中","右对齐"],"default":"居中"},
+        "shadow":{"type":"boolean","title":"投影"}
+      }}}
+    }},
+    "logic":{"styles":[
+      {"$id":"opening","name":"片头标题","weight":"粗体","size":72,"tracking":4,"opacity":100,"align":"左对齐"},
+      {"$id":"lyrics","name":"主歌词","weight":"中等","size":48,"tracking":1.5,"opacity":100,"align":"居中","shadow":true},
+      {"$id":"translation","name":"双语译文","size":32,"tracking":0,"opacity":90,"shadow":true},
+      {"$id":"credits","name":"片尾署名","size":24,"tracking":2,"opacity":85,"align":"右对齐"}
+    ]}
+  }
+]

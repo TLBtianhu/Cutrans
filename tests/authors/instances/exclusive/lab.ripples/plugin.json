@@ -1,0 +1,28 @@
+{
+  "abi": 46,
+  "name": "lab.ripples",
+  "title": "交叠涟漪",
+  "formats": {
+    "lab.rippleField": {
+      "present": "image",
+      "request": {
+        "type": "object",
+        "fields": {
+          "width": {"type": "integer", "min": 1, "default": 640},
+          "height": {"type": "integer", "min": 1, "default": 360},
+          "sources": {"type": "integer", "min": 1, "max": 8192, "default": 7},
+          "phase": {"type": "integer", "min": 0, "max": 65535, "default": 0},
+          "probe": {"type": "string", "enum": ["borrow", "private", "fail"], "default": "borrow"}
+        }
+      }
+    }
+  },
+  "projection": "lab.rippleField",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "pitch": {"type": "integer", "title": "波长", "min": 8, "max": 255, "default": 87},
+      "seed": {"type": "integer", "title": "波源位置", "min": 0, "max": 65535, "default": 53}
+    }
+  }
+}

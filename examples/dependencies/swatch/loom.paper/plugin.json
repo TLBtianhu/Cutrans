@@ -1,0 +1,10 @@
+{
+  "abi":46, "name":"loom.paper", "title":"打孔卡", "requires":["loom.tile"],
+  "editors":{"grid":{
+    "target":"loom.tile", "slot":"loom.pattern", "as":"image", "pointer":true,
+    "title":"打孔卡", "description":"点按穿孔或补孔，拖动连续打孔。",
+    "schema":{"type":"object","fields":{
+      "mirror":{"type":"boolean","default":false,"title":"左右对称"}
+    }}
+  }}
+}

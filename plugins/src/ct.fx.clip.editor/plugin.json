@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.clip.editor",
+  "title": "削峰编辑器",
+  "description": "在削峰中显示输入与输出。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.clip"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.clip",
+      "slot": "processor",
+      "title": "输入与输出",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": false,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

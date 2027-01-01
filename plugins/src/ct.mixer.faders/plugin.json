@@ -1,0 +1,82 @@
+{
+  "abi": 46,
+  "name": "ct.mixer.faders",
+  "title": "混音推子",
+  "description": "用推子调整各轨和编组的电平，同时看峰值。",
+  "icon": "mixer",
+  "requires": [
+    "ct.mixer.monitor",
+    "ct.mixer",
+    "ct.curve"
+  ],
+  "frameworks": [
+    "CoreGraphics",
+    "CoreFoundation",
+    "CoreText"
+  ],
+  "link": [
+    "ct.curve"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.mixer",
+      "title": "混音推子",
+      "as": "av",
+      "pointer": true,
+      "bindings": {
+        "monitor": {"type": "ct.mixer.monitor/listening", "instance": "monitor"}
+      },
+      "presentation": {
+        "monitor": true,
+        "transport": true,
+        "ruler": "none"
+      },
+      "primary": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "strips": {
+            "type": "string",
+            "enum": [
+              "输入",
+              "编组"
+            ],
+            "default": "输入",
+            "title": "推子对象"
+          },
+          "bank": {
+            "type": "integer",
+            "title": "输入页（每页 8 轨）",
+            "min": 1,
+            "max": 8192,
+            "default": 1
+          },
+          "groups": {
+            "type": "integer",
+            "title": "编组页（每页 8 组）",
+            "min": 1,
+            "max": 32,
+            "default": 1
+          },
+          "focus": {
+            "type": "local",
+            "title": "高亮轨",
+            "target": "/tracks"
+          },
+          "unit": {
+            "type": "string",
+            "title": "推子读数",
+            "enum": [
+              "dB",
+              "倍率"
+            ],
+            "default": "dB"
+          }
+        }
+      },
+      "tools": [
+        "unit"
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "abi": 46, "name": "field.scope", "title": "字节取样",
+  "description": "查看素材任意位置起的连续字节，末尾不足时只返回实际长度。",
+  "formats": {"field.samples": {"present": "value"}},
+  "projection": "field.samples",
+  "player": {"for": "field.samples", "as": "image"},
+  "schema": {"type": "object", "fields": {
+    "source": {"type": "asset", "title": "原始素材"},
+    "percent": {"type": "integer", "title": "起点", "min": 0, "max": 100, "unit": "%"},
+    "length": {"type": "integer", "title": "窗口", "min": 1, "max": 256, "default": 64, "unit": "B"},
+    "invert": {"type": "boolean", "title": "反相"}
+  }},
+  "actions": {
+    "seek": {"title": "跳到中点", "args": {"type": "object", "fields": {
+      "percent": {"type": "integer", "title": "目标位置", "min": 0, "max": 100, "default": 50}
+    }}}
+  },
+  "ui": {"kind": "column", "children": [
+    {"kind": "field", "path": "/source"},
+    {"kind": "group", "title": "取样区间", "children": [
+      {"kind": "field", "path": "/percent", "control": "slider"},
+      {"kind": "row", "children": [
+        {"kind": "field", "path": "/length", "control": "knob"},
+        {"kind": "field", "path": "/invert", "control": "toggle"}
+      ]},
+      {"kind": "action", "name": "seek", "args": {}}
+    ]}
+  ]}
+}

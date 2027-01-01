@@ -1,0 +1,6 @@
+{
+  "abi": 46,
+  "name": "ink.margin",
+  "title": "右上取景",
+  "services": ["canvas"]
+}

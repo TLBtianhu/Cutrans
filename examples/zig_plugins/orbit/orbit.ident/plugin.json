@@ -1,0 +1,16 @@
+{
+  "abi": 46, "name": "orbit.ident", "title": "星环片头", "icon": "motion",
+  "formats": {"orbit.image": {"present": "image", "request": {"type": "object", "fields": {
+    "t": {"type":"number","default":0,"unit":"s"},
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}}, "projection": "orbit.image",
+  "schema": {"type":"object","fields":{
+    "x":{"type":"number","title":"水平","min":0.0,"max":1.0,"default":0.5},
+    "y":{"type":"number","title":"垂直","min":0.0,"max":1.0,"default":0.5},
+    "size":{"type":"number","title":"半径","min":0.05,"max":0.33,"default":0.215},
+    "period":{"type":"number","title":"公转周期","unit":"s","min":1,"max":60,"default":8}
+  }},
+  "editors":{"place":{"target":"orbit.ident","title":"星球定位","as":"image","pointer":true,
+    "schema":{"type":"object","fields":{"safe":{"type":"boolean","title":"安全框","default":true}}}}}
+}

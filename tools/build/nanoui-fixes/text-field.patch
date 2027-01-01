@@ -1,0 +1,40 @@
+diff --git a/src/ui/textfield.zig b/src/ui/textfield.zig
+--- a/src/ui/textfield.zig
++++ b/src/ui/textfield.zig
+@@ -30,6 +30,8 @@
+     /// Asked to take the keyboard (`focus`): its field does, next frame.
+     want_focus: bool = false,
+     const gpa = std.heap.c_allocator;
++    /// Release the retired field's UI state in its own context. Keeps the draft bytes.
++    pub const retireField = @import("textedit.zig").retireField;
+ 
+     pub fn deinit(b: *TextBuffer) void {
+         b.buf.deinit(gpa);
+diff --git a/src/ui/textedit.zig b/src/ui/textedit.zig
+--- a/src/ui/textedit.zig
++++ b/src/ui/textedit.zig
+@@ -145,6 +145,24 @@
+     return caretShown(c, e, true, c.caret_moved_at == c.time, false);
+ }
+ 
++/// Call before building a new field, only when this ID will not return.
++/// A clipped or temporarily hidden field still owns its history.
++pub fn retireField(buffer: *tf.TextBuffer, c: *Context) void {
++    const id = buffer.last_id;
++    if (id == 0) return;
++    if (c.edits.getPtr(id)) |edit| edit.undo.deinit(c.gpa);
++    _ = c.edits.remove(id);
++    _ = c.scroll.remove(id);
++    _ = c.scroll_max.remove(id);
++    _ = c.overscroll.remove(id);
++    _ = c.scrollbars.remove(id);
++    if (c.scrollbar_drag) |d| {
++        if (d.id == id) c.scrollbar_drag = null;
++    }
++    if (c.focus == id) c.focus = 0;
++    buffer.last_id = 0;
++}
++
+ pub fn rehome(c: *Context, buffer: *tf.TextBuffer, id: u64) void {
+     if (buffer.last_id != 0 and buffer.last_id != id and c.focus == buffer.last_id) {
+         c.focus = id;

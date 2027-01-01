@@ -1,0 +1,143 @@
+{
+  "abi": 46,
+  "name": "ct.fx.limiter",
+  "title": "限幅器",
+  "description": "峰值不超过上限，通常放在总输出最后。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "input": {
+        "type": "number",
+        "title": "输入增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "ceiling": {
+        "type": "number",
+        "title": "上限",
+        "min": -24,
+        "max": 0,
+        "default": -1,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.08
+        }
+      },
+      "release": {
+        "type": "number",
+        "title": "恢复",
+        "min": 4,
+        "max": 2400,
+        "default": 120,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "look": {
+        "type": "number",
+        "title": "平滑",
+        "min": 0,
+        "max": 100,
+        "default": 75,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "difference": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Removed"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Removed": "被去掉的"
+        }
+      },
+      "detection": {
+        "type": "string",
+        "title": "检测方式",
+        "enum": [
+          "Sample",
+          "True peak 8x"
+        ],
+        "default": "True peak 8x",
+        "labels": {
+          "Sample": "采样峰值",
+          "True peak 8x": "真峰值"
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 150
+      },
+      {
+        "kind": "group",
+        "title": "限幅",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/input"
+          },
+          {
+            "kind": "field",
+            "path": "/ceiling"
+          },
+          {
+            "kind": "field",
+            "path": "/release"
+          },
+          {
+            "kind": "field",
+            "path": "/look"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/detection"
+          },
+          {
+            "kind": "field",
+            "path": "/difference"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "paper.table",
+  "title": "蓝晒工作台",
+  "requires": ["paper.fold", "paper.lens"],
+  "editors": {
+    "print": {
+      "target": "paper.fold",
+      "title": "蓝晒",
+      "as": "image",
+      "pointer": true,
+      "primary": true,
+      "presentation": {"ruler": "none"},
+      "bindings": {"lens": {"type": "paper.lens/camera", "instance": "paper"}},
+      "schema": {
+        "type": "object",
+        "fields": {
+          "grid": {"type": "boolean", "title": "折线", "default": true},
+          "ink": {"type": "string", "title": "校样", "enum": ["蓝晒", "朱印"], "default": "蓝晒"}
+        }
+      }
+    }
+  }
+}

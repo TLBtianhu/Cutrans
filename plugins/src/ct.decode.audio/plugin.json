@@ -1,0 +1,46 @@
+{
+  "abi": 46,
+  "name": "ct.decode.audio",
+  "title": "音频解码",
+  "description": "按观察时间和采样率读取声音，可提取影片音轨。",
+  "icon": "sound",
+  "requires": [
+    "ct.media",
+    "ct.decode"
+  ],
+  "projection": "ct.audio",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "asset": {
+        "type": "asset",
+        "title": "素材",
+        "description": "选择 WAV 或影片。留空或缺少音轨时输出静音。"
+      },
+      "offset": {
+        "type": "number",
+        "title": "素材起点",
+        "description": "正值跳过片头，负值延后播放。",
+        "unit": "s",
+        "display": {
+          "decimals": 3,
+          "plus": true,
+          "sensitivity": 0.01
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/asset"
+      },
+      {
+        "kind": "field",
+        "path": "/offset"
+      }
+    ]
+  }
+}

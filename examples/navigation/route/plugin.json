@@ -1,0 +1,27 @@
+{
+  "abi": 46,
+  "name": "atlas.route",
+  "title": "展馆导向图",
+  "formats": {
+    "atlas.map": {
+      "present": "value",
+      "request": {"type":"object","fields":{
+        "wall":{"type":"string","enum":["北","东","南","西"],"default":"北"}
+      }}
+    }
+  },
+  "projection": "atlas.map",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "left": {"title":"左转展厅","type":"ref","format":"atlas.map","locate":"custom"},
+      "right": {"title":"右转展厅","type":"ref","format":"atlas.map","locate":"custom"}
+    }
+  },
+  "editors": {
+    "bearing": {
+      "target":"atlas.route", "title":"朝向", "as":"image", "primary":true, "pointer":true,
+      "schema":{"type":"object","fields":{}}
+    }
+  }
+}

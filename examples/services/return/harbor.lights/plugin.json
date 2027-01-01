@@ -1,0 +1,26 @@
+{
+  "abi":46, "name":"harbor.lights", "title":"夜港楼群",
+  "description":"等宽的建筑剪影，拖动屋顶可改变楼层，亮灯比例按窗口数计算。",
+  "formats":{"harbor.frame":{"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection":"harbor.frame",
+  "schema":{"type":"object","fields":{
+    "blocks":{"type":"array", "title":"沿岸建筑", "identity":true, "label":"name", "maxItems":12,
+      "items":{"type":"object","fields":{
+        "floors":{"type":"integer","title":"层数","min":1,"max":30,"unit":"层","default":12},
+        "lit":{"type":"number","title":"亮灯比例","min":0,"max":100,"unit":"%","default":50,
+               "display":{"decimals":1,"sensitivity":0.2}},
+        "name":{"type":"string","title":"楼名","default":"新楼"}
+      }},
+      "default":[
+        {"$id":"pier","name":"码头","floors":9,"lit":25},
+        {"$id":"north","name":"钟楼","floors":23,"lit":80},
+        {"$id":"bay","name":"码头","floors":15,"lit":55}
+      ]
+    }
+  }},
+  "editors":{"roof":{"target":"harbor.lights", "title":"楼顶调节", "as":"image", "pointer":true,
+                     "schema":{"type":"object","fields":{}}}}
+}

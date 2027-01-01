@@ -1,0 +1,20 @@
+{
+  "abi": 46,
+  "name": "test.parallel",
+  "title": "并行编辑探针",
+  "formats": {"test.scalar": {"present":"value","request":{"type":"object","fields":{"t":{"type":"number"}}}}},
+  "requires": ["ct.media"],
+  "projection": "test.scalar",
+  "schema": {"type":"object","fields":{
+    "note":{"type":"string","title":"复核记录","default":""},
+    "input":{"type":"integer","title":"输入值","default":4},
+    "output":{"type":"integer","title":"计算值","default":0},
+    "other":{"type":"integer","title":"独立字段","default":0},
+    "validate":{"type":"integer","title":"校验条件","default":0},
+    "drawing":{"type":"boolean","title":"测绘制耗时","default":false},
+    "source":{"type":"ref","title":"同步参考","format":"ct.audio","locate":"custom"}
+  }},
+  "actions":{"double":{"title":"输入翻倍","args":{"type":"object","fields":{}}}},
+  "editors":{"screen":{"target":"test.parallel","title":"观察并行编辑","as":"image","pointer":true,
+    "primary":true,"schema":{"type":"object","fields":{}}}}
+}

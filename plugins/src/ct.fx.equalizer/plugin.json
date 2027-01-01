@@ -1,0 +1,586 @@
+{
+  "abi": 46,
+  "name": "ct.fx.equalizer",
+  "title": "参数均衡",
+  "description": "调节六个均衡频段、高低切和高低搁架。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "hp": {
+        "type": "number",
+        "title": "低切",
+        "min": 10,
+        "max": 1500,
+        "default": 10,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "lp": {
+        "type": "number",
+        "title": "高切",
+        "min": 1300,
+        "max": 22000,
+        "default": 22000,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "low": {
+        "type": "number",
+        "title": "低搁架频率",
+        "min": 25,
+        "max": 900,
+        "default": 100,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "bass": {
+        "type": "number",
+        "title": "低搁架增益",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "high": {
+        "type": "number",
+        "title": "高搁架频率",
+        "min": 1000,
+        "max": 20000,
+        "default": 9500,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "air": {
+        "type": "number",
+        "title": "高搁架增益",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "hz1": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 80,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db1": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q1": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 1,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "hz2": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 240,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db2": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q2": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 1,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "hz3": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 620,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db3": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q3": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 1,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "hz4": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 1500,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db4": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q4": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 1,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "hz5": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 4200,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db5": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q5": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 1,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "hz6": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 7800,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db6": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q6": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 1,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "channel": {
+        "type": "string",
+        "title": "处理声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 190
+      },
+      {
+        "kind": "group",
+        "title": "高低切",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hp"
+              },
+              {
+                "kind": "field",
+                "path": "/lp"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "搁架",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/low"
+              },
+              {
+                "kind": "field",
+                "path": "/bass"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/high"
+              },
+              {
+                "kind": "field",
+                "path": "/air"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "第 1 段",
+        "collapsed": false,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz1"
+              },
+              {
+                "kind": "field",
+                "path": "/db1"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q1"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "第 2 段",
+        "collapsed": false,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz2"
+              },
+              {
+                "kind": "field",
+                "path": "/db2"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q2"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "第 3 段",
+        "collapsed": false,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz3"
+              },
+              {
+                "kind": "field",
+                "path": "/db3"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q3"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "第 4 段",
+        "collapsed": true,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz4"
+              },
+              {
+                "kind": "field",
+                "path": "/db4"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q4"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "第 5 段",
+        "collapsed": true,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz5"
+              },
+              {
+                "kind": "field",
+                "path": "/db5"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q5"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "第 6 段",
+        "collapsed": true,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz6"
+              },
+              {
+                "kind": "field",
+                "path": "/db6"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q6"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/channel"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

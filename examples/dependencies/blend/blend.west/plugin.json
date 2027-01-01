@@ -1,0 +1,13 @@
+{
+  "abi": 46,
+  "name": "blend.west",
+  "title": "西岭色谱",
+  "requires": ["blend.inks"],
+  "exports": {
+    "ink": {
+      "format": "blend.five", "title": "暮色",
+      "description": "烟紫、珊瑚红和深靛",
+      "path": "sky/ink.txt"
+    }
+  }
+}

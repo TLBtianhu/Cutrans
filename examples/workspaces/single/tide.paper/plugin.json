@@ -1,0 +1,28 @@
+{
+  "abi": 46,
+  "name": "tide.paper",
+  "title": "晚渡",
+  "icon": "image",
+  "requires": ["ct.media"],
+  "projection": "ct.image",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "sunX":  {"type":"number","title":"太阳横坐标","min":0.12,"max":0.88,"default":0.68},
+      "sunY":  {"type":"number","title":"太阳纵坐标","min":0.18,"max":0.44,"default":0.34},
+      "boatX": {"type":"number","title":"帆船横坐标","min":0.12,"max":0.88,"default":0.33},
+      "boatY": {"type":"number","title":"帆船纵坐标","min":0.65,"max":0.88,"default":0.76}
+    }
+  },
+  "editors": {
+    "place": {
+      "target": "tide.paper",
+      "title": "构图",
+      "as": "image",
+      "primary": true,
+      "pointer": true,
+      "tools": [],
+      "schema": {"type":"object","fields":{"handles":{"type":"boolean","title":"显示拖动点","default":true}}}
+    }
+  }
+}

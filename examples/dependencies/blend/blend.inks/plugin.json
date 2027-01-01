@@ -1,0 +1,7 @@
+{
+  "abi": 46,
+  "name": "blend.inks",
+  "title": "五色山水 · 色谱格式",
+  "description": "从天顶、天际、日月、远山到近山，五行 #RRGGBB。",
+  "formats": {"blend.five": {}}
+}

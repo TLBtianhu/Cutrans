@@ -1,0 +1,7 @@
+{
+  "abi": 46,
+  "name": "reed.desk",
+  "title": "苇岸 · 校样台",
+  "services": ["gui"],
+  "uses": ["schema", "canvas"]
+}

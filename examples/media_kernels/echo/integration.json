@@ -1,0 +1,372 @@
+{
+  "host": "7d9cae3ed190b723343d54e60e5d6883312c002d4b3d3a9223ba8d43177920ac",
+  "desktop": "8968d37ebaceae2384d0e94a319867a9eaa534692e39911c23a8fc707455c41c",
+  "sdk": "ad1fa43e99a2c51d54506c2eaf1152cc7f4ba7adfa62956c0d6b2005a2c5f0ed",
+  "baseline": "8e49a0161516984f55b1e9f889385be05286cbcfa373cc6773f2226ded877c2e",
+  "packages": {
+    "ct.media.cti": "d835ae261f9cbf13312d98cd00f7e5c90486d3e50aeffb2ca9e3c507d32c3dc6",
+    "lab.echo.cti": "dacf82e19c4a45249b3cc9cc5f85fb308b1dc688d45a321a53f399725c85252d"
+  },
+  "gui": {
+    "native": {
+      "picks": [
+        {
+          "wave": {
+            "x": 234,
+            "y": 146,
+            "w": 510,
+            "h": 512
+          },
+          "ruler": {
+            "x": 234,
+            "y": 658,
+            "w": 510,
+            "h": 30
+          },
+          "waveTime": "1.000 s",
+          "rulerTime": "1.000 s"
+        },
+        {
+          "wave": {
+            "x": 234,
+            "y": 146,
+            "w": 510,
+            "h": 512
+          },
+          "ruler": {
+            "x": 234,
+            "y": 658,
+            "w": 510,
+            "h": 30
+          },
+          "waveTime": "3.000 s",
+          "rulerTime": "3.000 s"
+        }
+      ],
+      "first": 2,
+      "span": 2,
+      "time": 3
+    },
+    "drag": {
+      "start": [
+        269,
+        355
+      ],
+      "end": [
+        282,
+        355
+      ],
+      "before": 12.5,
+      "mcpReadMetres": 21.90717299578059,
+      "revision": 2
+    },
+    "firstDisplayed": {
+      "frame": 1,
+      "id": 1,
+      "desktop": true,
+      "observer": "stage-1",
+      "viewId": "stage",
+      "revision": 2,
+      "t": 0.56,
+      "editor": "lab.echo/scope",
+      "appearance": "light",
+      "sourceId": 9,
+      "backend": "cpu",
+      "sourceWidth": 1020,
+      "sourceHeight": 892,
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 1020,
+        "height": 892
+      },
+      "width": 1020,
+      "height": 892,
+      "encoding": "png"
+    },
+    "lastDisplayed": {
+      "frame": 8,
+      "id": 1,
+      "desktop": true,
+      "observer": "stage-1",
+      "viewId": "stage",
+      "revision": 6,
+      "t": 0.56,
+      "editor": "lab.echo/scope",
+      "appearance": "light",
+      "sourceId": 15,
+      "backend": "cpu",
+      "sourceWidth": 1020,
+      "sourceHeight": 892,
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "width": 1020,
+        "height": 892
+      },
+      "width": 1020,
+      "height": 892,
+      "encoding": "png"
+    },
+    "otherWindow": {
+      "observer": "stage-2",
+      "frame": 2
+    },
+    "review": {
+      "observer": "stage-1",
+      "frame": 7
+    },
+    "oldFrameSha": "6ade5dea61307b5cf1ce64065283f01f6721c6392942bf5a53fc8d8765164d61",
+    "afterMcpSha": "72af32ec9b3797061a4ab384bdab85ba8b3246a3f4308668993ec72a21a8b73f",
+    "gain": "0.72",
+    "mcpFrameSha": "fd0dd4c797adf59c6e3137ffa4e055a46b49be686c8a499d939b30b8a1fa5fe6",
+    "windows": 2,
+    "linkedControls": [
+      [
+        "无",
+        "请先选择上级"
+      ],
+      [
+        "码头",
+        "近端"
+      ],
+      [
+        "堤坝",
+        "无"
+      ],
+      [
+        "堤坝",
+        "近端"
+      ],
+      [
+        "码头",
+        "近端"
+      ]
+    ],
+    "enabledAfterSwitch": [
+      "view/option/shot:/banks/@dam/shots/",
+      "view/option/shot:/banks/@dam/shots/a",
+      "view/option/shot:/banks/@dam/shots/c"
+    ],
+    "lastRevision": 6,
+    "reviewFrame": 7,
+    "reopen": {
+      "revision": 6,
+      "gain": 0.72,
+      "width": 900,
+      "primary": "bank",
+      "expanded": "shot"
+    }
+  },
+  "mcp": {
+    "pcm_sha256": "362253adbf0fa5999ed604bbb9e82d4a68fcf9de67fa4c4e7e6a526d6a01c8ec",
+    "reverse_blocks": [
+      0,
+      110,
+      3499,
+      3555,
+      23998,
+      47812,
+      73112,
+      95570,
+      96000
+    ],
+    "first_sample": -2,
+    "duration_frames": 96000,
+    "rate": 48000,
+    "firstGuiRead": {
+      "banks": [
+        {
+          "$id": "pier",
+          "name": "码头",
+          "shots": [
+            {
+              "$id": "a",
+              "distance": 21.90717299578059,
+              "name": "近端"
+            },
+            {
+              "$id": "b",
+              "distance": 17,
+              "name": "远端"
+            }
+          ]
+        },
+        {
+          "$id": "dam",
+          "name": "堤坝",
+          "shots": [
+            {
+              "$id": "a",
+              "distance": 8.25,
+              "name": "近端"
+            },
+            {
+              "$id": "c",
+              "distance": 23,
+              "name": "南端"
+            }
+          ]
+        }
+      ],
+      "gain": 0.55,
+      "speed": 343
+    },
+    "fitted": {
+      "bank": "pier",
+      "first": 0.5,
+      "follow": false,
+      "shot": "b",
+      "span": 0.5
+    },
+    "other": {
+      "bank": "dam",
+      "first": 1,
+      "follow": true,
+      "shot": "a",
+      "span": 0.5
+    },
+    "candidates": {
+      "shore": [
+        "",
+        "a",
+        "b"
+      ],
+      "ship": [
+        "",
+        "a",
+        "c"
+      ]
+    },
+    "cursorAt056": [
+      109
+    ],
+    "pageAt150": [
+      17,
+      18
+    ],
+    "viewOnlyRevision": 2,
+    "draftMetres": 20.367146596858635,
+    "cancelRevision": 2,
+    "mergedRevision": 4,
+    "redoRevision": 6,
+    "afterGuiSha": "6dc2c09290f47929ee90ed44f4633be34cbe719fa707d15a2adeed539c05c46b",
+    "draftSha": "ecc7a43af0ea33cf4547a3a9030be9234cdd0c47f27b30b5bf2a8bab47503222",
+    "finalSha": "815d4f35cecf90b1806bfc4d7bf03558b2179dd3282651f159fcce0524f4933e",
+    "finalValues": {
+      "banks": [
+        {
+          "$id": "pier",
+          "name": "码头",
+          "shots": [
+            {
+              "$id": "a",
+              "distance": 21.90717299578059,
+              "name": "近端"
+            },
+            {
+              "$id": "b",
+              "distance": 20.367146596858635,
+              "name": "远端"
+            }
+          ]
+        },
+        {
+          "$id": "dam",
+          "name": "堤坝",
+          "shots": [
+            {
+              "$id": "a",
+              "distance": 8.25,
+              "name": "近端"
+            },
+            {
+              "$id": "c",
+              "distance": 23,
+              "name": "南端"
+            }
+          ]
+        }
+      ],
+      "gain": 0.72,
+      "speed": 343
+    },
+    "reopen": {
+      "revision": 6,
+      "digest": "815d4f35cecf90b1806bfc4d7bf03558b2179dd3282651f159fcce0524f4933e"
+    },
+    "independentCheck": {
+      "sha256": "815d4f35cecf90b1806bfc4d7bf03558b2179dd3282651f159fcce0524f4933e",
+      "readings": [
+        {
+          "offset": 6131,
+          "metres": 21.905552083,
+          "correlation": 0.72
+        },
+        {
+          "offset": 5700,
+          "metres": 20.365625,
+          "correlation": 0.72
+        },
+        {
+          "offset": 2309,
+          "metres": 8.249864583,
+          "correlation": 0.72
+        },
+        {
+          "offset": 6437,
+          "metres": 22.998864583,
+          "correlation": 0.72
+        }
+      ]
+    }
+  },
+  "timing": {
+    "cli_101_traces_ms": 10.314667,
+    "cli_trace_cpu_us": 71.59,
+    "init_ms": 17.940167,
+    "open_ms": 2.1050000000000004,
+    "first_pcm_ms": 73.53483299999999,
+    "launch_through_pcm_ms": 93.58,
+    "steady_pcm_ms": 1.178666,
+    "n": 15,
+    "probe_cti_sha256": "8f6e97ec019de362e976ac15e7e0614e8fe5e6f637367ac597b471716b14c048",
+    "probe_calls": 16,
+    "plugin_first_trace_cpu_us": 98,
+    "plugin_steady_trace_cpu_us": 96,
+    "cli_single_launch_through_pcm_ms": 3.397167,
+    "cli_new_process_median_ms": 2.701458
+  },
+  "screenshots": {
+    "wave.png": "c2df2dc9984f08236f3097a9474b61ad6f6b195394d28c11196d832ad7553667",
+    "ruler.png": "4b31e7ad1a9c4092ee5a5c65d91807d0c4e489a80b6c832957e972ff403f6179",
+    "gui-edit.png": "846012bf26ca7e268d53db4ff599852aa9eb696e04a591f55b7b4fe7dca1dd51",
+    "mcp-edit.png": "7b4ac06948fd9c9b3989df2a6e6f5c6b8392628492896eb7733ed8a577a2f62e",
+    "review.png": "59407738b7534ec19391eca6246e3857f6ed06aadb05553e7778f484615c07f1",
+    "narrow.png": "b7382875b7abace82e725ee821d9becb949f44737142d53b251765b0fdeb7c10",
+    "gui-frame.png": "6ade5dea61307b5cf1ce64065283f01f6721c6392942bf5a53fc8d8765164d61",
+    "mcp-frame.png": "fd0dd4c797adf59c6e3137ffa4e055a46b49be686c8a499d939b30b8a1fa5fe6"
+  },
+  "sourceCheck": {
+    "sonar.c": "ccfc3757fbe3975c0b7d2e500aa22cd181c212c4835810b387fd8e37f8e71426",
+    "sonar.h": "02dbbb64c5e4221c7b49a1bd081d3e037f87a6ca406bf49188f7dd614b9fdcad",
+    "cli.c": "b55b0ad71c0745106304fe8f14137871a64d3164c5d5497fd6228cdad97dbcdb",
+    "baseline.py": "5430215aefbb9b92bcb8eac47000b89d0077c47e3763a0349d1839c9c0f2f465"
+  },
+  "cost": {
+    "sonar.h": 10,
+    "sonar.c": 42,
+    "cli.c": 34,
+    "baseline.py": 33,
+    "plugin.c": 254,
+    "plugin.json": 36,
+    "verify.py": 378,
+    "kernel_changes": 0
+  },
+  "limitations": [
+    "48 kHz ideal simulated reflections, no physical sensor or acoustic path",
+    "macOS ARM64 only, silent offscreen GUI, no realtime loudspeaker or device latency test",
+    "First-window controls scripted. Second desktop accepted frame.show, with no independent screenshot.",
+    "Other sample rates use linear interpolation and were not part of the bitwise 48 kHz check."
+  ]
+}

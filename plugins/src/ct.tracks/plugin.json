@@ -1,0 +1,143 @@
+{
+  "abi": 46,
+  "name": "ct.tracks",
+  "title": "分轨编排",
+  "description": "按起点编排单声道或立体声音轨，可取单轨或混合试听。",
+  "icon": "layers",
+  "requires": [
+    "ct.media",
+    "ct.multitrack"
+  ],
+  "link": [
+    "ct.multitrack"
+  ],
+  "projection": "ct.multitrack",
+  "publish": {
+    "tracks": {
+      "path": "/tracks"
+    }
+  },
+  "schema": {
+    "type": "object",
+    "fields": {
+      "tracks": {
+        "type": "array",
+        "title": "音轨",
+        "identity": true,
+        "label": "name",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "轨名",
+              "default": "音轨"
+            },
+            "source": {
+              "type": "ref",
+              "locate": "custom",
+              "title": "音源",
+              "format": "ct.audio",
+              "required": true
+            },
+            "start": {
+              "type": "number",
+              "title": "起点",
+              "description": "源第零帧在时间线上的位置，可为负值。",
+              "unit": "s",
+              "display": {
+                "decimals": 3,
+                "plus": true,
+                "sensitivity": 0.01
+              }
+            },
+            "db": {
+              "type": "number",
+              "title": "增益",
+              "min": -96,
+              "max": 24,
+              "unit": "dB",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "pan": {
+              "type": "number",
+              "title": "左右平衡",
+              "min": -1,
+              "max": 1,
+              "description": "−1 在左，0 居中，+1 在右。",
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.01
+              }
+            },
+            "mute": {
+              "type": "boolean",
+              "title": "静音"
+            }
+          }
+        }
+      }
+    }
+  },
+  "player": {
+    "for": "ct.multitrack",
+    "as": "audio"
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 176
+      },
+      {
+        "kind": "group",
+        "title": "音轨属性",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/tracks"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/name"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/source"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/start"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/mute",
+                "control": "toggle"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/db",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/pan",
+            "control": "slider"
+          }
+        ]
+      }
+    ]
+  }
+}

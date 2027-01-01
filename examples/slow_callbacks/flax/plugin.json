@@ -1,0 +1,43 @@
+{
+  "abi": 46,
+  "name": "flax.warp",
+  "title": "亚麻整经单",
+  "icon": "document",
+  "formats": {"flax.cutlist": {"present": "value"}},
+  "projection": "flax.cutlist",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "runs": {
+        "type": "array", "identity": true, "label": "name", "title": "织件",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string", "title": "织件名", "default": "新织件"},
+            "length": {"type": "integer", "title": "成品长", "unit": "cm", "min": 1, "max": 10000, "default": 120},
+            "warp": {"type": "integer", "title": "单根经线裁长", "unit": "cm", "min": 0, "max": 12000}
+          }
+        }
+      }
+    }
+  },
+  "actions": {
+    "plan": {
+      "title": "估算单根经线裁长（5 秒）",
+      "args": {"type": "object", "fields": {
+        "stress": {"type": "boolean", "title": "反复计算不同织缩余量"},
+        "run": {"type": "local", "target": "/runs", "required": true, "title": "织件"}
+      }}
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {"kind": "list", "path": "/runs"},
+      {"kind": "field", "path": "/runs/@/name"},
+      {"kind": "field", "path": "/runs/@/length", "control": "number"},
+      {"kind": "field", "path": "/runs/@/warp", "control": "number"},
+      {"kind": "action", "name": "plan"}
+    ]
+  }
+}

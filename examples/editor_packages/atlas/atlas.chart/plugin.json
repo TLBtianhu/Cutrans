@@ -1,0 +1,26 @@
+{
+  "abi": 46,
+  "name": "atlas.chart",
+  "title": "星图工作台",
+  "requires": ["atlas.stars", "atlas.scope"],
+  "editors": {
+    "map": {
+      "target": "atlas.stars", "title": "星图", "as": "image", "primary": true, "pointer": true,
+      "presentation": { "ruler": "none" },
+      "bindings": { "camera": { "type": "atlas.scope/field", "instance": "sky" } },
+      "focus": "star",
+      "tools": ["tool", "star", "lines"],
+      "schema": {
+        "type": "object",
+        "fields": {
+          "tool": {
+            "type": "string", "title": "工具", "enum": ["select", "move", "pan"],
+            "default": "select", "labels": { "select": "选星", "move": "移星", "pan": "平移" }
+          },
+          "star": { "type": "local", "target": "/stars", "title": "所选星" },
+          "lines": { "type": "boolean", "default": true, "title": "连线" }
+        }
+      }
+    }
+  }
+}

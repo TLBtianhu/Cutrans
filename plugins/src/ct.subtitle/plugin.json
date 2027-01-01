@@ -1,0 +1,965 @@
+{
+  "abi": 46,
+  "name": "ct.subtitle",
+  "title": "字幕与校对",
+  "description": "识别录音生成字幕，或给写好的文稿逐字对时间。可校对、拆合、逐字变色，输出透明字幕画面。",
+  "icon": "caption",
+  "requires": [
+    "ct.media",
+    "ct.speech"
+  ],
+  "frameworks": [
+    "Foundation",
+    "CoreFoundation",
+    "CoreGraphics",
+    "CoreText"
+  ],
+  "projection": "ct.video",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "audio": {
+        "type": "ref",
+        "locate": "identity",
+        "format": "ct.audio",
+        "title": "校对音频"
+      },
+      "cues": {
+        "type": "array",
+        "identity": true,
+        "label": "text",
+        "title": "字幕时间轴",
+        "maxItems": 2048,
+        "items": {
+          "type": "object",
+          "fields": {
+            "start": {
+              "type": "number",
+              "title": "开始",
+              "min": 0,
+              "max": 360000,
+              "unit": "s",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.01
+              }
+            },
+            "end": {
+              "type": "number",
+              "title": "结束",
+              "min": 0,
+              "max": 360000,
+              "default": 2,
+              "unit": "s",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.01
+              }
+            },
+            "text": {
+              "type": "string",
+              "title": "字幕",
+              "default": "新字幕",
+              "display": {
+                "lines": 2
+              }
+            },
+            "unsure": {
+              "type": "boolean",
+              "title": "需要复听",
+              "description": "识别时没有把握，或时间不稳。听过没问题就关掉。"
+            },
+            "words": {
+              "type": "array",
+              "title": "逐字时间",
+              "maxItems": 1024,
+              "items": {
+                "type": "object",
+                "fields": {
+                  "text": {
+                    "type": "string",
+                    "title": "字"
+                  },
+                  "start": {
+                    "type": "number",
+                    "title": "距句首",
+                    "unit": "s"
+                  },
+                  "end": {
+                    "type": "number",
+                    "title": "到",
+                    "unit": "s"
+                  }
+                }
+              },
+              "identity": true,
+              "label": "text"
+            }
+          }
+        }
+      },
+      "size": {
+        "type": "number",
+        "title": "字号",
+        "min": 8,
+        "max": 240,
+        "default": 58,
+        "unit": "px",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.5
+        },
+        "description": "按 1080p 画面计算，其他画幅等比缩放。"
+      },
+      "font": {
+        "type": "string",
+        "title": "字体名",
+        "default": "PingFangSC-Semibold",
+        "description": "填写字体的 PostScript 名称。"
+      },
+      "color": {
+        "type": "string",
+        "title": "文字颜色",
+        "default": "#FFFFFF",
+        "description": "按 #RRGGBB 填写，如 #FFFFFF。",
+        "display": {
+          "style": "color"
+        }
+      },
+      "stroke": {
+        "type": "number",
+        "title": "描边宽度",
+        "min": 0,
+        "max": 30,
+        "default": 0,
+        "unit": "px",
+        "description": "按 1080p 画面计算。",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.1
+        }
+      },
+      "strokeColor": {
+        "type": "string",
+        "title": "描边颜色",
+        "default": "#101218",
+        "display": {
+          "style": "color"
+        }
+      },
+      "fill": {
+        "type": "string",
+        "title": "逐字变色",
+        "enum": [
+          "off",
+          "word"
+        ],
+        "labels": {
+          "off": "不用",
+          "word": "跟着声音变"
+        },
+        "default": "off",
+        "description": "识别或对齐过的句子按每个字的时间变色，其他句子匀速变色。"
+      },
+      "fillColor": {
+        "type": "string",
+        "title": "唱到的颜色",
+        "default": "#FFC94A",
+        "display": {
+          "style": "color"
+        }
+      },
+      "box": {
+        "type": "number",
+        "title": "底色不透明度",
+        "min": 0,
+        "max": 1,
+        "default": 0.72,
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.005
+        }
+      },
+      "boxColor": {
+        "type": "string",
+        "title": "底色",
+        "default": "#000000",
+        "description": "按 #RRGGBB 填写，如 #10152E。",
+        "display": {
+          "style": "color"
+        }
+      },
+      "align": {
+        "type": "string",
+        "title": "对齐",
+        "enum": [
+          "左",
+          "中",
+          "右"
+        ],
+        "default": "中"
+      },
+      "bottom": {
+        "type": "number",
+        "title": "底边留白",
+        "min": 0,
+        "max": 0.9,
+        "default": 0.1,
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.005
+        }
+      },
+      "suggestions": {
+        "type": "array",
+        "identity": true,
+        "label": "text",
+        "title": "待复核建议",
+        "maxItems": 2048,
+        "items": {
+          "type": "object",
+          "fields": {
+            "cue": {
+              "type": "local",
+              "target": "/cues",
+              "required": true,
+              "title": "对应原句"
+            },
+            "start": {
+              "type": "number",
+              "title": "建议开始",
+              "min": 0,
+              "max": 360000,
+              "unit": "s",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.01
+              }
+            },
+            "end": {
+              "type": "number",
+              "title": "建议结束",
+              "min": 0,
+              "max": 360000,
+              "default": 1,
+              "unit": "s",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.01
+              }
+            },
+            "text": {
+              "type": "string",
+              "title": "分析时的原文"
+            },
+            "oldStart": {
+              "type": "number",
+              "title": "原开始",
+              "unit": "s",
+              "display": {
+                "decimals": 3,
+                "plus": true,
+                "sensitivity": 0.01
+              }
+            },
+            "oldEnd": {
+              "type": "number",
+              "title": "原结束",
+              "unit": "s",
+              "display": {
+                "decimals": 3,
+                "plus": true,
+                "sensitivity": 0.01
+              }
+            }
+          }
+        }
+      },
+      "srt": {
+        "type": "asset",
+        "title": "导出 SRT"
+      }
+    }
+  },
+  "actions": {
+    "recognize": {
+      "title": "识别录音生成字幕",
+      "description": "听写上方的校对音频，替换现有字幕。结果先预览，采纳后才生效。",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {
+          "language": {
+            "type": "string",
+            "title": "语言",
+            "enum": [
+              "auto",
+              "zh",
+              "en",
+              "ja"
+            ],
+            "labels": {
+              "auto": "自动",
+              "zh": "中文",
+              "en": "英文",
+              "ja": "日文"
+            },
+            "default": "auto"
+          },
+          "sung": {
+            "type": "boolean",
+            "title": "是演唱",
+            "description": "歌声和有伴奏的录音请打开。"
+          },
+          "width": {
+            "type": "integer",
+            "title": "每行最多",
+            "min": 6,
+            "max": 60,
+            "default": 18,
+            "unit": "字"
+          },
+          "tidy": {
+            "type": "boolean",
+            "title": "去掉句末标点",
+            "default": true
+          },
+          "start": {
+            "type": "number",
+            "title": "从第几秒",
+            "min": 0,
+            "max": 360000,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          },
+          "end": {
+            "type": "number",
+            "title": "到第几秒",
+            "min": 0,
+            "max": 360000,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            },
+            "description": "填 0 表示一直到声音结束。"
+          }
+        }
+      }
+    },
+    "follow": {
+      "title": "让文稿对上声音",
+      "description": "保留文稿原文，只改时间。留空就用现有字幕，也可以在这里贴上新文稿，一行一句。",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {
+          "text": {
+            "type": "string",
+            "title": "文稿",
+            "display": {
+              "lines": 8
+            }
+          },
+          "language": {
+            "type": "string",
+            "title": "语言",
+            "enum": [
+              "auto",
+              "zh",
+              "en",
+              "ja"
+            ],
+            "labels": {
+              "auto": "自动",
+              "zh": "中文",
+              "en": "英文",
+              "ja": "日文"
+            },
+            "default": "auto"
+          },
+          "sung": {
+            "type": "boolean",
+            "title": "是演唱",
+            "description": "歌声和有伴奏的录音请打开。"
+          },
+          "start": {
+            "type": "number",
+            "title": "从第几秒",
+            "min": 0,
+            "max": 360000,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          },
+          "end": {
+            "type": "number",
+            "title": "到第几秒",
+            "min": 0,
+            "max": 360000,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            },
+            "description": "填 0 表示一直到声音结束。"
+          }
+        }
+      }
+    },
+    "script": {
+      "title": "从文稿重排 · 每行一句",
+      "args": {
+        "type": "object",
+        "fields": {
+          "text": {
+            "type": "string",
+            "title": "文稿",
+            "display": {
+              "lines": 6
+            }
+          },
+          "start": {
+            "type": "number",
+            "title": "开始秒",
+            "min": 0,
+            "max": 360000,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          },
+          "end": {
+            "type": "number",
+            "title": "结束秒",
+            "min": 0,
+            "max": 360000,
+            "default": 10,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      }
+    },
+    "split": {
+      "title": "在指定秒和字后拆句",
+      "args": {
+        "type": "object",
+        "fields": {
+          "cue": {
+            "type": "local",
+            "target": "/cues",
+            "required": true,
+            "title": "要拆的句子"
+          },
+          "at": {
+            "type": "number",
+            "title": "切点秒",
+            "min": 0,
+            "max": 360000,
+            "default": 1,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "title": "保留几个字",
+            "min": 1,
+            "max": 4096,
+            "default": 1
+          }
+        }
+      }
+    },
+    "merge": {
+      "title": "与下一句合并",
+      "args": {
+        "type": "object",
+        "fields": {
+          "cue": {
+            "type": "local",
+            "target": "/cues",
+            "required": true,
+            "title": "保留的句子"
+          }
+        }
+      }
+    },
+    "move": {
+      "title": "平移一句或一段",
+      "description": "整段按同一秒数平移，保留停顿和逐字时间。遇到相邻句或超出时间范围时整笔取消。",
+      "args": {
+        "type": "object",
+        "fields": {
+          "cue": {
+            "type": "local",
+            "target": "/cues",
+            "required": true,
+            "title": "首句"
+          },
+          "through": {
+            "type": "local",
+            "target": "/cues",
+            "title": "末句（留空仅首句）"
+          },
+          "delta": {
+            "type": "number",
+            "title": "偏移秒",
+            "min": -360000,
+            "max": 360000,
+            "default": 0.1,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "plus": true,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      }
+    },
+    "align": {
+      "title": "将首句对齐到指定秒",
+      "description": "整段移到首句从指定秒开始，保留句间停顿和逐字时间。末句留空只改一句。",
+      "args": {
+        "type": "object",
+        "fields": {
+          "cue": {
+            "type": "local",
+            "target": "/cues",
+            "required": true,
+            "title": "首句"
+          },
+          "through": {
+            "type": "local",
+            "target": "/cues",
+            "title": "末句（留空仅首句）"
+          },
+          "at": {
+            "type": "number",
+            "title": "首句开始",
+            "min": 0,
+            "max": 360000,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      }
+    },
+    "importSRT": {
+      "title": "用 SRT 素材替换时间轴",
+      "args": {
+        "type": "object",
+        "fields": {
+          "asset": {
+            "type": "asset",
+            "title": "UTF-8 SRT",
+            "required": true
+          }
+        }
+      }
+    },
+    "exportSRT": {
+      "title": "生成 SRT 素材",
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    },
+    "suggest": {
+      "title": "按波形分析时间",
+      "args": {
+        "type": "object",
+        "fields": {
+          "start": {
+            "type": "number",
+            "title": "音频开始秒",
+            "min": 0,
+            "max": 360000,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          },
+          "end": {
+            "type": "number",
+            "title": "音频结束秒",
+            "min": 0,
+            "max": 360000,
+            "default": 10,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          },
+          "threshold": {
+            "type": "number",
+            "title": "活动门限 dBFS",
+            "min": -80,
+            "max": 0,
+            "default": -34,
+            "unit": "dBFS",
+            "display": {
+              "decimals": 1,
+              "sensitivity": 0.25
+            }
+          }
+        }
+      }
+    },
+    "accept": {
+      "title": "采纳待复核建议",
+      "description": "只修改仍有建议的原句。原文或原时间变过，或采纳会造成重叠时，整次拒绝。",
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    },
+    "reject": {
+      "title": "丢弃建议时间",
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    },
+    "alignBeat": {
+      "title": "移动字幕对齐节拍",
+      "description": "移动指定段落。速度、拍号和首拍位置取自本次参数，独立于画面上的节拍尺。移动后只移除这些句子的建议。",
+      "args": {
+        "type": "object",
+        "fields": {
+          "cue": {
+            "type": "local",
+            "target": "/cues",
+            "required": true,
+            "title": "首句"
+          },
+          "through": {
+            "type": "local",
+            "target": "/cues",
+            "title": "末句（留空仅首句）"
+          },
+          "snapPoint": {
+            "type": "string",
+            "title": "对齐位置",
+            "enum": [
+              "start",
+              "end"
+            ],
+            "labels": {
+              "start": "首句开始",
+              "end": "末句结束"
+            },
+            "default": "start"
+          },
+          "bar": {
+            "type": "integer",
+            "title": "第几小节",
+            "min": -1200000,
+            "max": 1200000,
+            "default": 1
+          },
+          "beat": {
+            "type": "number",
+            "title": "小节内第几拍",
+            "min": 1,
+            "max": 33,
+            "default": 1,
+            "description": "从 1 开始。2.5 表示第 2 拍与第 3 拍正中。",
+            "display": {
+              "decimals": 4,
+              "sensitivity": 0.01
+            }
+          },
+          "bpm": {
+            "type": "number",
+            "title": "速度",
+            "min": 20,
+            "max": 400,
+            "default": 120,
+            "unit": "BPM",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.1
+            }
+          },
+          "origin": {
+            "type": "number",
+            "title": "首拍位置",
+            "min": -86400,
+            "max": 86400,
+            "default": 0,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.001
+            }
+          },
+          "beatsPerBar": {
+            "type": "integer",
+            "title": "每小节拍数",
+            "min": 1,
+            "max": 32,
+            "default": 4
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/audio"
+      },
+      {
+        "kind": "row",
+        "children": [
+          {
+            "kind": "action",
+            "name": "recognize"
+          },
+          {
+            "kind": "action",
+            "name": "follow"
+          }
+        ]
+      },
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 190
+      },
+      {
+        "kind": "group",
+        "title": "字幕校对",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/cues"
+          },
+          {
+            "kind": "field",
+            "path": "/cues/@/text"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/cues/@/start"
+              },
+              {
+                "kind": "field",
+                "path": "/cues/@/end"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/cues/@/unsure"
+          },
+          {
+            "kind": "group",
+            "title": "拆分、合并与平移",
+            "children": [
+              {
+                "kind": "action",
+                "name": "split"
+              },
+              {
+                "kind": "action",
+                "name": "merge"
+              },
+              {
+                "kind": "action",
+                "name": "move"
+              },
+              {
+                "kind": "action",
+                "name": "align"
+              },
+              {
+                "kind": "action",
+                "name": "alignBeat"
+              }
+            ],
+            "collapsed": true
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "逐字时间",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/cues/@/words"
+          },
+          {
+            "kind": "field",
+            "path": "/cues/@/words/@/text"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/cues/@/words/@/start"
+              },
+              {
+                "kind": "field",
+                "path": "/cues/@/words/@/end"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "样式与位置",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/font"
+          },
+          {
+            "kind": "field",
+            "path": "/size"
+          },
+          {
+            "kind": "field",
+            "path": "/color"
+          },
+          {
+            "kind": "field",
+            "path": "/stroke",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/strokeColor"
+          },
+          {
+            "kind": "field",
+            "path": "/fill",
+            "control": "segments"
+          },
+          {
+            "kind": "field",
+            "path": "/fillColor",
+            "when": {
+              "path": "/fill",
+              "is": [
+                "word"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/align",
+            "control": "segments"
+          },
+          {
+            "kind": "field",
+            "path": "/bottom",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/boxColor"
+          },
+          {
+            "kind": "field",
+            "path": "/box",
+            "control": "slider"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "对齐建议",
+        "children": [
+          {
+            "kind": "action",
+            "name": "suggest"
+          },
+          {
+            "kind": "list",
+            "path": "/suggestions"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/suggestions/@/start"
+              },
+              {
+                "kind": "field",
+                "path": "/suggestions/@/end"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "action",
+                "name": "accept"
+              },
+              {
+                "kind": "action",
+                "name": "reject"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "文稿与 SRT",
+        "children": [
+          {
+            "kind": "action",
+            "name": "script"
+          },
+          {
+            "kind": "action",
+            "name": "importSRT"
+          },
+          {
+            "kind": "action",
+            "name": "exportSRT"
+          },
+          {
+            "kind": "field",
+            "path": "/srt"
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

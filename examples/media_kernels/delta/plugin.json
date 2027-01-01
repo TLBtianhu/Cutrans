@@ -1,0 +1,15 @@
+{
+  "abi":46,
+  "name":"delta.estuary",
+  "title":"潮沟等深图",
+  "formats":{"delta.chart":{"present": "image", "request": {"type": "object", "fields": {
+    "t": {"type":"number","default":0,"unit":"s"},
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection":"delta.chart",
+  "schema":{"type":"object","fields":{
+    "tide":{"type":"number","title":"初始潮角","min":0,"max":6.3,"unit":"rad"},
+    "note":{"type":"string","title":"测站笔记","default":"西岸"}
+  }}
+}

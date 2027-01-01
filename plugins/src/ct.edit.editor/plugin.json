@@ -1,0 +1,270 @@
+{
+  "abi": 46,
+  "name": "ct.edit.editor",
+  "title": "多轨剪辑编辑器",
+  "description": "点轨名选轨，用选择、分割或移动工具处理片段。临时屏蔽只影响本视图，轨道属性中的停用会改变作品输出。",
+  "icon": "cut",
+  "requires": [
+    "ct.edit",
+    "ct.timeline",
+    "ct.curve"
+  ],
+  "link": [
+    "ct.curve"
+  ],
+  "frameworks": [
+    "CoreFoundation",
+    "CoreGraphics",
+    "CoreText"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.edit",
+      "title": "多轨剪辑",
+      "as": "av",
+      "pointer": true,
+      "focus": "track",
+      "schema": {
+        "type": "object",
+        "fields": {
+          "tool": {
+            "type": "string",
+            "title": "剪辑工具",
+            "enum": [
+              "分割",
+              "移动",
+              "选择"
+            ],
+            "default": "分割",
+            "description": "选择工具只改当前视图。移动工具可点选或拖动。分割工具点片段就切开。"
+          },
+          "track": {
+            "type": "local",
+            "target": "/tracks",
+            "title": "选中轨道"
+          },
+          "clip": {
+            "type": "local",
+            "target": "/tracks/{track}/clips",
+            "title": "选中片段"
+          },
+          "hidden": {
+            "type": "local",
+            "target": "/tracks",
+            "title": "临时屏蔽",
+            "description": "仅在本视图隐藏这条轨道的片段和画面，同时静音。清空选择即可恢复，不影响作品输出。"
+          },
+          "showBeats": {
+            "type": "boolean",
+            "title": "显示节拍",
+            "default": false
+          },
+          "snapBeats": {
+            "type": "boolean",
+            "title": "吸附节拍",
+            "default": false,
+            "description": "分割时切点吸附，移动时按选定位置吸附。单击移动工具下的片段会保持原位。"
+          },
+          "bpm": {
+            "type": "number",
+            "title": "速度",
+            "min": 20,
+            "max": 400,
+            "default": 120,
+            "unit": "BPM",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.1
+            }
+          },
+          "origin": {
+            "type": "number",
+            "title": "首拍位置",
+            "min": -86400,
+            "max": 86400,
+            "default": 0,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.001
+            }
+          },
+          "beatsPerBar": {
+            "type": "integer",
+            "title": "每小节拍数",
+            "min": 1,
+            "max": 32,
+            "default": 4
+          },
+          "division": {
+            "type": "integer",
+            "title": "每拍等分",
+            "min": 1,
+            "max": 16,
+            "default": 1
+          },
+          "snapPoint": {
+            "type": "string",
+            "title": "对齐位置",
+            "enum": [
+              "start",
+              "end",
+              "enterEnd",
+              "leaveStart",
+              "soundInEnd",
+              "soundOutStart"
+            ],
+            "labels": {
+              "start": "片头",
+              "end": "片尾",
+              "enterEnd": "入场结束",
+              "leaveStart": "出场开始",
+              "soundInEnd": "淡入结束",
+              "soundOutStart": "淡出开始"
+            },
+            "default": "start",
+            "description": "移动整个片段。转场和声音淡变须已启用，时长不超过片长。"
+          }
+        }
+      },
+      "primary": true,
+      "tools": [
+        "tool",
+        "showBeats",
+        "snapBeats",
+        "snapPoint",
+        "hidden"
+      ],
+      "bindings": {
+        "range": {
+          "type": "ct.timeline/range",
+          "instance": "timeline"
+        }
+      },
+      "presentation": {
+        "ruler": "self",
+        "monitor": true
+      }
+    },
+    "timeline": {
+      "target": "ct.edit",
+      "title": "剪辑时间线",
+      "as": "image",
+      "pointer": true,
+      "focus": "track",
+      "schema": {
+        "type": "object",
+        "fields": {
+          "tool": {
+            "type": "string",
+            "title": "剪辑工具",
+            "enum": [
+              "分割",
+              "移动",
+              "选择"
+            ],
+            "default": "分割",
+            "description": "选择工具只改当前视图。移动工具可点选或拖动。分割工具点片段就切开。"
+          },
+          "track": {
+            "type": "local",
+            "target": "/tracks",
+            "title": "选中轨道"
+          },
+          "clip": {
+            "type": "local",
+            "target": "/tracks/{track}/clips",
+            "title": "选中片段"
+          },
+          "showBeats": {
+            "type": "boolean",
+            "title": "显示节拍",
+            "default": false
+          },
+          "snapBeats": {
+            "type": "boolean",
+            "title": "吸附节拍",
+            "default": false,
+            "description": "分割时切点吸附，移动时按选定位置吸附。单击移动工具下的片段会保持原位。"
+          },
+          "bpm": {
+            "type": "number",
+            "title": "速度",
+            "min": 20,
+            "max": 400,
+            "default": 120,
+            "unit": "BPM",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.1
+            }
+          },
+          "origin": {
+            "type": "number",
+            "title": "首拍位置",
+            "min": -86400,
+            "max": 86400,
+            "default": 0,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.001
+            }
+          },
+          "beatsPerBar": {
+            "type": "integer",
+            "title": "每小节拍数",
+            "min": 1,
+            "max": 32,
+            "default": 4
+          },
+          "division": {
+            "type": "integer",
+            "title": "每拍等分",
+            "min": 1,
+            "max": 16,
+            "default": 1
+          },
+          "snapPoint": {
+            "type": "string",
+            "title": "对齐位置",
+            "enum": [
+              "start",
+              "end",
+              "enterEnd",
+              "leaveStart",
+              "soundInEnd",
+              "soundOutStart"
+            ],
+            "labels": {
+              "start": "片头",
+              "end": "片尾",
+              "enterEnd": "入场结束",
+              "leaveStart": "出场开始",
+              "soundInEnd": "淡入结束",
+              "soundOutStart": "淡出开始"
+            },
+            "default": "start",
+            "description": "移动整个片段。转场和声音淡变须已启用，时长不超过片长。"
+          }
+        }
+      },
+      "tools": [
+        "tool",
+        "showBeats",
+        "snapBeats",
+        "snapPoint"
+      ],
+      "bindings": {
+        "range": {
+          "type": "ct.timeline/range",
+          "instance": "timeline"
+        }
+      },
+      "presentation": {
+        "ruler": "self"
+      },
+      "slot": "timeline"
+    }
+  }
+}

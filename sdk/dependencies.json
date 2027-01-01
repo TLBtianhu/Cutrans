@@ -1,0 +1,8 @@
+{
+  "ct.timeline": ["plugin.json"],
+  "ct.media": ["plugin.json"],
+  "ct.processor": ["plugin.json"],
+  "ct.layers": ["plugin.json", "plugin.zig"],
+  "ct.multitrack": ["plugin.json", "plugin.zig"],
+  "ct.curve": ["plugin.json", "plugin.zig"]
+}

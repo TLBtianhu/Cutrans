@@ -1,0 +1,105 @@
+{
+  "abi": 46,
+  "name": "demo.rows",
+  "title": "调平刻度",
+  "formats": {
+    "demo.total": {
+      "present": "value",
+      "collections": {
+        "rows": {
+          "title": "刻度"
+        }
+      }
+    }
+  },
+  "projection": "demo.total",
+  "publish": {
+    "rows": {
+      "path": "/rows"
+    }
+  },
+  "schema": {
+    "type": "object",
+    "fields": {
+      "factor": {
+        "type": "number",
+        "title": "复制倍率",
+        "min": 0,
+        "max": 1,
+        "default": 0.5
+      },
+      "rows": {
+        "type": "array",
+        "title": "刻度",
+        "identity": true,
+        "label": "name",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "名称"
+            },
+            "level": {
+              "type": "number",
+              "title": "读数",
+              "min": 0,
+              "max": 1
+            }
+          }
+        },
+        "default": [
+          {
+            "$id": "a",
+            "name": "左",
+            "level": 0.8
+          },
+          {
+            "$id": "b",
+            "name": "右",
+            "level": 0.1
+          }
+        ]
+      }
+    }
+  },
+  "actions": {
+    "copy": {
+      "title": "按倍率复制",
+      "args": {
+        "type": "object",
+        "fields": {
+          "source": {
+            "type": "local",
+            "target": "/rows",
+            "title": "从",
+            "required": true
+          },
+          "destination": {
+            "type": "local",
+            "target": "/rows",
+            "title": "到",
+            "required": true
+          }
+        }
+      }
+    }
+  },
+  "editors": {
+    "main": {
+      "target": "demo.rows",
+      "title": "调平刻度",
+      "as": "image",
+      "schema": {
+        "type": "object",
+        "fields": {
+          "selected": {
+            "type": "local",
+            "target": "/rows",
+            "title": "高亮刻度"
+          }
+        }
+      }
+    }
+  }
+}

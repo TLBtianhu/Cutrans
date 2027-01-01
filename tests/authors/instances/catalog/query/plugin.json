@@ -1,0 +1,26 @@
+{
+  "abi": 46,
+  "name": "field.changes",
+  "title": "状态转移统计",
+  "requires": ["field.codebook"],
+  "formats": {
+    "field.count": {
+      "present": "value",
+      "request": {
+        "type": "object",
+        "fields": {
+          "source": {"type":"integer", "min":0, "max":255, "default":11},
+          "target": {"type":"integer", "min":0, "max":255, "default":29}
+        }
+      }
+    }
+  },
+  "projection": "field.count",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "station": {"type":"resource", "format":"field.byteCodes", "title":"测站码表"},
+      "samples": {"type":"asset", "title":"观测序列"}
+    }
+  }
+}

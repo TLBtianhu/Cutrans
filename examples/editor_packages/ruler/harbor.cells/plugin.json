@@ -1,0 +1,32 @@
+{
+  "abi": 46,
+  "name": "harbor.cells",
+  "title": "雾港灯标采样",
+  "requires": ["harbor.beacon", "harbor.range"],
+  "editors": {
+    "levels": {
+      "target": "harbor.beacon",
+      "title": "峰值亮度",
+      "pointer": true,
+      "as": "image",
+      "bindings": {"window": {"type": "harbor.range/sweep", "instance": "watch"}},
+      "presentation": {"ruler": "external"},
+      "schema": {
+        "type": "object",
+        "fields": {"dense": {"type": "boolean", "title": "加密采样", "default": false}}
+      }
+    },
+    "wide": {
+      "target": "harbor.beacon",
+      "title": "独立概览",
+      "pointer": true,
+      "as": "image",
+      "bindings": {"window": {"type": "harbor.range/sweep", "instance": "overview"}},
+      "presentation": {"ruler": "external"},
+      "schema": {
+        "type": "object",
+        "fields": {"dense": {"type": "boolean", "title": "加密采样", "default": false}}
+      }
+    }
+  }
+}

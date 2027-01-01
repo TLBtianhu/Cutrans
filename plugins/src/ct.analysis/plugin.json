@@ -1,0 +1,599 @@
+{
+  "abi": 46,
+  "name": "ct.analysis",
+  "title": "音频分析",
+  "description": "量出速度、调、和弦、旋律和响度。旋律直接就是乐谱，可以交给钢琴卷帘、乐器或歌声。旋律只认一次一个音的声音。",
+  "icon": "sound",
+  "requires": [
+    "ct.media",
+    "ct.listen",
+    "ct.score.sheet"
+  ],
+  "projection": "ct.score.sheet",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "ref",
+        "locate": "identity",
+        "format": "ct.audio",
+        "title": "声音"
+      },
+      "start": {
+        "type": "number",
+        "title": "从第几秒",
+        "min": 0,
+        "max": 360000,
+        "default": 0,
+        "display": {
+          "decimals": 3,
+          "sensitivity": 0.01
+        },
+        "unit": "s"
+      },
+      "end": {
+        "type": "number",
+        "title": "到第几秒",
+        "min": 0,
+        "max": 360000,
+        "default": 0,
+        "display": {
+          "decimals": 3,
+          "sensitivity": 0.01
+        },
+        "unit": "s",
+        "description": "填 0 一直到声音结束，一次最多半小时。"
+      },
+      "low": {
+        "type": "number",
+        "title": "最低音",
+        "min": 40,
+        "max": 400,
+        "default": 64,
+        "display": {
+          "decimals": 0,
+          "sensitivity": 1,
+          "scale": "log"
+        },
+        "unit": "Hz"
+      },
+      "high": {
+        "type": "number",
+        "title": "最高音",
+        "min": 120,
+        "max": 2200,
+        "default": 1200,
+        "display": {
+          "decimals": 0,
+          "sensitivity": 1,
+          "scale": "log"
+        },
+        "unit": "Hz"
+      },
+      "gate": {
+        "type": "number",
+        "title": "静音门限",
+        "min": -90,
+        "max": -12,
+        "default": -54,
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.5
+        },
+        "unit": "dB"
+      },
+      "shortest": {
+        "type": "number",
+        "title": "最短的音",
+        "min": 15,
+        "max": 450,
+        "default": 58,
+        "display": {
+          "decimals": 0,
+          "sensitivity": 1
+        },
+        "unit": "ms"
+      },
+      "sure": {
+        "type": "number",
+        "title": "把握程度",
+        "min": 0.5,
+        "max": 0.99,
+        "default": 0.62,
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.005
+        },
+        "description": "越高越挑剔，杂音少，但可能漏音。"
+      },
+      "slow": {
+        "type": "number",
+        "title": "最慢",
+        "min": 36,
+        "max": 180,
+        "default": 75,
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.5
+        },
+        "unit": "BPM"
+      },
+      "fast": {
+        "type": "number",
+        "title": "最快",
+        "min": 75,
+        "max": 320,
+        "default": 200,
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.5
+        },
+        "unit": "BPM"
+      },
+      "bpm": {
+        "type": "number",
+        "title": "速度",
+        "min": 20,
+        "max": 400,
+        "default": 120,
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.05
+        },
+        "unit": "BPM"
+      },
+      "first": {
+        "type": "number",
+        "title": "第一拍",
+        "min": 0,
+        "max": 360000,
+        "default": 0,
+        "display": {
+          "decimals": 3,
+          "sensitivity": 0.01
+        },
+        "unit": "s"
+      },
+      "snap": {
+        "type": "integer",
+        "title": "对齐到",
+        "min": 0,
+        "max": 16,
+        "default": 0,
+        "description": "每拍分几格，填 0 保留原来的时间。"
+      },
+      "transpose": {
+        "type": "integer",
+        "title": "移调",
+        "min": -48,
+        "max": 48,
+        "default": 0,
+        "unit": "半音"
+      },
+      "overview": {
+        "type": "asset",
+        "title": "测量曲线"
+      },
+      "begin": {
+        "type": "number",
+        "title": "测量起点",
+        "min": 0,
+        "max": 360000,
+        "default": 0,
+        "display": {
+          "decimals": 3,
+          "sensitivity": 0.01
+        },
+        "unit": "s"
+      },
+      "key": {
+        "type": "integer",
+        "title": "调",
+        "min": -1,
+        "max": 23,
+        "default": -1,
+        "description": "0 到 11 是 C 到 B 大调，12 到 23 是小调，-1 是没听出来。"
+      },
+      "steady": {
+        "type": "number",
+        "title": "节拍把握",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "loudness": {
+        "type": "number",
+        "title": "整体响度",
+        "min": -120,
+        "max": 20,
+        "default": -120,
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.01
+        },
+        "unit": "LUFS"
+      },
+      "peak": {
+        "type": "number",
+        "title": "真峰值",
+        "min": -120,
+        "max": 20,
+        "default": -120,
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.01
+        },
+        "unit": "dBTP"
+      },
+      "notes": {
+        "type": "array",
+        "identity": true,
+        "maxItems": 65536,
+        "title": "听到的音",
+        "summary": [
+          "start",
+          "pitch"
+        ],
+        "items": {
+          "type": "object",
+          "fields": {
+            "start": {
+              "type": "number",
+              "title": "起点",
+              "min": 0,
+              "max": 360000,
+              "default": 0,
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.01
+              },
+              "unit": "s"
+            },
+            "duration": {
+              "type": "number",
+              "title": "时长",
+              "min": 0.001,
+              "max": 3600,
+              "default": 0.5,
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.01
+              },
+              "unit": "s"
+            },
+            "pitch": {
+              "type": "number",
+              "title": "音高 MIDI",
+              "min": 0,
+              "max": 127,
+              "default": 60,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.1
+              }
+            },
+            "strength": {
+              "type": "number",
+              "title": "力度",
+              "min": 0,
+              "max": 1,
+              "default": 0.75,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            }
+          }
+        }
+      },
+      "chords": {
+        "type": "array",
+        "maxItems": 65536,
+        "title": "和弦",
+        "items": {
+          "type": "object",
+          "fields": {
+            "start": {
+              "type": "number",
+              "title": "起点",
+              "min": 0,
+              "max": 360000,
+              "default": 0,
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.01
+              },
+              "unit": "s"
+            },
+            "duration": {
+              "type": "number",
+              "title": "时长",
+              "min": 0.001,
+              "max": 3600,
+              "default": 0.5,
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.01
+              },
+              "unit": "s"
+            },
+            "chord": {
+              "type": "integer",
+              "title": "和弦",
+              "min": 0,
+              "max": 23,
+              "default": 0,
+              "description": "0 到 11 是 C 到 B 大三和弦，12 到 23 是小三和弦。"
+            }
+          }
+        },
+        "identity": true,
+        "summary": [
+          "start",
+          "chord"
+        ]
+      }
+    }
+  },
+  "actions": {
+    "measure": {
+      "title": "开始分析",
+      "description": "在后台听一遍，完成后采纳。",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    },
+    "half": {
+      "title": "速度减半",
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    },
+    "double": {
+      "title": "速度加倍",
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/source"
+      },
+      {
+        "kind": "row",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/start"
+          },
+          {
+            "kind": "field",
+            "path": "/end"
+          }
+        ]
+      },
+      {
+        "kind": "action",
+        "name": "measure"
+      },
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 280
+      },
+      {
+        "kind": "group",
+        "title": "速度",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/bpm"
+              },
+              {
+                "kind": "field",
+                "path": "/first"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "action",
+                "name": "half"
+              },
+              {
+                "kind": "action",
+                "name": "double"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "写成乐谱",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/snap"
+              },
+              {
+                "kind": "field",
+                "path": "/transpose"
+              }
+            ]
+          },
+          {
+            "kind": "list",
+            "path": "/notes"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/start"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/duration"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/pitch"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/strength"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "怎么听",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/low",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/high",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/gate",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/shortest"
+              },
+              {
+                "kind": "field",
+                "path": "/sure"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/slow"
+              },
+              {
+                "kind": "field",
+                "path": "/fast"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "测量结果",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/loudness"
+              },
+              {
+                "kind": "field",
+                "path": "/peak"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/key"
+              },
+              {
+                "kind": "field",
+                "path": "/steady"
+              }
+            ]
+          },
+          {
+            "kind": "list",
+            "path": "/chords"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chords/@/start"
+              },
+              {
+                "kind": "field",
+                "path": "/chords/@/duration"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/chords/@/chord"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/overview"
+              },
+              {
+                "kind": "field",
+                "path": "/begin"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,260 @@
+{
+  "abi": 46,
+  "name": "ct.wavefx",
+  "title": "均衡与声场",
+  "description": "调整均衡和声场，下游始终收到处理后的音频。",
+  "icon": "effect",
+  "requires": [
+    "ct.media",
+    "ct.wavefx.eq",
+    "ct.wavefx.width"
+  ],
+  "link": [
+    "ct.wavefx.eq",
+    "ct.wavefx.width"
+  ],
+  "projection": "ct.audio",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "ref",
+        "locate": "identity",
+        "format": "ct.audio",
+        "title": "音频输入"
+      },
+      "lowDb": {
+        "type": "number",
+        "title": "低频",
+        "min": -24,
+        "max": 24,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "plus": true,
+          "sensitivity": 0.25
+        }
+      },
+      "midDb": {
+        "type": "number",
+        "title": "中频",
+        "min": -24,
+        "max": 24,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "plus": true,
+          "sensitivity": 0.25
+        }
+      },
+      "highDb": {
+        "type": "number",
+        "title": "高频",
+        "min": -24,
+        "max": 24,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "plus": true,
+          "sensitivity": 0.25
+        }
+      },
+      "width": {
+        "type": "number",
+        "title": "立体声宽度",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "unit": "×",
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "accepted": {
+        "type": "object",
+        "title": "已采纳设置",
+        "fields": {
+          "lowDb": {
+            "type": "number",
+            "title": "已存低频",
+            "min": -24,
+            "max": 24,
+            "unit": "dB",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "midDb": {
+            "type": "number",
+            "title": "已存中频",
+            "min": -24,
+            "max": 24,
+            "unit": "dB",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "highDb": {
+            "type": "number",
+            "title": "已存高频",
+            "min": -24,
+            "max": 24,
+            "unit": "dB",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "width": {
+            "type": "number",
+            "title": "立体声宽度",
+            "min": 0,
+            "max": 2,
+            "default": 1,
+            "unit": "×",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      }
+    }
+  },
+  "actions": {
+    "accept": {
+      "title": "采纳当前参数",
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    },
+    "restore": {
+      "title": "恢复已采纳",
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    },
+    "audition": {
+      "title": "试做一组新参数",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {
+          "lowDb": {
+            "type": "number",
+            "title": "低频",
+            "min": -24,
+            "max": 24,
+            "unit": "dB",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "midDb": {
+            "type": "number",
+            "title": "中频",
+            "min": -24,
+            "max": 24,
+            "unit": "dB",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "highDb": {
+            "type": "number",
+            "title": "高频",
+            "min": -24,
+            "max": 24,
+            "unit": "dB",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "width": {
+            "type": "number",
+            "title": "左右宽度",
+            "min": 0,
+            "max": 2,
+            "default": 1,
+            "unit": "×",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/source"
+      },
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 98
+      },
+      {
+        "kind": "group",
+        "title": "三段均衡",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/lowDb",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/midDb",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/highDb",
+            "control": "slider"
+          }
+        ]
+      },
+      {
+        "kind": "field",
+        "path": "/width",
+        "control": "slider"
+      },
+      {
+        "kind": "row",
+        "children": [
+          {
+            "kind": "action",
+            "name": "accept"
+          },
+          {
+            "kind": "action",
+            "name": "restore"
+          }
+        ]
+      },
+      {
+        "kind": "action",
+        "name": "audition"
+      }
+    ]
+  }
+}

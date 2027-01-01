@@ -1,0 +1,7 @@
+{
+  "abi": 46,
+  "name": "carry.gui",
+  "title": "夜渡工作台",
+  "services": ["gui"],
+  "uses": ["schema", "canvas"]
+}

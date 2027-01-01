@@ -1,0 +1,13 @@
+{
+  "abi":46, "name":"pass.sky", "title":"日落天幕",
+  "formats":{"pass.frame":{"present": "image", "request": {"type": "object", "fields": {
+    "t": {"type":"number","default":0,"unit":"s"},
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection":"pass.frame",
+  "schema":{"type":"object","fields":{
+    "sun":{"title":"太阳横坐标","type":"number","min":0,"max":1,"default":0.62},
+    "radius":{"title":"太阳半径","type":"number","min":0.04,"max":0.28,"default":0.15}
+  }}
+}

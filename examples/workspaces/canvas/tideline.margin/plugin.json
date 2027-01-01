@@ -1,0 +1,7 @@
+{
+  "abi": 46,
+  "name": "tideline.margin",
+  "title": "左上取景",
+  "description": "等比取景，右侧和底部留出较大的空白。",
+  "services": ["canvas"]
+}

@@ -1,0 +1,10 @@
+{
+  "abi": 46,
+  "name": "field.maps",
+  "title": "两组观测码",
+  "requires": ["field.codebook"],
+  "exports": {
+    "north": {"title":"测站", "format":"field.byteCodes", "path":"north", "description":"北站，正序编码"},
+    "south": {"title":"测站", "format":"field.byteCodes", "path":"south", "description":"南站，倒序编码"}
+  }
+}

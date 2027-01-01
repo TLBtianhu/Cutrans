@@ -1,0 +1,1156 @@
+{
+  "abi": 46,
+  "name": "ct.mixer",
+  "title": "多轨混音台",
+  "description": "多声道路由、空间定位、插入处理、编组与侧链、自动化及分轨导出",
+  "icon": "mixer",
+  "requires": [
+    "ct.media",
+    "ct.processor",
+    "ct.multitrack",
+    "ct.curve",
+    "ct.pan",
+    "ct.route",
+    "ct.duck"
+  ],
+  "frameworks": [
+    "CoreGraphics",
+    "CoreFoundation",
+    "CoreText"
+  ],
+  "projection": "ct.audio",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "channels": {
+        "type": "integer",
+        "title": "输出声道数",
+        "min": 1,
+        "max": 1024,
+        "default": 2
+      },
+      "masterDb": {
+        "type": "number",
+        "title": "主推子",
+        "min": -120,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "plus": true,
+          "sensitivity": 0.25
+        }
+      },
+      "stem": {
+        "type": "local",
+        "title": "输出组",
+        "target": "/groups",
+        "description": "选定后作品只输出该编组，绕过主推子。留空时输出主总线。此设置会影响下游与导出。"
+      },
+      "tracks": {
+        "type": "array",
+        "title": "输入轨道",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "轨名"
+            },
+            "source": {
+              "type": "ref",
+              "locate": "custom",
+              "format": [
+                "ct.audio",
+                "ct.multitrack"
+              ],
+              "required": true,
+              "title": "音频或分轨"
+            },
+            "member": {
+              "type": "member",
+              "source": "source",
+              "collection": "tracks",
+              "title": "来源音轨",
+              "description": "留空时重加来源的全组音轨。"
+            },
+            "inserts": {
+              "type": "array",
+              "title": "插入效果器",
+              "identity": true,
+              "maxItems": 256,
+              "items": {
+                "type": "object",
+                "fields": {
+                  "processor": {
+                    "type": "ref",
+                    "locate": "identity",
+                    "format": "ct.processor",
+                    "required": true,
+                    "title": "处理器"
+                  },
+                  "bypass": {
+                    "type": "boolean",
+                    "title": "旁通"
+                  },
+                  "sidechain": {
+                    "type": "ref",
+                    "locate": "identity",
+                    "format": "ct.audio",
+                    "title": "侧链"
+                  }
+                }
+              }
+            },
+            "input": {
+              "type": "integer",
+              "title": "输入声道",
+              "min": 0,
+              "max": 65536,
+              "default": 0,
+              "description": "0 为自动，1 起单取指定声道。"
+            },
+            "out": {
+              "type": "integer",
+              "title": "输出声道",
+              "min": 0,
+              "max": 1024,
+              "default": 0,
+              "description": "0 由空间位置分配，其余值指定输出声道。"
+            },
+            "group": {
+              "type": "local",
+              "title": "直达组",
+              "target": "/groups",
+              "description": "留空直达总线。"
+            },
+            "db": {
+              "type": "number",
+              "title": "增益",
+              "min": -120,
+              "max": 24,
+              "default": 0,
+              "unit": "dB",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "x": {
+              "type": "number",
+              "title": "左右 X",
+              "min": -1,
+              "max": 1,
+              "default": 0,
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              }
+            },
+            "y": {
+              "type": "number",
+              "title": "前后 Y",
+              "min": -1,
+              "max": 1,
+              "default": 0,
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              },
+              "description": "正值向前，负值向后。"
+            },
+            "z": {
+              "type": "number",
+              "title": "高度 Z",
+              "min": -1,
+              "max": 1,
+              "default": 0,
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              }
+            },
+            "mute": {
+              "type": "boolean",
+              "title": "输出静音",
+              "description": "在作品中关闭这条轨道及其发送，同时影响下游与导出。临时静音请点混音编辑器里的 M。"
+            },
+            "solo": {
+              "type": "boolean",
+              "title": "输出独奏",
+              "description": "启用后作品只保留勾选独奏的轨道，同时影响下游与导出。临时独听请点混音编辑器里的 S。"
+            },
+            "invert": {
+              "type": "boolean",
+              "title": "反相"
+            },
+            "keys": {
+              "type": "array",
+              "title": "自动化 · 按时间递增",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "t": {
+                    "type": "number",
+                    "title": "时间",
+                    "min": 0,
+                    "max": 86400000,
+                    "default": 0,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "db": {
+                    "type": "number",
+                    "title": "增益",
+                    "min": -120,
+                    "max": 24,
+                    "default": 0,
+                    "unit": "dB",
+                    "display": {
+                      "decimals": 1,
+                      "plus": true,
+                      "sensitivity": 0.25
+                    }
+                  },
+                  "x": {
+                    "type": "number",
+                    "title": "左右 X",
+                    "min": -1,
+                    "max": 1,
+                    "default": 0,
+                    "display": {
+                      "decimals": 2,
+                      "plus": true,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "y": {
+                    "type": "number",
+                    "title": "前后 Y",
+                    "min": -1,
+                    "max": 1,
+                    "default": 0,
+                    "display": {
+                      "decimals": 2,
+                      "plus": true,
+                      "sensitivity": 0.005
+                    },
+                    "description": "正值向前，负值向后。"
+                  },
+                  "z": {
+                    "type": "number",
+                    "title": "高度 Z",
+                    "min": -1,
+                    "max": 1,
+                    "default": 0,
+                    "display": {
+                      "decimals": 2,
+                      "plus": true,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "ease": {
+                    "type": "string",
+                    "title": "插值方式",
+                    "enum": [
+                      "linear",
+                      "hold",
+                      "in",
+                      "out",
+                      "smooth",
+                      "smoother"
+                    ],
+                    "labels": {
+                      "linear": "匀速",
+                      "hold": "保持",
+                      "in": "缓入",
+                      "out": "缓出",
+                      "smooth": "平滑",
+                      "smoother": "更平滑"
+                    },
+                    "default": "linear"
+                  },
+                  "target": {
+                    "type": "string",
+                    "title": "自动化参数",
+                    "enum": [
+                      "全部",
+                      "增益",
+                      "位置"
+                    ],
+                    "default": "全部"
+                  }
+                }
+              },
+              "maxItems": 65536,
+              "identity": true,
+              "summary": [
+                "t",
+                "db",
+                "target"
+              ]
+            },
+            "sends": {
+              "type": "array",
+              "title": "并行发送",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "group": {
+                    "type": "local",
+                    "title": "目标组",
+                    "target": "/groups",
+                    "description": "留空发送到总线。"
+                  },
+                  "pre": {
+                    "type": "boolean",
+                    "title": "推子前"
+                  },
+                  "db": {
+                    "type": "number",
+                    "title": "发送量",
+                    "min": -120,
+                    "max": 24,
+                    "default": 0,
+                    "unit": "dB",
+                    "display": {
+                      "decimals": 1,
+                      "plus": true,
+                      "sensitivity": 0.25
+                    }
+                  }
+                }
+              },
+              "maxItems": 256,
+              "identity": true,
+              "summary": [
+                "db"
+              ]
+            },
+            "sendOnly": {
+              "type": "boolean",
+              "title": "仅发送",
+              "description": "断开直达，只保留并行发送。"
+            },
+            "sidechain": {
+              "title": "侧链",
+              "type": "ref",
+              "locate": "identity",
+              "format": "ct.audio"
+            },
+            "depth": {
+              "title": "最大闪避比例",
+              "type": "number",
+              "min": 0,
+              "max": 1,
+              "default": 0.75,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.005
+              }
+            },
+            "threshold": {
+              "title": "闪避阈值",
+              "type": "number",
+              "min": 0,
+              "max": 0.99,
+              "default": 0.1,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.005
+              }
+            },
+            "attack": {
+              "title": "启动",
+              "type": "number",
+              "min": 0,
+              "max": 100,
+              "default": 5,
+              "unit": "ms",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.25
+              }
+            },
+            "release": {
+              "title": "释放",
+              "type": "number",
+              "min": 0,
+              "max": 1000,
+              "default": 120,
+              "unit": "ms",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.25
+              }
+            }
+          }
+        },
+        "maxItems": 65536,
+        "identity": true,
+        "label": "name"
+      },
+      "groups": {
+        "type": "array",
+        "title": "编组",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "组名"
+            },
+            "parent": {
+              "type": "local",
+              "title": "汇入组",
+              "target": "/groups",
+              "description": "留空汇入总线。"
+            },
+            "db": {
+              "type": "number",
+              "title": "增益",
+              "min": -120,
+              "max": 24,
+              "default": 0,
+              "unit": "dB",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "mute": {
+              "type": "boolean",
+              "title": "输出静音",
+              "description": "在作品中关闭该编组的输出及其发送，同时影响下游与导出。临时静音请点编组推子上的 M。"
+            },
+            "sidechain": {
+              "type": "local",
+              "title": "侧链",
+              "target": "/groups"
+            },
+            "threshold": {
+              "type": "number",
+              "title": "阈值",
+              "min": -120,
+              "max": 12,
+              "default": -18,
+              "unit": "dBFS",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "ratio": {
+              "type": "number",
+              "title": "压缩比",
+              "min": 1,
+              "max": 100,
+              "default": 4
+            },
+            "keys": {
+              "type": "array",
+              "title": "推子自动化",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "t": {
+                    "type": "number",
+                    "title": "时间",
+                    "min": 0,
+                    "max": 86400000,
+                    "default": 0,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "db": {
+                    "type": "number",
+                    "title": "增益",
+                    "min": -120,
+                    "max": 24,
+                    "default": 0,
+                    "unit": "dB",
+                    "display": {
+                      "decimals": 1,
+                      "plus": true,
+                      "sensitivity": 0.25
+                    }
+                  },
+                  "ease": {
+                    "type": "string",
+                    "title": "插值方式",
+                    "enum": [
+                      "linear",
+                      "hold",
+                      "in",
+                      "out",
+                      "smooth",
+                      "smoother"
+                    ],
+                    "labels": {
+                      "linear": "匀速",
+                      "hold": "保持",
+                      "in": "缓入",
+                      "out": "缓出",
+                      "smooth": "平滑",
+                      "smoother": "更平滑"
+                    },
+                    "default": "linear"
+                  }
+                }
+              },
+              "maxItems": 65536,
+              "identity": true,
+              "summary": [
+                "t",
+                "db"
+              ]
+            },
+            "sends": {
+              "type": "array",
+              "title": "并行发送",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "group": {
+                    "type": "local",
+                    "title": "目标组",
+                    "target": "/groups",
+                    "description": "留空发送到总线。"
+                  },
+                  "pre": {
+                    "type": "boolean",
+                    "title": "推子前"
+                  },
+                  "db": {
+                    "type": "number",
+                    "title": "发送量",
+                    "min": -120,
+                    "max": 24,
+                    "default": 0,
+                    "unit": "dB",
+                    "display": {
+                      "decimals": 1,
+                      "plus": true,
+                      "sensitivity": 0.25
+                    }
+                  }
+                }
+              },
+              "maxItems": 256,
+              "identity": true,
+              "summary": [
+                "db"
+              ]
+            },
+            "sendOnly": {
+              "type": "boolean",
+              "title": "仅发送",
+              "description": "断开直达，只保留并行发送。"
+            }
+          }
+        },
+        "maxItems": 256,
+        "identity": true,
+        "label": "name"
+      },
+      "speakers": {
+        "type": "array",
+        "title": "扬声器坐标",
+        "items": {
+          "type": "object",
+          "fields": {
+            "x": {
+              "type": "number",
+              "title": "左右 X",
+              "min": -1,
+              "max": 1,
+              "default": 0,
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              }
+            },
+            "y": {
+              "type": "number",
+              "title": "前后 Y",
+              "min": -1,
+              "max": 1,
+              "default": 0,
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              },
+              "description": "正值向前，负值向后。"
+            },
+            "z": {
+              "type": "number",
+              "title": "高度 Z",
+              "min": -1,
+              "max": 1,
+              "default": 0,
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              }
+            }
+          }
+        },
+        "maxItems": 1024,
+        "description": "留空按声道数量自动布局。"
+      },
+      "stems": {
+        "title": "分轨快照",
+        "type": "array",
+        "identity": true,
+        "label": "name",
+        "maxItems": 65536,
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "轨名"
+            },
+            "asset": {
+              "type": "asset",
+              "title": "WAV",
+              "required": true
+            }
+          }
+        }
+      }
+    }
+  },
+  "actions": {
+    "patchbay": {
+      "title": "按序直通多声道",
+      "args": {
+        "type": "object",
+        "fields": {
+          "source": {
+            "type": "ref",
+            "format": [
+              "ct.audio",
+              "ct.multitrack"
+            ],
+            "required": true,
+            "title": "音频或分轨合成"
+          },
+          "member": {
+            "type": "member",
+            "source": "source",
+            "collection": "tracks",
+            "title": "来源音轨（空为可重加的全组）"
+          },
+          "count": {
+            "type": "integer",
+            "title": "通道数",
+            "min": 1,
+            "max": 1024,
+            "default": 2
+          },
+          "firstIn": {
+            "type": "integer",
+            "title": "首输入",
+            "min": 1,
+            "max": 65536,
+            "default": 1
+          },
+          "firstOut": {
+            "type": "integer",
+            "title": "首输出",
+            "min": 1,
+            "max": 1024,
+            "default": 1
+          },
+          "group": {
+            "type": "local",
+            "title": "目标组（空为总线）",
+            "target": "/groups"
+          }
+        }
+      }
+    },
+    "stems": {
+      "title": "导出分轨 WAV",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {
+          "start": {
+            "title": "起点",
+            "type": "number",
+            "min": 0,
+            "max": 86400,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          },
+          "duration": {
+            "title": "时长",
+            "type": "number",
+            "min": 0.001,
+            "max": 120,
+            "default": 1,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          },
+          "rate": {
+            "title": "采样率",
+            "type": "integer",
+            "min": 8000,
+            "max": 96000,
+            "default": 48000,
+            "unit": "Hz"
+          }
+        }
+      }
+    }
+  },
+  "player": {
+    "for": "ct.audio",
+    "as": "av"
+  },
+  "link": [
+    "ct.multitrack",
+    "ct.curve",
+    "ct.pan",
+    "ct.route",
+    "ct.duck"
+  ],
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "轨道",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/tracks"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/name"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/source"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/member"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/db",
+            "control": "slider"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/mute",
+                "control": "toggle"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/solo",
+                "control": "toggle"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "总输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/masterDb",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/channels"
+          },
+          {
+            "kind": "field",
+            "path": "/stem"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "声道与位置",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/tracks/@/input"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/out"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/group"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/invert",
+            "control": "toggle"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/x",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/y",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/z",
+            "control": "slider"
+          },
+          {
+            "kind": "action",
+            "name": "patchbay"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "插入效果",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/tracks/@/inserts"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/inserts/@/processor"
+          },
+          {
+            "kind": "canvas",
+            "slot": "processor",
+            "path": "/tracks/@/inserts/@/processor",
+            "height": 190
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/inserts/@/bypass",
+            "control": "toggle"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/inserts/@/sidechain"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "轨道自动化",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/tracks/@/keys"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/keys/@/t"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/keys/@/target",
+            "control": "segments"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/keys/@/db",
+            "control": "slider",
+            "when": {
+              "path": "/tracks/@/keys/@/target",
+              "is": [
+                "全部",
+                "增益"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/keys/@/x",
+            "control": "slider",
+            "when": {
+              "path": "/tracks/@/keys/@/target",
+              "is": [
+                "全部",
+                "位置"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/keys/@/y",
+            "control": "slider",
+            "when": {
+              "path": "/tracks/@/keys/@/target",
+              "is": [
+                "全部",
+                "位置"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/keys/@/z",
+            "control": "slider",
+            "when": {
+              "path": "/tracks/@/keys/@/target",
+              "is": [
+                "全部",
+                "位置"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/keys/@/ease",
+            "control": "menu"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "并行发送",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/tracks/@/sendOnly",
+            "control": "toggle"
+          },
+          {
+            "kind": "list",
+            "path": "/tracks/@/sends"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/sends/@/group"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/sends/@/db",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/sends/@/pre",
+            "control": "toggle"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "侧链闪避",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/tracks/@/sidechain"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/depth",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/threshold",
+            "control": "slider"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/attack"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/release"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "编组",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/groups"
+          },
+          {
+            "kind": "field",
+            "path": "/groups/@/name"
+          },
+          {
+            "kind": "field",
+            "path": "/groups/@/parent"
+          },
+          {
+            "kind": "field",
+            "path": "/groups/@/db",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/groups/@/mute",
+            "control": "toggle"
+          },
+          {
+            "kind": "group",
+            "title": "组间压缩",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/groups/@/sidechain"
+              },
+              {
+                "kind": "field",
+                "path": "/groups/@/threshold",
+                "control": "slider"
+              },
+              {
+                "kind": "field",
+                "path": "/groups/@/ratio"
+              }
+            ],
+            "collapsed": true
+          },
+          {
+            "kind": "group",
+            "title": "编组自动化",
+            "children": [
+              {
+                "kind": "list",
+                "path": "/groups/@/keys"
+              },
+              {
+                "kind": "field",
+                "path": "/groups/@/keys/@/t"
+              },
+              {
+                "kind": "field",
+                "path": "/groups/@/keys/@/db",
+                "control": "slider"
+              },
+              {
+                "kind": "field",
+                "path": "/groups/@/keys/@/ease",
+                "control": "menu"
+              }
+            ],
+            "collapsed": true
+          },
+          {
+            "kind": "group",
+            "title": "并行发送",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/groups/@/sendOnly",
+                "control": "toggle"
+              },
+              {
+                "kind": "list",
+                "path": "/groups/@/sends"
+              },
+              {
+                "kind": "field",
+                "path": "/groups/@/sends/@/group"
+              },
+              {
+                "kind": "field",
+                "path": "/groups/@/sends/@/db",
+                "control": "slider"
+              },
+              {
+                "kind": "field",
+                "path": "/groups/@/sends/@/pre",
+                "control": "toggle"
+              }
+            ],
+            "collapsed": true
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "扬声器布局",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/speakers"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "分轨导出",
+        "children": [
+          {
+            "kind": "action",
+            "name": "stems"
+          },
+          {
+            "kind": "list",
+            "path": "/stems"
+          },
+          {
+            "kind": "field",
+            "path": "/stems/@/name"
+          },
+          {
+            "kind": "field",
+            "path": "/stems/@/asset"
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

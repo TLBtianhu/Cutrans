@@ -1,0 +1,19 @@
+{
+  "abi": 46,
+  "name": "demo.geometry",
+  "title": "测量窗",
+  "requires": ["ct.timeline"],
+  "schema": {"type":"object","fields":{}},
+  "formats": {"demo.geometry":{"present":"value","request":{"type":"object","fields":{"t":{"type":"number"}}}}},
+  "projection": "demo.geometry",
+  "editors": {
+    "axis": {
+      "target": "demo.geometry", "title": "坐标", "as": "image", "pointer": true, "tools": [],
+      "bindings": {"range":{"type":"ct.timeline/range","instance":"timeline"}},
+      "schema": {"type":"object","fields":{
+        "mode":{"type":"string","default":"linear","enum":["linear","log","pick"]}
+      }},
+      "presentation": {"ruler":{"field":"mode","cases":{"linear":"external","log":"external","pick":"none"}}}
+    }
+  }
+}

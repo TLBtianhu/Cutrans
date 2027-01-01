@@ -1,0 +1,13 @@
+{
+  "abi": 46,
+  "name": "blend.east",
+  "title": "东山色谱",
+  "requires": ["blend.inks"],
+  "exports": {
+    "ink": {
+      "format": "blend.five", "title": "暮色",
+      "description": "薄荷蓝、杏黄和松绿",
+      "path": "ink.txt"
+    }
+  }
+}

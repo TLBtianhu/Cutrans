@@ -1,0 +1,126 @@
+{
+  "abi": 46,
+  "name": "ct.ai.image",
+  "title": "生成图像 · 山水",
+  "description": "离线生成山水插画。改参数后再点生成，预览满意后采纳。",
+  "icon": "spark",
+  "requires": [
+    "ct.media",
+    "ct.ai"
+  ],
+  "link": [
+    "ct.ai"
+  ],
+  "projection": "ct.image",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "prompt": {
+        "type": "string",
+        "title": "提示词",
+        "default": "海上日落",
+        "description": "可组合夜、日落、晨雾、秋、海、雪山等主题。"
+      },
+      "seed": {
+        "type": "integer",
+        "title": "种子",
+        "min": 0,
+        "max": 2147483647,
+        "default": 42
+      },
+      "relief": {
+        "type": "number",
+        "title": "山势",
+        "min": 0,
+        "max": 1,
+        "default": 0.7,
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.005
+        }
+      },
+      "width": {
+        "type": "integer",
+        "title": "宽度",
+        "min": 64,
+        "max": 1280,
+        "default": 640,
+        "unit": "px"
+      },
+      "height": {
+        "type": "integer",
+        "title": "高度",
+        "min": 64,
+        "max": 720,
+        "default": 360,
+        "unit": "px"
+      },
+      "result": {
+        "type": "asset",
+        "title": "已采纳的图像",
+        "description": "点「生成插画」后自动填入，也可以换成已有的文件。留空时画面透明。"
+      }
+    }
+  },
+  "actions": {
+    "generate": {
+      "title": "生成插画",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "山水构图",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/prompt"
+          },
+          {
+            "kind": "field",
+            "path": "/seed"
+          },
+          {
+            "kind": "field",
+            "path": "/relief",
+            "control": "slider"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "画幅",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/width"
+              },
+              {
+                "kind": "field",
+                "path": "/height"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "action",
+        "name": "generate"
+      },
+      {
+        "kind": "field",
+        "path": "/result"
+      }
+    ]
+  }
+}

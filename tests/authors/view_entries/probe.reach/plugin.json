@@ -1,0 +1,39 @@
+{
+  "abi": 46,
+  "name": "probe.reach",
+  "title": "河段测量",
+  "formats": {
+    "probe.reading": {
+      "present": "value",
+      "request": {
+        "type": "object",
+        "fields": {
+          "arm": {"type": "string", "default": "main"},
+          "metres": {"type": "number", "default": 0}
+        }
+      }
+    }
+  },
+  "projection": "probe.reading",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "code": {"type": "string"},
+      "arms": {
+        "type": "array", "identity": true,
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string"},
+            "start": {"type": "number"},
+            "source": {"type": "ref", "format": "probe.reading", "locate": "custom"}
+          }
+        }
+      },
+      "marks": {
+        "type": "array", "identity": true,
+        "items": {"type": "object", "fields": {"name": {"type": "string"}}}
+      }
+    }
+  }
+}

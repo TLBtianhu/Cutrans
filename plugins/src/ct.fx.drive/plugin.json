@@ -1,0 +1,173 @@
+{
+  "abi": 46,
+  "name": "ct.fx.drive",
+  "title": "饱和染色",
+  "description": "给声音加温暖或失真的质感。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "drive": {
+        "type": "number",
+        "title": "推入",
+        "min": -6,
+        "max": 30,
+        "default": 5,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        }
+      },
+      "style": {
+        "type": "string",
+        "title": "电路",
+        "enum": [
+          "Soft",
+          "Asymmetric",
+          "Tape",
+          "Sine"
+        ],
+        "default": "Soft",
+        "labels": {
+          "Soft": "柔和",
+          "Asymmetric": "不对称",
+          "Tape": "磁带",
+          "Sine": "正弦"
+        }
+      },
+      "bias": {
+        "type": "number",
+        "title": "偏置",
+        "min": -50,
+        "max": 50,
+        "default": 0,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "tilt": {
+        "type": "number",
+        "title": "明暗",
+        "min": -9,
+        "max": 9,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.06,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "hp": {
+        "type": "number",
+        "title": "低切",
+        "min": 10,
+        "max": 800,
+        "default": 10,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 65,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 150
+      },
+      {
+        "kind": "group",
+        "title": "染色",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/drive"
+          },
+          {
+            "kind": "field",
+            "path": "/style"
+          },
+          {
+            "kind": "field",
+            "path": "/bias"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "音色",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/tilt"
+          },
+          {
+            "kind": "field",
+            "path": "/hp"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

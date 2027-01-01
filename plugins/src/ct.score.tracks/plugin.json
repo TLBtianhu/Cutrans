@@ -1,0 +1,215 @@
+{
+  "abi": 46,
+  "name": "ct.score.tracks",
+  "title": "谱面分轨演奏",
+  "description": "按乐器、谱面和 MIDI 通道独立演奏，按键取轨或重加试听。",
+  "icon": "layers",
+  "requires": [
+    "ct.score.sheet",
+    "ct.score.voice",
+    "ct.multitrack"
+  ],
+  "link": [
+    "ct.score.voice",
+    "ct.multitrack"
+  ],
+  "projection": "ct.multitrack",
+  "publish": {
+    "tracks": {
+      "path": "/tracks"
+    }
+  },
+  "player": {
+    "for": "ct.multitrack",
+    "as": "audio"
+  },
+  "schema": {
+    "type": "object",
+    "fields": {
+      "tracks": {
+        "type": "array",
+        "identity": true,
+        "label": "name",
+        "title": "演奏轨",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "轨名",
+              "default": "乐器"
+            },
+            "source": {
+              "type": "ref",
+              "locate": "custom",
+              "format": "ct.score.sheet",
+              "title": "谱面"
+            },
+            "instrument": {
+              "type": "string",
+              "enum": [
+                "piano",
+                "bell",
+                "bass",
+                "pluck",
+                "flute",
+                "organ",
+                "whistle",
+                "synth"
+              ],
+              "default": "piano",
+              "title": "乐器",
+              "labels": {
+                "piano": "钢琴",
+                "bell": "钟琴",
+                "bass": "贝斯",
+                "pluck": "拨弦",
+                "flute": "长笛",
+                "organ": "风琴",
+                "whistle": "口哨",
+                "synth": "合成器"
+              }
+            },
+            "channel": {
+              "type": "integer",
+              "min": 0,
+              "max": 16,
+              "title": "MIDI 通道",
+              "description": "0 演奏全部声部，1 到 16 只演奏对应的 MIDI 通道。"
+            },
+            "gain": {
+              "type": "number",
+              "min": 0,
+              "max": 4,
+              "default": 0.6,
+              "title": "增益",
+              "unit": "×",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "pan": {
+              "type": "number",
+              "min": -1,
+              "max": 1,
+              "title": "声像",
+              "description": "−1 在左，0 居中，+1 在右。",
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.01
+              }
+            },
+            "transpose": {
+              "type": "integer",
+              "min": -48,
+              "max": 48,
+              "title": "移调",
+              "unit": "半音",
+              "display": {
+                "plus": true
+              }
+            },
+            "tuning": {
+              "type": "number",
+              "min": 390,
+              "max": 490,
+              "default": 440,
+              "title": "A4",
+              "unit": "Hz",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.1
+              }
+            },
+            "release": {
+              "type": "number",
+              "min": 0.001,
+              "max": 3,
+              "default": 0.12,
+              "title": "松键余音",
+              "unit": "s",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.01
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "list",
+        "path": "/tracks"
+      },
+      {
+        "kind": "field",
+        "path": "/tracks/@/name"
+      },
+      {
+        "kind": "group",
+        "title": "演奏",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/tracks/@/source"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/instrument",
+            "control": "menu"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/channel"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "声场",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/tracks/@/gain",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/pan",
+            "control": "slider"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "音高与余音",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/transpose"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/tuning"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/release",
+            "control": "slider"
+          }
+        ]
+      }
+    ]
+  }
+}

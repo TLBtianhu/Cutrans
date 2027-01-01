@@ -1,0 +1,15 @@
+{
+  "abi": 46,
+  "name": "harbor.range",
+  "title": "雾港观察区间",
+  "viewTypes": {
+    "sweep": {
+      "type": "object",
+      "title": "值班时段",
+      "fields": {
+        "offset": {"type": "number", "title": "开始", "unit": "s", "display": {"decimals": 3}, "min": -100000, "max": 100000, "default": 0},
+        "duration": {"type": "number", "title": "跨度", "unit": "s", "display": {"decimals": 3}, "min": 0.001, "max": 100000, "default": 8}
+      }
+    }
+  }
+}

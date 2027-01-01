@@ -1,0 +1,9 @@
+{
+  "abi":46,"name":"pass.ridge","title":"山口剪影","requires":["pass.sky"],
+  "projection":"pass.frame",
+  "schema":{"type":"object","fields":{
+    "sky":{"type":"ref","format":"pass.frame","title":"天空","required":true,"locate":"identity"},
+    "height":{"title":"山线高度","type":"number","min":0.1,"max":0.6,"default":0.39},
+    "snow":{"title":"雪线","type":"boolean","default":false}
+  }}
+}

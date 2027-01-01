@@ -1,0 +1,21 @@
+{
+  "abi": 46,
+  "name": "harbor.trace",
+  "title": "雾港灯标曲线",
+  "requires": ["harbor.beacon", "harbor.range"],
+  "editors": {
+    "pulse": {
+      "target": "harbor.beacon",
+      "title": "峰值时刻",
+      "pointer": true,
+      "primary": true,
+      "as": "image",
+      "bindings": {"window": {"type": "harbor.range/sweep", "instance": "watch"}},
+      "presentation": {"ruler": "self"},
+      "schema": {
+        "type": "object",
+        "fields": {"guides": {"type": "boolean", "title": "辅助线", "default": true}}
+      }
+    }
+  }
+}

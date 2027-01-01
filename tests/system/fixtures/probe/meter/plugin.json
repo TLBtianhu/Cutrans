@@ -1,0 +1,14 @@
+{
+  "abi": 46, "name": "probe.meter", "title": "选点器", "requires": ["probe.stations"],
+  "formats": {
+    "probe.reading": {"present": "value", "request": {"type": "object", "fields": {
+      "order": {"type": "boolean"}, "catalog": {"type": "boolean"},
+      "includeOrder": {"type": "boolean"}
+    }}}
+  },
+  "projection": "probe.reading",
+  "schema": {"type": "object", "fields": {
+    "source": {"type": "ref", "format": "probe.points", "required": true},
+    "pick": {"type": "member", "source": "/source", "collection": "stations", "required": true}
+  }}
+}

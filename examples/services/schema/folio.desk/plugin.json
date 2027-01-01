@@ -1,0 +1,12 @@
+{
+  "abi": 46,
+  "name": "folio.desk",
+  "title": "校样桌",
+  "services": [
+    "gui"
+  ],
+  "uses": [
+    "schema",
+    "canvas"
+  ]
+}

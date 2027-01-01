@@ -1,0 +1,13 @@
+{
+  "abi": 46, "name": "quartz.scan", "title": "晶体环带切片仪", "icon": "shape",
+  "requires": ["quartz.core"],
+  "formats": {"quartz.section": {"present": "value", "request": {"type":"object","fields":{"t":{"type":"number","default":0,"unit":"s"}}}}},
+  "projection": "quartz.section", "player": {"for": "quartz.section", "as": "image"},
+  "schema": {"type": "object", "fields": {
+    "record": {"type": "ref", "title": "生长记录", "format": "quartz.radius",
+               "required": true, "locate": "custom"},
+    "ramp": {"type": "number", "title": "加速系数", "min": 0, "max": 4, "default": 0.5},
+    "bands": {"type": "integer", "title": "晶体环带数", "min": 3, "max": 30, "default": 9},
+    "heated": {"type": "boolean", "title": "退火显色", "default": false}
+  }}
+}

@@ -1,0 +1,6 @@
+{
+  "abi": 46,
+  "name": "ridge.probe",
+  "title": "仅用于验收 · 失效字段",
+  "services": ["schema"]
+}

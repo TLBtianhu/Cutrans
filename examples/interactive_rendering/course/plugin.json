@@ -1,0 +1,17 @@
+{
+  "abi": 46,
+  "name": "course.tide",
+  "title": "浮光潮汐",
+  "description": "双涡流中的浮游生物，每秒演进 30 步，最多 2,000 秒。",
+  "icon": "motion",
+  "requires": ["ct.media"],
+  "projection": "ct.video",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "seed": {"type":"integer","title":"起始种子","default":91,"min":0,"max":65535},
+      "spin": {"type":"integer","title":"涡流强度","default":112,"min":1,"max":200},
+      "note": {"type":"string","title":"实验记录"}
+    }
+  }
+}

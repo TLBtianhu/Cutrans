@@ -1,0 +1,32 @@
+{
+  "abi": 46,
+  "name": "ct.mixer.monitor",
+  "title": "混音监听",
+  "description": "推子、路由矩阵和空间声场共用当前视图的监听开关。开关只影响试听。",
+  "viewTypes": {
+    "listening": {
+      "type": "object",
+      "title": "混音监听",
+      "fields": {
+        "mute": {
+          "type": "array",
+          "title": "监听静音的输入轨",
+          "maxItems": 65536,
+          "items": {"type": "string", "title": "轨道键"}
+        },
+        "solo": {
+          "type": "array",
+          "title": "独听的输入轨",
+          "maxItems": 65536,
+          "items": {"type": "string", "title": "轨道键"}
+        },
+        "groups": {
+          "type": "array",
+          "title": "监听静音的编组",
+          "maxItems": 256,
+          "items": {"type": "string", "title": "编组键"}
+        }
+      }
+    }
+  }
+}

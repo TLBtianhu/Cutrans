@@ -1,0 +1,29 @@
+{
+  "abi": 46,
+  "name": "luma.detail",
+  "title": "Luma 局部明暗",
+  "description": "增强局部纹理或压低噪点，保留透明度与通道差。",
+  "icon": "image",
+  "requires": ["ct.media"],
+  "projection": "ct.image",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {"type":"ref","format":"ct.image","locate":"identity","title":"原图"},
+      "strength": {"type":"integer","title":"强度","description":"负值降噪，正值增强纹理。","min":-100,"max":300,"default":120,"neutral":0,"unit":"%","display":{"plus":true}},
+      "radius": {"type":"integer","title":"邻域半径","min":1,"max":127,"default":9,"unit":"px"},
+      "noise": {"type":"integer","title":"噪声估计","min":0,"max":64,"default":4},
+      "edge": {"type":"integer","title":"边缘阈值","description":"降低数值可减少强边界上的明暗变化。","min":1,"max":255,"default":32}
+    }
+  },
+  "ui": {
+    "kind":"column",
+    "children":[
+      {"kind":"field","path":"/source"},
+      {"kind":"field","path":"/strength","control":"number"},
+      {"kind":"field","path":"/radius","control":"number"},
+      {"kind":"field","path":"/noise","control":"slider"},
+      {"kind":"field","path":"/edge","control":"slider"}
+    ]
+  }
+}

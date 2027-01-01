@@ -1,0 +1,11 @@
+{
+  "abi": 46,
+  "name": "lab.currentFrame",
+  "title": "取当前帧",
+  "icon": "image",
+  "requires": ["ct.media"],
+  "projection": "ct.image",
+  "schema": {"type":"object","fields":{
+    "source":{"type":"ref","title":"视频来源","format":"ct.video","locate":"identity","required":true}
+  }}
+}

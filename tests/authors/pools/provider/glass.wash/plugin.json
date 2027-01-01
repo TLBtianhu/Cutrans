@@ -1,0 +1,10 @@
+{
+  "name": "glass.wash", "abi": 46, "title": "玻璃渐变",
+  "requires": ["glass.sheet"], "link": ["glass.sheet"],
+  "projection": "glass.plane",
+  "schema": {
+    "type": "object", "fields": {
+      "tint": {"type":"integer","title":"色调","min":0,"max":255,"default":48}
+    }
+  }
+}

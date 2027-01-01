@@ -1,0 +1,243 @@
+{
+  "abi": 46,
+  "name": "ct.fx.dynamic",
+  "title": "动态均衡",
+  "description": "只在某个频段过响时才压低它，平时不影响音色。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "hz": {
+        "type": "number",
+        "title": "频率",
+        "min": 30,
+        "max": 20000,
+        "default": 2700,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "q": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 20,
+        "default": 1.6,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "gain": {
+        "type": "number",
+        "title": "固定增益",
+        "min": -15,
+        "max": 15,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.1,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "range": {
+        "type": "number",
+        "title": "动态幅度",
+        "min": -18,
+        "max": 18,
+        "default": -4.5,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        }
+      },
+      "threshold": {
+        "type": "number",
+        "title": "阈值",
+        "min": -72,
+        "max": 0,
+        "default": -26,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.24
+        }
+      },
+      "ratio": {
+        "type": "number",
+        "title": "压缩比",
+        "min": 1,
+        "max": 40,
+        "default": 3,
+        "unit": ":1",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "attack": {
+        "type": "number",
+        "title": "启动",
+        "min": 0.05,
+        "max": 200,
+        "default": 6,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "release": {
+        "type": "number",
+        "title": "恢复",
+        "min": 4,
+        "max": 2400,
+        "default": 120,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "channel": {
+        "type": "string",
+        "title": "处理声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Key",
+          "Difference"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Key": "检测信号",
+          "Difference": "被去掉的"
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 190
+      },
+      {
+        "kind": "group",
+        "title": "频段",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/hz"
+          },
+          {
+            "kind": "field",
+            "path": "/q"
+          },
+          {
+            "kind": "field",
+            "path": "/gain"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "动态",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/threshold"
+          },
+          {
+            "kind": "field",
+            "path": "/ratio"
+          },
+          {
+            "kind": "field",
+            "path": "/range"
+          },
+          {
+            "kind": "field",
+            "path": "/attack"
+          },
+          {
+            "kind": "field",
+            "path": "/release"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/channel"
+          },
+          {
+            "kind": "field",
+            "path": "/listen"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

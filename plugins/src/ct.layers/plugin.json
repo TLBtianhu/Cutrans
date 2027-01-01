@@ -1,0 +1,21 @@
+{
+  "abi":46, "name":"ct.layers", "title":"分层图像",
+  "description":"按需选择图层、样式及区域，提供直通 RGBA8 混合函数。",
+  "formats":{"ct.layers":{
+    "present":"opaque",
+    "collections":{"layers":{"title":"图层"}},
+    "request":{"type":"object","fields":{
+      "width":{"type":"integer","min":1,"default":640},
+      "height":{"type":"integer","min":1,"default":360},
+      "t":{"type":"number","default":0,"unit":"s"},
+      "layerKeys":{"type":"array","title":"图层键，留空取全部","items":{"type":"string"},"default":[]},
+      "styleOnly":{"type":"boolean","title":"只取图层样式和裁剪关系，省略像素与遮罩","default":false},
+      "region":{"type":"object","title":"画布采样区域，单位为像素","fields":{
+        "x":{"type":"integer","min":0,"title":"左边界"},
+        "y":{"type":"integer","min":0,"title":"上边界"},
+        "width":{"type":"integer","min":0,"title":"宽度，0 延至右边界"},
+        "height":{"type":"integer","min":0,"title":"高度，0 延至下边界"}
+      }}
+    }}
+  }}
+}

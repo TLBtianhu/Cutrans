@@ -1,0 +1,23 @@
+{
+  "abi": 46,
+  "name": "harbor.beacon",
+  "title": "雾港灯标",
+  "formats": {
+    "harbor.light": {
+      "present": "value",
+      "request": {
+        "type": "object",
+        "fields": {"t": {"type": "number", "title": "取样时刻", "unit": "s", "default": 0}}
+      }
+    }
+  },
+  "projection": "harbor.light",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "peak": {"type": "number", "title": "最亮时刻", "unit": "s", "min": -120, "max": 120, "default": 4},
+      "power": {"type": "number", "title": "峰值亮度", "unit": "%", "min": 0, "max": 100, "default": 80},
+      "fade": {"type": "number", "title": "单侧渐变时长", "unit": "s", "min": 0.1, "max": 120, "default": 2.75}
+    }
+  }
+}

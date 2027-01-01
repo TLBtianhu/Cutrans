@@ -1,0 +1,53 @@
+{
+  "abi": 46,
+  "name": "petal.nocturne",
+  "title": "夜花图",
+  "icon": "brush",
+  "requires": ["ct.media"],
+  "projection": "ct.image",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "flowers": {
+        "title": "花朵",
+        "type": "array",
+        "identity": true,
+        "label": "name",
+        "maxItems": 32,
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string", "title": "名称", "default": "新花"},
+            "x": {"type": "number", "title": "横向位置", "unit": "%", "min": 4, "max": 96, "default": 50},
+            "y": {"type": "number", "title": "纵向位置", "unit": "%", "min": 4, "max": 96, "default": 50},
+            "radius": {"type": "number", "title": "半径", "description": "按画面短边的百分比计算", "unit": "%", "min": 3, "max": 30, "default": 14},
+            "petals": {"type": "integer", "title": "瓣数", "min": 4, "max": 16, "default": 9},
+            "hue": {"type": "string", "title": "花色", "enum": ["珊瑚", "杏黄", "鸢尾", "白瓷"], "default": "珊瑚"}
+          }
+        },
+        "default": [
+          {"$id":"dawn","name":"破晓","x":26,"y":49,"radius":16,"petals":7,"hue":"杏黄"},
+          {"$id":"blush","name":"晚霞","x":48,"y":31,"radius":21,"petals":10,"hue":"珊瑚"},
+          {"$id":"iris","name":"蓝调","x":71,"y":52,"radius":14,"petals":9,"hue":"鸢尾"},
+          {"$id":"frost","name":"初霜","x":56,"y":65,"radius":9,"petals":6,"hue":"白瓷"}
+        ]
+      }
+    }
+  },
+  "editors": {
+    "arrange": {
+      "title": "拖动花心",
+      "target": "petal.nocturne",
+      "as": "image",
+      "pointer": true,
+      "primary": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "pick": {"type": "local", "target": "/flowers", "title": "选中花朵"},
+          "guides": {"type": "boolean", "title": "三分线", "default": false}
+        }
+      }
+    }
+  }
+}

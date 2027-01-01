@@ -1,0 +1,21 @@
+{
+  "abi": 46,
+  "name": "ridge.postcard",
+  "title": "群山明信片",
+  "icon": "image",
+  "formats": {"ridge.print": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "ridge.print",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "east": {"type":"number", "title":"横坐标", "min":0, "max":100, "unit":"%", "default":66},
+      "altitude": {"type":"number", "title":"高度", "min":0, "max":100, "unit":"%", "default":62},
+      "radius": {"type":"number", "title":"半径", "min":3, "max":24, "unit":"%", "default":12},
+      "time": {"type":"string", "title":"色调", "enum":["dawn","dusk"],
+               "labels":{"dawn":"朝雾","dusk":"晚霞"}, "default":"dawn"}
+    }
+  }
+}

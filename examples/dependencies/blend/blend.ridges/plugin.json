@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "blend.ridges",
+  "title": "远山",
+  "icon": "image",
+  "description": "给叠山和落日换一套色谱。留空时使用水墨灰。",
+  "requires": ["blend.inks"],
+  "formats": {"blend.landscape": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "blend.landscape",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "ink": {"type": "resource", "format": "blend.five", "title": "山水色谱"},
+      "sun": {
+        "type": "integer", "title": "落日位置", "unit": "%",
+        "description": "日心距画面左缘的距离，占画幅宽度的百分比。",
+        "min": 0, "max": 100, "default": 67
+      }
+    }
+  }
+}

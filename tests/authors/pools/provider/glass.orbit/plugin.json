@@ -1,0 +1,10 @@
+{
+  "name": "glass.orbit", "abi": 46, "title": "同心纹",
+  "requires": ["glass.sheet"], "link": ["glass.sheet"],
+  "projection": "glass.plane",
+  "schema": {
+    "type": "object", "fields": {
+      "shade": {"type":"integer","title":"色调","min":0,"max":255,"default":48}
+    }
+  }
+}

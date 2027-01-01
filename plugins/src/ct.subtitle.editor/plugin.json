@@ -1,0 +1,143 @@
+{
+  "abi": 46,
+  "name": "ct.subtitle.editor",
+  "title": "字幕与校对编辑器",
+  "description": "在校对时间轴上修剪、平移字幕，预览建议时间和逐字变色。",
+  "icon": "caption",
+  "requires": [
+    "ct.subtitle",
+    "ct.timeline"
+  ],
+  "frameworks": [
+    "Foundation",
+    "CoreFoundation",
+    "CoreGraphics",
+    "CoreText"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.subtitle",
+      "title": "字幕与校对",
+      "focus": "cue",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "cue": {
+            "type": "local",
+            "target": "/cues",
+            "title": "首句",
+            "description": "点原稿选句，拖句中平移，拖边缘修剪。"
+          },
+          "through": {
+            "type": "local",
+            "target": "/cues",
+            "title": "末句",
+            "description": "留空只选首句。拖动段内任一句的中间，整段一起移动，只移除段内的建议。"
+          },
+          "joinEdges": {
+            "type": "boolean",
+            "title": "联动共边",
+            "description": "修剪两句共用的切点时同时改变前句结束和后句开始。关闭时从要改的那句话一侧拖动。",
+            "default": false
+          },
+          "showBeats": {
+            "type": "boolean",
+            "title": "显示节拍",
+            "default": false
+          },
+          "snapBeats": {
+            "type": "boolean",
+            "title": "吸附节拍",
+            "default": false,
+            "description": "平移按选定位置吸附，修剪时按切点吸附。只点选时保持原位。"
+          },
+          "snapPoint": {
+            "type": "string",
+            "title": "平移对齐位置",
+            "enum": [
+              "start",
+              "end"
+            ],
+            "labels": {
+              "start": "首句开始",
+              "end": "末句结束"
+            },
+            "default": "start"
+          },
+          "bpm": {
+            "type": "number",
+            "title": "速度",
+            "min": 20,
+            "max": 400,
+            "default": 120,
+            "unit": "BPM",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.1
+            }
+          },
+          "origin": {
+            "type": "number",
+            "title": "首拍位置",
+            "min": -86400,
+            "max": 86400,
+            "default": 0,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.001
+            }
+          },
+          "beatsPerBar": {
+            "type": "integer",
+            "title": "每小节拍数",
+            "min": 1,
+            "max": 32,
+            "default": 4
+          },
+          "division": {
+            "type": "integer",
+            "title": "每拍等分",
+            "min": 1,
+            "max": 16,
+            "default": 1
+          },
+          "timeline": {
+            "type": "boolean",
+            "title": "显示校对时间轴",
+            "description": "关闭后可在画面中拖动字幕下沿。",
+            "default": true
+          },
+          "suggested": {
+            "type": "boolean",
+            "title": "按建议时间预览",
+            "default": true
+          }
+        }
+      },
+      "tools": [
+        "cue",
+        "through",
+        "showBeats",
+        "snapBeats",
+        "timeline",
+        "suggested"
+      ],
+      "bindings": {
+        "range": {
+          "type": "ct.timeline/range",
+          "instance": "timeline"
+        }
+      },
+      "presentation": {
+        "ruler": {
+          "field": "timeline",
+          "cases": {"true": "self", "false": "external"}
+        }
+      },
+      "slot": "main"
+    }
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "abi": 46,
+  "name": "ct.fx.clip",
+  "title": "削峰",
+  "description": "削掉尖峰，换取更大的整体音量。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "input": {
+        "type": "number",
+        "title": "输入增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "threshold": {
+        "type": "number",
+        "title": "削峰位置",
+        "min": -24,
+        "max": 0,
+        "default": -1,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.08
+        }
+      },
+      "knee": {
+        "type": "number",
+        "title": "柔和度",
+        "min": 0,
+        "max": 95,
+        "default": 35,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.317
+        }
+      },
+      "difference": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Removed"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Removed": "被去掉的"
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 150
+      },
+      {
+        "kind": "field",
+        "path": "/input"
+      },
+      {
+        "kind": "field",
+        "path": "/threshold"
+      },
+      {
+        "kind": "field",
+        "path": "/knee"
+      },
+      {
+        "kind": "field",
+        "path": "/difference"
+      }
+    ]
+  }
+}

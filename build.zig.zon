@@ -1,0 +1,8 @@
+.{
+    .name = .Cutrans,
+    .version = "0.46.0",
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{ .nanoui = .{ .path = "vendor/nanoui" } },
+    .paths = .{""},
+    .fingerprint = 0x563c5485a1d0428,
+}

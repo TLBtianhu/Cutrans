@@ -1,0 +1,116 @@
+{
+  "abi": 46,
+  "name": "ct.puppet.editor",
+  "title": "图层木偶编辑器",
+  "description": "选择图层，拖动钉点写入当前时间的关键帧。",
+  "icon": "figure",
+  "requires": [
+    "ct.puppet",
+    "ct.layers"
+  ],
+  "link": [
+    "ct.layers"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.puppet",
+      "focus": "pin",
+      "title": "图层木偶",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "rigTool": {
+            "type": "string",
+            "title": "工具",
+            "enum": [
+              "pose",
+              "bind"
+            ],
+            "labels": {
+              "pose": "拖动姿态",
+              "bind": "添加钉点"
+            },
+            "default": "pose",
+            "description": "拖动姿态会写入当前时刻的关键帧。添加钉点会修改作品。"
+          },
+          "layer": {
+            "type": "member",
+            "source": "/source",
+            "collection": "layers",
+            "title": "绑定图层",
+            "description": "留空时绑定到按下时本视图中最上方的可见图层。"
+          },
+          "pin": {
+            "type": "local",
+            "target": "/pins",
+            "title": "姿态钉点",
+            "description": "留空时单击手柄选中钉点，拖动改变姿态。选中后再点原位也能写入关键帧。"
+          },
+          "hidden": {
+            "type": "member",
+            "source": "/source",
+            "collection": "layers",
+            "title": "本视图隐藏",
+            "description": "隐藏一个图层及其网格和钉点。保留上层所需的剪贴遮罩，不改变作品。"
+          },
+          "solo": {
+            "type": "member",
+            "source": "/source",
+            "collection": "layers",
+            "title": "本视图独显",
+            "description": "只看一个图层，清空后恢复。与隐藏选中同一层时，隐藏优先。"
+          },
+          "hiddenPin": {
+            "type": "local",
+            "target": "/pins",
+            "title": "隐藏钉点",
+            "description": "本视图不显示或拾取这个手柄，保留它对图层的形变。"
+          },
+          "soloPin": {
+            "type": "local",
+            "target": "/pins",
+            "title": "独显钉点",
+            "description": "本视图只显示和拾取这个手柄，已隐藏的图层或钉点仍隐藏。"
+          },
+          "radius": {
+            "type": "number",
+            "min": 0.001,
+            "max": 4,
+            "default": 0.35,
+            "title": "新钉半径",
+            "description": "相对于画面短边的比例。",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.005
+            }
+          },
+          "mesh": {
+            "type": "boolean",
+            "default": true,
+            "title": "显示网格"
+          },
+          "handles": {
+            "type": "boolean",
+            "default": true,
+            "title": "显示钉点"
+          },
+          "paper": {
+            "type": "boolean",
+            "title": "显示透明方格",
+            "default": true
+          }
+        }
+      },
+      "tools": [
+        "rigTool",
+        "layer",
+        "hidden",
+        "solo",
+        "radius"
+      ],
+      "slot": "main"
+    }
+  }
+}

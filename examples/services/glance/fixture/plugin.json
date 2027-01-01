@@ -1,0 +1,23 @@
+{
+  "abi": 46,
+  "name": "glance.book",
+  "title": "灯位簿",
+  "formats": {"glance.reading": {"present": "value"}},
+  "projection": "glance.reading",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "notes": {"type": "string"},
+      "lights": {
+        "type": "array", "identity": true, "label": "name",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string"},
+            "level": {"type": "number", "min": 0, "max": 100, "unit": "%"}
+          }
+        }
+      }
+    }
+  }
+}

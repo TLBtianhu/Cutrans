@@ -1,0 +1,5 @@
+{
+  "modules": {
+    "signal": "../../shared/sound/signal.zig"
+  }
+}

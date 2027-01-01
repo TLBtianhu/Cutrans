@@ -1,0 +1,26 @@
+{
+  "abi": 46,
+  "name": "paper.fold",
+  "title": "折纸印花",
+  "icon": "shape",
+  "formats": {"paper.marks": {"present": "value"}},
+  "projection": "paper.marks",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "x": {"type": "number", "title": "印心横坐标", "min": 0, "max": 1, "default": 0.25, "display": {"decimals": 4}},
+      "y": {"type": "number", "title": "印心纵坐标", "min": 0, "max": 1, "default": 0.625, "display": {"decimals": 4}},
+      "folds": {
+        "type": "array", "title": "叠印", "identity": true, "label": "name",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string", "title": "印版", "default": "花瓣"},
+            "axis": {"type": "string", "title": "折向", "enum": ["左右", "上下"], "default": "左右"},
+            "sheet": {"type": "ref", "title": "底纸", "required": true, "format": "paper.marks", "locate": "custom"}
+          }
+        }
+      }
+    }
+  }
+}

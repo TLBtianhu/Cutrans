@@ -1,0 +1,33 @@
+{
+  "abi": 46,
+  "name": "studio.bindery",
+  "title": "装订台",
+  "requires": ["studio.folio"],
+  "viewTypes": {
+    "pages": {
+      "type": "object", "title": "横向取景",
+      "fields": {
+        "skip": {"type": "integer", "title": "跳过", "unit": "页", "min": 0, "max": 92, "default": 0},
+        "span": {"type": "integer", "title": "可见", "unit": "页", "min": 4, "max": 96, "default": 24}
+      }
+    }
+  },
+  "editors": {
+    "fold": {
+      "target": "studio.folio",
+      "title": "分册排页",
+      "as": "image",
+      "presentation": {"ruler": "none"},
+      "pointer": true,
+      "bindings": {"window": {"type": "studio.bindery/pages", "instance": "paper"}},
+      "focus": "book",
+      "schema": {
+        "type": "object",
+        "fields": {
+          "book": {"type": "local", "title": "册名", "target": "/books"},
+          "blanks": {"type": "boolean", "title": "标出空白页", "default": true}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "abi": 46,
+  "name": "studio.folio",
+  "title": "分册用纸",
+  "formats": {"studio.paper": {"present": "value"}},
+  "projection": "studio.paper",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "books": {
+        "type": "array", "title": "独立装订的分册", "identity": true, "label": "name",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string", "title": "册名", "default": "新册"},
+            "pages": {"type": "integer", "title": "正文", "unit": "页", "min": 1, "max": 96, "default": 12}
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "abi": 46,
+  "name": "ct.mixer.matrix",
+  "title": "路由矩阵",
+  "description": "用矩阵把每条输入轨接到指定的输出声道。",
+  "icon": "mixer",
+  "requires": [
+    "ct.mixer.monitor",
+    "ct.mixer"
+  ],
+  "frameworks": [
+    "CoreGraphics",
+    "CoreFoundation",
+    "CoreText"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.mixer",
+      "title": "路由矩阵",
+      "as": "av",
+      "pointer": true,
+      "bindings": {
+        "monitor": {"type": "ct.mixer.monitor/listening", "instance": "monitor"}
+      },
+      "presentation": {
+        "monitor": true,
+        "transport": true,
+        "ruler": "none"
+      },
+      "schema": {
+        "type": "object",
+        "fields": {
+          "bank": {
+            "type": "integer",
+            "title": "输入页（每页 8 轨）",
+            "min": 1,
+            "max": 8192,
+            "default": 1
+          },
+          "outputs": {
+            "type": "integer",
+            "title": "矩阵页（每页 8 声道）",
+            "min": 1,
+            "max": 128,
+            "default": 1
+          },
+          "focus": {
+            "type": "local",
+            "title": "高亮轨",
+            "target": "/tracks"
+          }
+        }
+      },
+      "tools": []
+    }
+  }
+}

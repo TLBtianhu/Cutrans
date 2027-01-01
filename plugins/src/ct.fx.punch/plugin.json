@@ -1,0 +1,140 @@
+{
+  "abi": 46,
+  "name": "ct.fx.punch",
+  "title": "瞬态塑形",
+  "description": "单独加强或减弱起音和尾音，鼓声更有力或更松。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "attack": {
+        "type": "number",
+        "title": "起音",
+        "min": -18,
+        "max": 18,
+        "default": 4,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        }
+      },
+      "sustain": {
+        "type": "number",
+        "title": "尾音",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "time": {
+        "type": "number",
+        "title": "分界时间",
+        "min": 10,
+        "max": 200,
+        "default": 55,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.01
+        }
+      },
+      "hp": {
+        "type": "number",
+        "title": "检测低切",
+        "min": 15,
+        "max": 5500,
+        "default": 30,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "塑形",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/attack"
+          },
+          {
+            "kind": "field",
+            "path": "/sustain"
+          },
+          {
+            "kind": "field",
+            "path": "/time"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/hp"
+          },
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

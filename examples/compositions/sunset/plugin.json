@@ -1,0 +1,34 @@
+{
+  "abi": 46,
+  "name": "cove.sunset",
+  "title": "暮湾",
+  "description": "在海湾上方拖动日轮。点画布左上角的网格，切换三分线。",
+  "formats": {"cove.postcard": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "cove.postcard",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "x": {"type":"number","title":"日轮横向","min":0,"max":1,"default":0.64,"neutral":0.5,"display":{"decimals":3}},
+      "y": {"type":"number","title":"日轮纵向","min":0,"max":1,"default":0.42,"neutral":0.42,"display":{"decimals":3}},
+      "tone": {"type":"string","title":"天色","enum":["珊瑚","暮紫"],"default":"珊瑚"}
+    }
+  },
+  "editors": {
+    "sky": {
+      "target": "cove.sunset", "title": "构图", "as": "image", "pointer": true,
+      "schema": {"type":"object","fields":{"grid":{"type":"boolean","title":"三分线","default":false}}}
+    }
+  },
+  "ui": {
+    "kind":"column",
+    "children":[
+      {"kind":"canvas","editor":"cove.sunset/sky","height":208},
+      {"kind":"field","path":"/tone","control":"segments"},
+      {"kind":"field","path":"/x","control":"slider"},
+      {"kind":"field","path":"/y","control":"slider"}
+    ]
+  }
+}

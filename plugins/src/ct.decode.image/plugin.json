@@ -1,0 +1,46 @@
+{
+  "abi": 46,
+  "name": "ct.decode.image",
+  "title": "图片解码",
+  "description": "缩放静态图片，或从影片提取一帧。",
+  "icon": "image",
+  "requires": [
+    "ct.media",
+    "ct.decode"
+  ],
+  "projection": "ct.image",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "asset": {
+        "type": "asset",
+        "title": "素材",
+        "description": "选择图片或影片。留空或缺少画面时输出透明黑。"
+      },
+      "offset": {
+        "type": "number",
+        "title": "素材起点",
+        "description": "正值跳过片头，负值延后播放。",
+        "unit": "s",
+        "display": {
+          "decimals": 3,
+          "plus": true,
+          "sensitivity": 0.01
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/asset"
+      },
+      {
+        "kind": "field",
+        "path": "/offset"
+      }
+    ]
+  }
+}

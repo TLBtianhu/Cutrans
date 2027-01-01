@@ -1,0 +1,7 @@
+{
+  "modules": {
+    "hearing": "../../shared/listen/Listen.zig",
+    "shift": "../../shared/timing/Shift.zig",
+    "caption": "../../shared/text/Caption.zig"
+  }
+}

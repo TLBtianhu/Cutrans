@@ -1,0 +1,14 @@
+{
+  "name": "test.tone",
+  "abi": 46,
+  "title": "测试正弦波",
+  "requires": ["ct.media"],
+  "projection": "ct.audio",
+  "player": {"for": "ct.audio", "as": "audio"},
+  "schema": {
+    "type": "object",
+    "fields": {
+      "gain": {"title": "增益", "type": "number", "min": 0, "max": 0.1, "default": 0.01}
+    }
+  }
+}

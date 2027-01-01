@@ -1,0 +1,11 @@
+{
+  "abi":46,"name":"lab.diffusion","title":"扩散场采样","icon":"number",
+  "formats":{"lab.window":{"present":"value"}},
+  "projection":"lab.window",
+  "schema":{"type":"object","fields":{
+    "seed":{"type":"integer","title":"种子","min":0,"max":4294967295,"default":202607},
+    "x":{"type":"integer","title":"横坐标","min":0,"max":255,"default":0},
+    "y":{"type":"integer","title":"纵坐标","min":0,"max":255,"default":0}
+  }},
+  "services":["lab.diffusion.measure"]
+}

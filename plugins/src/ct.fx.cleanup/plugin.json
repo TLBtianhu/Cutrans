@@ -1,0 +1,139 @@
+{
+  "abi": 46,
+  "name": "ct.fx.cleanup",
+  "title": "降噪",
+  "description": "减少持续的底噪，例如空调声和电流声。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "floor": {
+        "type": "number",
+        "title": "底噪电平",
+        "min": -95,
+        "max": -20,
+        "default": -57,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.25
+        }
+      },
+      "range": {
+        "type": "number",
+        "title": "降低多少",
+        "min": 0,
+        "max": 48,
+        "default": 14,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16
+        }
+      },
+      "smooth": {
+        "type": "number",
+        "title": "平滑",
+        "min": 0,
+        "max": 100,
+        "default": 66,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "mode": {
+        "type": "string",
+        "title": "底噪来源",
+        "enum": [
+          "Threshold",
+          "Adaptive",
+          "Learn",
+          "Hold"
+        ],
+        "default": "Adaptive",
+        "labels": {
+          "Threshold": "固定底噪",
+          "Adaptive": "自动跟随",
+          "Learn": "学习",
+          "Hold": "保持"
+        }
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "residual": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Removed"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Removed": "被去掉的"
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "降噪",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/mode"
+          },
+          {
+            "kind": "field",
+            "path": "/floor"
+          },
+          {
+            "kind": "field",
+            "path": "/range"
+          },
+          {
+            "kind": "field",
+            "path": "/smooth"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/residual"
+          },
+          {
+            "kind": "field",
+            "path": "/mix"
+          }
+        ]
+      }
+    ]
+  }
+}

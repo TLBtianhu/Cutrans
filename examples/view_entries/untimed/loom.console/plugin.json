@@ -1,0 +1,32 @@
+{
+  "abi": 46,
+  "name": "loom.console",
+  "title": "织机结综台",
+  "requires": ["loom.tie", "loom.station"],
+  "editors": {
+    "board": {
+      "target": "loom.tie",
+      "title": "结综台",
+      "description": "铜色踏板与蓝色综框的交点表示一处挂钩。点选核对，切换到系绳模式再改动。右侧按顺序踩踏试织。",
+      "as": "image",
+      "pointer": true,
+      "presentation": {"ruler": "none"},
+      "bindings": {"side": {"type": "loom.station/side", "instance": "loom"}},
+      "schema": {
+        "type": "object",
+        "fields": {
+          "tool": {
+            "type": "string", "title": "操作",
+            "enum": ["inspect", "tie"], "default": "inspect",
+            "labels": {"inspect": "核对", "tie": "改结绳"}
+          },
+          "columns": {
+            "type": "string", "title": "横排",
+            "enum": ["treadles", "shafts"], "default": "treadles",
+            "labels": {"treadles": "踏板", "shafts": "综框"}
+          }
+        }
+      }
+    }
+  }
+}

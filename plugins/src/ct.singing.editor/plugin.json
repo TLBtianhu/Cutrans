@@ -1,0 +1,101 @@
+{
+  "abi": 46,
+  "name": "ct.singing.editor",
+  "title": "歌声编辑器",
+  "description": "在歌声卷帘里选音、填词、画弯音，核对每个音的录音。",
+  "icon": "voice",
+  "requires": [
+    "ct.singing",
+    "ct.timeline",
+    "ct.singing.voice"
+  ],
+  "frameworks": [
+    "CoreFoundation",
+    "CoreGraphics",
+    "CoreText"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.singing",
+      "title": "歌声卷帘",
+      "as": "image",
+      "pointer": true,
+      "focus": "note",
+      "schema": {
+        "type": "object",
+        "fields": {
+          "note": {
+            "type": "local",
+            "target": "/notes",
+            "title": "选中音符"
+          },
+          "tool": {
+            "type": "string",
+            "title": "工具",
+            "enum": [
+              "move",
+              "bend",
+              "erase"
+            ],
+            "labels": {
+              "move": "音符",
+              "bend": "弯音",
+              "erase": "擦除"
+            },
+            "default": "move"
+          },
+          "lowPitch": {
+            "type": "integer",
+            "title": "最低音",
+            "min": 12,
+            "max": 84,
+            "default": 54
+          },
+          "rows": {
+            "type": "integer",
+            "title": "音数",
+            "min": 12,
+            "max": 72,
+            "default": 22
+          },
+          "grid": {
+            "type": "integer",
+            "title": "每拍分格",
+            "min": 1,
+            "max": 16,
+            "default": 4
+          },
+          "length": {
+            "type": "number",
+            "title": "新音符时值",
+            "min": 0.05,
+            "max": 64,
+            "default": 1,
+            "unit": "拍",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.0625
+            }
+          }
+        }
+      },
+      "tools": [
+        "tool",
+        "note",
+        "length",
+        "grid"
+      ],
+      "primary": true,
+      "bindings": {
+        "range": {
+          "type": "ct.timeline/range",
+          "instance": "timeline"
+        }
+      },
+      "presentation": {
+        "ruler": "self"
+      },
+      "slot": "main"
+    }
+  }
+}

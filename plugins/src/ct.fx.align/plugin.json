@@ -1,0 +1,185 @@
+{
+  "abi": 46,
+  "name": "ct.fx.align",
+  "title": "多麦对齐",
+  "description": "自动对齐两支话筒的时间和极性。参考话筒接侧链。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "mode": {
+        "type": "string",
+        "title": "跟踪方式",
+        "enum": [
+          "Manual",
+          "Learn",
+          "Follow"
+        ],
+        "default": "Learn",
+        "labels": {
+          "Manual": "手动",
+          "Learn": "学习",
+          "Follow": "持续跟随"
+        }
+      },
+      "offset": {
+        "type": "number",
+        "title": "手动错位",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "unit": "ms",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.08,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "search": {
+        "type": "number",
+        "title": "搜索范围",
+        "min": 0.25,
+        "max": 12,
+        "default": 12,
+        "unit": "ms",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.039
+        }
+      },
+      "polarity": {
+        "type": "string",
+        "title": "极性",
+        "enum": [
+          "Auto",
+          "Keep",
+          "Flip"
+        ],
+        "default": "Auto",
+        "labels": {
+          "Auto": "自动",
+          "Keep": "不变",
+          "Flip": "反相"
+        }
+      },
+      "source": {
+        "type": "string",
+        "title": "检测声道",
+        "enum": [
+          "Mid",
+          "Left",
+          "Right",
+          "Side"
+        ],
+        "default": "Mid",
+        "labels": {
+          "Mid": "中置",
+          "Left": "左",
+          "Right": "右",
+          "Side": "两侧"
+        }
+      },
+      "confidence": {
+        "type": "number",
+        "title": "最低相关度",
+        "min": 25,
+        "max": 98,
+        "default": 55,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.243
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Sum",
+          "Null",
+          "Reference"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Sum": "相加",
+          "Null": "相减",
+          "Reference": "参考声"
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "对齐",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/mode"
+          },
+          {
+            "kind": "field",
+            "path": "/offset"
+          },
+          {
+            "kind": "field",
+            "path": "/search"
+          },
+          {
+            "kind": "field",
+            "path": "/polarity"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "检测",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/source"
+          },
+          {
+            "kind": "field",
+            "path": "/confidence"
+          },
+          {
+            "kind": "field",
+            "path": "/listen"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

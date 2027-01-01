@@ -1,0 +1,32 @@
+{
+  "abi": 46,
+  "name": "isle.loom",
+  "title": "潮汐织样",
+  "formats": {"isle.pattern": {"present": "value"}},
+  "projection": "isle.pattern",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "knots": {
+        "type": "array", "identity": true, "title": "线结", "maxItems": 1344,
+        "items": {"type": "object", "fields": {
+          "warp": {"type": "boolean", "title": "经线"},
+          "dye": {"type": "integer", "title": "染色量", "min": 0, "max": 100, "default": 50, "unit": "%"}
+        }}
+      }
+    }
+  },
+  "actions": {
+    "weave": {"title": "在空织机上生成潮汐图案", "args": {"type": "object", "fields": {}}}
+  },
+  "editors": {
+    "loom": {
+      "target": "isle.loom", "title": "织机 · 上下拖动调染色量",
+      "as": "image", "pointer": true, "primary": true,
+      "focus": "knot", "tools": [],
+      "schema": {"type": "object", "fields": {
+        "knot": {"type": "local", "target": "/knots", "title": "选中线结"}
+      }}
+    }
+  }
+}

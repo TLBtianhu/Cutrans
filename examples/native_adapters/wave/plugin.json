@@ -1,0 +1,31 @@
+{
+  "abi":46, "name":"quietspan.expand", "title":"QuietSpan 对白扩展器", "icon":"effect",
+  "description":"衰减停顿中的底噪，左右声道共用增益。请连接单声道或立体声来源。",
+  "requires":["ct.media"], "projection":"ct.audio",
+  "schema":{"type":"object","fields":{
+    "source":{"type":"ref","title":"对白来源","format":"ct.audio","locate":"identity","description":"未连接时输出静音。从作品零秒开始计算。"},
+    "threshold":{"type":"number","title":"门限","min":-96,"max":0,"default":-34,"unit":"dBFS","display":{"decimals":1}},
+    "ratio":{"type":"number","title":"扩展比","min":1,"max":20,"default":3,"display":{"decimals":1}},
+    "range":{"type":"number","title":"最大衰减","min":0,"max":96,"default":24,"unit":"dB","description":"设为 0 即旁通。"},
+    "hold":{"type":"number","title":"保持","min":0,"max":500,"default":80,"unit":"ms"},
+    "attack":{"type":"number","title":"开启","min":0.1,"max":500,"default":3,"unit":"ms","display":{"scale":"log","decimals":1}},
+    "release":{"type":"number","title":"释放","min":1,"max":3000,"default":125,"unit":"ms","display":{"scale":"log","decimals":1}},
+    "highpass":{"type":"number","title":"检测高通","min":0,"max":1000,"default":85,"unit":"Hz","description":"只改变检测电平，设为 0 关闭。"}
+  }},
+  "ui":{"kind":"column","children":[
+    {"kind":"field","path":"/source"},
+    {"kind":"group","title":"停顿衰减","children":[
+      {"kind":"field","path":"/threshold","control":"number"},
+      {"kind":"field","path":"/ratio","control":"slider"},
+      {"kind":"field","path":"/range","control":"slider"}
+    ]},
+    {"kind":"group","title":"检测与恢复","children":[
+      {"kind":"field","path":"/highpass","control":"slider"},
+      {"kind":"field","path":"/hold","control":"slider"},
+      {"kind":"row","children":[
+        {"kind":"field","path":"/attack","control":"knob"},
+        {"kind":"field","path":"/release","control":"knob"}
+      ]}
+    ]}
+  ]}
+}

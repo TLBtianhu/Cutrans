@@ -1,0 +1,13 @@
+{
+  "abi": 46, "name": "scope.ruler", "title": "秒尺",
+  "requires": ["scope.calibration", "ct.timeline"],
+  "editors": {"main": {
+    "target": "scope.calibration", "title": "秒尺", "as": "image",
+    "pointer": true, "primary": false,
+    "presentation": {"ruler":"self"},
+    "bindings": {"range":{"type":"ct.timeline/range", "instance":"timeline"}},
+    "schema":{"type":"object","fields":{
+      "guides":{"type":"boolean","title":"辅助线","default":true}
+    }}
+  }}
+}

@@ -1,0 +1,56 @@
+{
+  "abi": 46,
+  "name": "ct.vector.editor",
+  "title": "矢量动效编辑器",
+  "description": "按住可见部件拖动，松手提交整段位移。",
+  "icon": "shape",
+  "requires": [
+    "ct.vector",
+    "ct.curve"
+  ],
+  "link": [
+    "ct.curve"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.vector",
+      "title": "矢量动效",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "selected": {
+            "type": "local",
+            "target": "/parts",
+            "title": "选中部件",
+            "description": "点选画面中的部件，点击空白处取消选中。"
+          },
+          "outline": {
+            "type": "boolean",
+            "default": true,
+            "title": "显示选中轮廓"
+          },
+          "zoom": {
+            "type": "number",
+            "min": 0.25,
+            "max": 4,
+            "default": 1,
+            "title": "编辑画面倍率",
+            "unit": "×",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      },
+      "tools": [
+        "zoom",
+        "outline",
+        "selected"
+      ],
+      "slot": "main"
+    }
+  }
+}

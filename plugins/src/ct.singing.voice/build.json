@@ -1,0 +1,7 @@
+{
+  "modules": {
+    "tempo": "../../shared/timing/Tempo.zig",
+    "voice": "../../shared/singing/Singing.zig",
+    "threads": "../../shared/platform/Thread.zig"
+  }
+}

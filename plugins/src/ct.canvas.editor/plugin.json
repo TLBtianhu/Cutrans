@@ -1,0 +1,111 @@
+{
+  "abi": 46,
+  "name": "ct.canvas.editor",
+  "title": "分层画布编辑器",
+  "description": "按画面选层、取色和绘制笔画。隐藏与独显只作用于本视图。",
+  "icon": "brush",
+  "requires": [
+    "ct.canvas",
+    "ct.layers"
+  ],
+  "link": [
+    "ct.layers"
+  ],
+  "editors": {
+    "main": {
+      "focus": "layer",
+      "target": "ct.canvas",
+      "title": "分层画布",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "tool": {
+            "type": "string",
+            "title": "工具",
+            "enum": [
+              "paint",
+              "erase",
+              "fill",
+              "pick",
+              "select"
+            ],
+            "labels": {
+              "paint": "画笔",
+              "erase": "橡皮",
+              "fill": "填充",
+              "pick": "取色",
+              "select": "选层"
+            },
+            "default": "paint",
+            "description": "填充沿闭合轮廓着色。取色读取当前可见的合成色，选层命中该点有颜色的最上层。"
+          },
+          "layer": {
+            "type": "local",
+            "target": "/layers",
+            "title": "落笔图层",
+            "description": "不选时画在最上层。目标隐藏或锁定时请先选其他图层。"
+          },
+          "hidden": {
+            "type": "local",
+            "target": "/layers",
+            "title": "本视图隐藏",
+            "description": "临时隐藏所选图层，保留它供上层裁剪的透明度。清空即可恢复。"
+          },
+          "solo": {
+            "type": "local",
+            "target": "/layers",
+            "title": "本视图独显",
+            "description": "只看所选图层并保留原裁剪。已隐藏或关闭作品输出的图层仍不显示。清空即可退出独显。"
+          },
+          "paper": {
+            "type": "boolean",
+            "title": "显示透明方格",
+            "default": true
+          },
+          "color": {
+            "type": "string",
+            "default": "#146D85",
+            "title": "颜色",
+            "description": "#RRGGBB，例如 #146D85",
+            "display": {
+              "style": "color"
+            }
+          },
+          "size": {
+            "type": "number",
+            "default": 0.06,
+            "min": 0.0001,
+            "max": 2,
+            "title": "笔径",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.005
+            },
+            "description": "相对画面短边的比例。"
+          },
+          "opacity": {
+            "type": "number",
+            "default": 1,
+            "min": 0,
+            "max": 1,
+            "title": "不透明度",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.005
+            }
+          }
+        }
+      },
+      "tools": [
+        "tool",
+        "color",
+        "size",
+        "hidden",
+        "solo"
+      ],
+      "slot": "main"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.room.editor",
+  "title": "空间混响编辑器",
+  "description": "在空间混响中显示混响衰减。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.room"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.room",
+      "slot": "processor",
+      "title": "混响衰减",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": false,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

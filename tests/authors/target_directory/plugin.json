@@ -1,0 +1,29 @@
+{
+  "abi": 46,
+  "name": "hall.seats",
+  "title": "礼堂座位",
+  "formats": {"hall.capacity": {"present": "value", "request": {"type": "object", "fields": {}}}},
+  "projection": "hall.capacity",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "seats": {
+        "title": "座位",
+        "type": "array",
+        "identity": true,
+        "maxItems": 480,
+        "items": {"type": "object", "fields": {"taken": {"type": "boolean", "title": "已预订"}}}
+      }
+    }
+  },
+  "editors": {
+    "floor": {
+      "target": "hall.seats",
+      "title": "点选座位",
+      "as": "image",
+      "primary": true,
+      "pointer": true,
+      "schema": {"type": "object", "fields": {}}
+    }
+  }
+}

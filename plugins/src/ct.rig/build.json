@@ -1,0 +1,5 @@
+{
+  "modules": {
+    "demand": "../../shared/rig/demand.zig"
+  }
+}

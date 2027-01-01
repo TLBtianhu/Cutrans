@@ -1,0 +1,32 @@
+{
+  "abi": 46,
+  "name": "orbit.world",
+  "title": "小行星组",
+  "projection": "orbit.spheres",
+  "formats": {"orbit.spheres": {"present": "value"}},
+  "schema": {
+    "type": "object",
+    "fields": {
+      "bodies": {
+        "title": "星体", "type": "array", "identity": true, "label": "name", "maxItems": 24,
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"title": "名称", "type": "string", "default": "小行星"},
+            "tint": {"title": "表面", "type": "string", "enum": ["铜红", "碧蓝", "金黄", "青瓷"], "default": "青瓷"},
+            "radius": {"title": "半径", "type": "number", "min": 0.04, "max": 1.5, "default": 0.4},
+            "x": {"title": "X", "type": "number", "min": -3, "max": 3, "default": 0},
+            "y": {"title": "Y", "type": "number", "min": -3, "max": 3, "default": 0},
+            "z": {"title": "Z", "type": "number", "min": -3, "max": 3, "default": 0}
+          }
+        },
+        "default": [
+          {"$id":"sea","name":"碧海","tint":"碧蓝","x":0,"y":0,"z":-1.32,"radius":0.91},
+          {"$id":"sun","name":"赤日","tint":"铜红","x":0,"y":0,"z":1.32,"radius":0.91},
+          {"$id":"wake","name":"晚星","tint":"青瓷","x":1.67,"y":-0.88,"z":0.12,"radius":0.39},
+          {"$id":"dawn","name":"晨星","tint":"金黄","x":-1.73,"y":1.15,"z":-0.48,"radius":0.45}
+        ]
+      }
+    }
+  }
+}

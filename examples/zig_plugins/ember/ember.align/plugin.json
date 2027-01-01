@@ -1,0 +1,31 @@
+{
+  "abi": 46,
+  "name": "ember.align",
+  "title": "双路时差仪",
+  "requires": ["ember.xcorr"],
+  "link": ["ember.xcorr"],
+  "formats": {"ember.delay": {"present": "value"}},
+  "projection": "ember.delay",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "swap": {"type":"boolean", "title":"交换参考与待测", "default":false},
+      "radius": {"type":"integer", "title":"搜索半径", "unit":"帧", "min":1, "max":64, "default":6},
+      "rateHz": {"type":"integer", "title":"采样率", "unit":"Hz", "min":1000, "max":384000, "default":48000},
+      "a": {
+        "type":"array", "title":"A 路样本", "minItems":8, "maxItems":512,
+        "items":{"type":"number", "min":-32768, "max":32768},
+        "default":[1,-2,3,1,0,-1,0,4,-3,0,1,-2,1,0,3,-4]
+      },
+      "b": {
+        "type":"array", "title":"B 路样本", "minItems":8, "maxItems":512,
+        "items":{"type":"number", "min":-32768, "max":32768},
+        "default":[0,0,-1,5,-5,-1,1,3,1,-7,7,1,-1,5,-1,1]
+      }
+    }
+  },
+  "editors": {
+    "scope": {"target":"ember.align", "title":"时差与极性", "as":"image", "primary":true,
+      "schema":{"type":"object", "fields":{"grid":{"type":"boolean", "title":"网格", "default":true}}}}
+  }
+}

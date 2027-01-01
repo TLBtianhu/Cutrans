@@ -1,0 +1,103 @@
+{
+  "abi": 46,
+  "name": "ct.rig.editor",
+  "title": "控制木偶编辑器",
+  "description": "在木偶舞台上调整关节和控制量。",
+  "icon": "figure",
+  "requires": [
+    "ct.rig",
+    "ct.layers",
+    "ct.curve"
+  ],
+  "link": [
+    "ct.layers",
+    "ct.curve"
+  ],
+  "editors": {
+    "main": {
+      "focus": "part",
+      "target": "ct.rig",
+      "title": "木偶舞台",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "tool": {
+            "type": "string",
+            "title": "工具",
+            "enum": [
+              "pose",
+              "joint",
+              "key"
+            ],
+            "labels": {
+              "pose": "摆姿势",
+              "joint": "放关节",
+              "key": "打关键帧"
+            },
+            "default": "pose"
+          },
+          "control": {
+            "type": "local",
+            "target": "/controls",
+            "title": "控制量"
+          },
+          "part": {
+            "type": "local",
+            "target": "/parts",
+            "title": "部件"
+          },
+          "hidden": {
+            "type": "local",
+            "target": "/parts",
+            "title": "本视图隐藏",
+            "description": "隐藏一个部件和它的关节，保留它对子部件的带动和剪贴作用。作品输出保持不变。"
+          },
+          "solo": {
+            "type": "local",
+            "target": "/parts",
+            "title": "本视图独显",
+            "description": "只看一个部件，清空后恢复。与隐藏选中同一部件时，隐藏优先。"
+          },
+          "trial": {
+            "type": "boolean",
+            "title": "试姿势",
+            "default": true,
+            "description": "按「试的值」显示选中控制量的姿势。"
+          },
+          "value": {
+            "type": "number",
+            "title": "试的值",
+            "min": -1,
+            "max": 1,
+            "default": 1,
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.01
+            }
+          },
+          "bones": {
+            "type": "boolean",
+            "title": "显示关节",
+            "default": true
+          },
+          "paper": {
+            "type": "boolean",
+            "title": "显示透明方格",
+            "default": true
+          }
+        }
+      },
+      "tools": [
+        "tool",
+        "control",
+        "hidden",
+        "solo",
+        "trial",
+        "value"
+      ],
+      "slot": "main"
+    }
+  }
+}

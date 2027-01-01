@@ -1,0 +1,10 @@
+{
+  "abi": 46,
+  "name": "inspect.station",
+  "title": "双人校样台",
+  "viewTypes": {"window": {"type":"object","fields":{
+    "first": {"type":"number","default":0},
+    "span": {"type":"number","min":0.001,"default":10}
+  }}},
+  "services": ["gui", "schema", "canvas", "mcp", "frontend"]
+}

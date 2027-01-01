@@ -1,0 +1,56 @@
+{
+  "abi": 46,
+  "name": "ct.decode",
+  "title": "影音解码",
+  "description": "读取图片、声音或影片。缺少的轨道输出透明画面或静音。",
+  "icon": "film",
+  "requires": [
+    "ct.media"
+  ],
+  "frameworks": [
+    "AVFoundation",
+    "AudioToolbox",
+    "CoreFoundation",
+    "CoreGraphics",
+    "CoreMedia",
+    "CoreVideo",
+    "Foundation",
+    "ImageIO",
+    "VideoToolbox"
+  ],
+  "projection": "ct.av",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "asset": {
+        "type": "asset",
+        "title": "素材",
+        "description": "选择图片、WAV 或本地影片。留空输出透明画面或静音。"
+      },
+      "offset": {
+        "type": "number",
+        "title": "素材起点",
+        "description": "正值跳过片头，负值延后播放。",
+        "unit": "s",
+        "display": {
+          "decimals": 3,
+          "plus": true,
+          "sensitivity": 0.01
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/asset"
+      },
+      {
+        "kind": "field",
+        "path": "/offset"
+      }
+    ]
+  }
+}

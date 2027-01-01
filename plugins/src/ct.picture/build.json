@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "threads": "../../shared/platform/Thread.zig",
+    "source": "../../shared/picture/source.zig"
+  }
+}

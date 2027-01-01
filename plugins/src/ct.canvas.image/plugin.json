@@ -1,0 +1,121 @@
+{
+  "abi": 46,
+  "name": "ct.canvas.image",
+  "title": "画布静帧",
+  "description": "把分层画布合成一张图，也可以只取某个图层或某块区域。",
+  "icon": "image",
+  "requires": [
+    "ct.layers",
+    "ct.media"
+  ],
+  "link": [
+    "ct.layers"
+  ],
+  "projection": "ct.image",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "ref",
+        "locate": "custom",
+        "format": "ct.layers",
+        "title": "分层图像"
+      },
+      "layer": {
+        "type": "member",
+        "source": "/source",
+        "collection": "layers",
+        "title": "提取图层",
+        "description": "留空合成全部图层，单取时保留裁剪效果"
+      },
+      "region": {
+        "type": "object",
+        "title": "取样区域（像素）",
+        "description": "区域外透明。宽或高为零时延至对应边缘",
+        "fields": {
+          "x": {
+            "type": "integer",
+            "min": 0,
+            "max": 2147483647,
+            "title": "左边界",
+            "unit": "px"
+          },
+          "y": {
+            "type": "integer",
+            "min": 0,
+            "max": 2147483647,
+            "title": "上边界",
+            "unit": "px"
+          },
+          "width": {
+            "type": "integer",
+            "min": 0,
+            "max": 2147483647,
+            "title": "宽度",
+            "unit": "px",
+            "description": "填 0 时一直取到画面边缘。"
+          },
+          "height": {
+            "type": "integer",
+            "min": 0,
+            "max": 2147483647,
+            "title": "高度",
+            "unit": "px",
+            "description": "填 0 时一直取到画面边缘。"
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "图层来源",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/source"
+          },
+          {
+            "kind": "field",
+            "path": "/layer"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "取样区域",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/region/x"
+              },
+              {
+                "kind": "field",
+                "path": "/region/y"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/region/width"
+              },
+              {
+                "kind": "field",
+                "path": "/region/height"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "abi": 46, "name": "matrix.stations", "title": "测站表",
+  "formats": {"matrix.network": {
+    "present": "value",
+    "collections": {"stations": {"title": "测站", "hierarchy": true, "fields": {
+      "height": {"type": "number"}, "region": {"type": "string"},
+      "rank": {"type": "integer"}, "active": {"type": "boolean"}
+    }}}
+  }},
+  "projection": "matrix.network",
+  "publish": {"stations": {"path": "/rows", "parent": "group", "fields": {
+    "height": "metres", "region": "area", "rank": "priority", "active": "enabled"
+  }}},
+  "schema": {"type": "object", "fields": {
+    "rows": {"type": "array", "identity": true, "label": "caption",
+      "items": {"type": "object", "fields": {
+        "caption": {"type": "string"}, "group": {"type": "local", "target": "/rows"},
+        "metres": {"type": "number"}, "area": {"type": "string"},
+        "priority": {"type": "integer"}, "enabled": {"type": "boolean"},
+        "signal": {"type": "number"}
+      }}},
+    "source": {"type": "ref", "format": "matrix.network"},
+    "station": {"type": "member", "source": "/source", "collection": "stations"},
+    "focus": {"type": "local", "target": "/rows"},
+    "unit": {"type": "string", "enum": ["m", "ft"], "default": "m"},
+    "map": {"type": "asset"},
+    "saved": {"type": "number"}
+  }},
+  "actions": {"save": {"title": "记录读数", "background": true,
+    "args": {"type": "object", "fields": {}}}}
+}

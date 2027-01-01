@@ -1,0 +1,19 @@
+{
+  "abi": 46,
+  "name": "loom.tile",
+  "title": "八针织样",
+  "description": "由上到下八行。每行八针，左端为最高位，落针为 1，留白为 0。",
+  "icon": "shape",
+  "formats": {"loom.weave": {"present": "value"}},
+  "projection": "loom.weave",
+  "schema": {"type": "object", "fields": {
+    "r1": {"type":"integer", "min":0, "max":255, "default":24,  "title":"第 1 行"},
+    "r2": {"type":"integer", "min":0, "max":255, "default":90,  "title":"第 2 行"},
+    "r3": {"type":"integer", "min":0, "max":255, "default":60,  "title":"第 3 行"},
+    "r4": {"type":"integer", "min":0, "max":255, "default":231, "title":"第 4 行"},
+    "r5": {"type":"integer", "min":0, "max":255, "default":231, "title":"第 5 行"},
+    "r6": {"type":"integer", "min":0, "max":255, "default":60,  "title":"第 6 行"},
+    "r7": {"type":"integer", "min":0, "max":255, "default":90,  "title":"第 7 行"},
+    "r8": {"type":"integer", "min":0, "max":255, "default":24,  "title":"第 8 行"}
+  }}
+}

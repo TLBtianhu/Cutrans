@@ -1,0 +1,10 @@
+{
+  "abi":46, "name":"relay.julia", "title":"朱利亚集", "requires":["ct.media"],
+  "projection":"ct.image",
+  "schema":{"type":"object","fields":{
+    "k":{"type":"integer","min":0,"max":500,"default":112,"title":"虚部 × 1000"},
+    "delay":{"type":"integer","min":0,"max":5000,"title":"模拟等待（毫秒）"},
+    "mode":{"type":"string","enum":["sync","async","error"],"default":"async","title":"计算方式","labels":{"sync":"同步","async":"后台","error":"模拟失败"}},
+    "memo":{"type":"string","title":"备注"}
+  }}
+}

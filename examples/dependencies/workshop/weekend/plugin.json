@@ -1,0 +1,20 @@
+{
+  "abi": 46,
+  "name": "vistas.weekend",
+  "requires": ["vistas.day"],
+  "title": "周末排班",
+  "icon": "document",
+  "description": "选择周六、周日的工坊班额。两天选同一个模板时，编辑一次会同时改动两天。",
+  "formats": {"vistas.itinerary": {"present": "value"}},
+  "projection": "vistas.itinerary",
+  "schema": {"type": "object", "fields": {
+    "sat": {"type":"ref","title":"周六班额","format":"vistas.capacity","locate":"origin","required":true},
+    "sun": {"type":"ref","title":"周日班额","format":"vistas.capacity","locate":"origin","required":true}
+  }},
+  "ui": {"kind":"column","children":[
+    {"kind":"field","path":"/sat"},
+    {"kind":"canvas","slot":"capacity","height":100,"path":"/sat"},
+    {"kind":"field","path":"/sun"},
+    {"kind":"canvas","slot":"capacity","height":100,"path":"/sun"}
+  ]}
+}

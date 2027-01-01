@@ -1,0 +1,15 @@
+{
+  "abi": 46,
+  "name": "orbit.iris",
+  "title": "三相星盘",
+  "icon": "motion",
+  "description": "没接来源时绘制旋转星图。接入视频后，同一帧的三圈分别加速、定格、折返，四秒后闭合快门。",
+  "requires": ["ct.media"],
+  "projection": "ct.video",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {"type":"ref","format":"ct.video","title":"观测对象","locate":"custom"}
+    }
+  }
+}

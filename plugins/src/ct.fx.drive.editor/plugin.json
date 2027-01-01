@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.drive.editor",
+  "title": "饱和染色编辑器",
+  "description": "在饱和染色中显示输入与输出。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.drive"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.drive",
+      "slot": "processor",
+      "title": "输入与输出",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": false,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

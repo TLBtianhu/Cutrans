@@ -1,0 +1,7 @@
+{
+  "modules": {
+    "hearing": "../../shared/listen/Listen.zig",
+    "threads": "../../shared/platform/Thread.zig",
+    "metering": "../../shared/sound/loudness.zig"
+  }
+}

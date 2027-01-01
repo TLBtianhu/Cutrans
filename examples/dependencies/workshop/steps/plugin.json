@@ -1,0 +1,12 @@
+{
+  "abi":46,
+  "name":"vistas.steps",
+  "title":"班额加减器",
+  "requires":["vistas.day"],
+  "frameworks":["CoreGraphics","CoreText","CoreFoundation"],
+  "editors":{"desk":{
+    "target":"vistas.day","slot":"capacity","title":"调整名额",
+    "as":"image","pointer":true,"embeddedOnly":true,
+    "schema":{"type":"object","fields":{}}
+  }}
+}

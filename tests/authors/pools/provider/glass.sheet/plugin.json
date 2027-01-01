@@ -1,0 +1,16 @@
+{
+  "name": "glass.sheet", "abi": 46, "title": "玻璃色表",
+  "requires": ["glass.curve"], "link": ["glass.curve"],
+  "formats": {
+    "glass.plane": {
+      "present": "image",
+      "request": {
+        "type": "object", "fields": {
+          "width": {"type":"integer","min":1,"default":320},
+          "height": {"type":"integer","min":1,"default":180},
+          "holdMs": {"type":"integer","min":0,"max":2000,"default":0}
+        }
+      }
+    }
+  }
+}

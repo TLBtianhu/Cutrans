@@ -1,0 +1,8 @@
+{
+  "abi":46,
+  "name":"luma.fixture",
+  "title":"Luma 测试卡",
+  "requires":["ct.media"],
+  "projection":"ct.image",
+  "schema":{"type":"object","fields":{"file":{"type":"asset","title":"原始测试卡"}}}
+}

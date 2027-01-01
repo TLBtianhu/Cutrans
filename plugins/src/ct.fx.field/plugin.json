@@ -1,0 +1,187 @@
+{
+  "abi": 46,
+  "name": "ct.fx.field",
+  "title": "声场宽度",
+  "description": "调左右宽度，把低频收回中间。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "width": {
+        "type": "number",
+        "title": "宽度",
+        "min": 0,
+        "max": 200,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.667
+        }
+      },
+      "mono": {
+        "type": "number",
+        "title": "低频归中",
+        "min": 10,
+        "max": 650,
+        "default": 100,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "mid": {
+        "type": "number",
+        "title": "中置增益",
+        "min": -24,
+        "max": 12,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "side": {
+        "type": "number",
+        "title": "两侧增益",
+        "min": -24,
+        "max": 12,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "balance": {
+        "type": "number",
+        "title": "左右平衡",
+        "min": -100,
+        "max": 100,
+        "default": 0,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.667,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "rotate": {
+        "type": "number",
+        "title": "旋转",
+        "min": -90,
+        "max": 90,
+        "default": 0,
+        "unit": "°",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.6,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "solo": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Stereo",
+          "Mono",
+          "Sides",
+          "M/S"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mono": "单声道",
+          "Sides": "两侧",
+          "M/S": "中侧分听"
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "宽度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/width"
+          },
+          {
+            "kind": "field",
+            "path": "/mono"
+          },
+          {
+            "kind": "field",
+            "path": "/mid"
+          },
+          {
+            "kind": "field",
+            "path": "/side"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "位置",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/balance"
+          },
+          {
+            "kind": "field",
+            "path": "/rotate"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/solo"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

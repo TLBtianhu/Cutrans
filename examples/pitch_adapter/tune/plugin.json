@@ -1,0 +1,25 @@
+{
+  "abi":46, "name":"test.pitch32", "title":"调音验收 · 两个相连音符",
+  "requires":["ct.media"], "projection":"ct.audio",
+  "schema":{"type":"object","fields":{
+    "source":{"type":"ref","title":"测试元音","format":"ct.audio","required":true},
+    "analysis":{"type":"asset","title":"音高帧"},
+    "engine":{"type":"string","title":"引擎","enum":["waveform","model"],"default":"waveform"},
+    "boundary":{"type":"integer","title":"偏移（帧）","min":-24000,"max":24000},
+    "notes":{"type":"array","title":"连音","identity":true,"label":"name","minItems":2,"maxItems":2,
+      "items":{"type":"object","fields":{
+        "name":{"type":"string","title":"音符"},
+        "shift":{"type":"number","title":"移调（半音）","min":-12,"max":12}
+      }},
+      "default":[{"$id":"head","name":"前半段","shift":1},{"$id":"tail","name":"后半段","shift":1}]}
+  }},
+  "actions":{"analyze":{"title":"分析 40 秒元音","background":true,"args":{"type":"object","fields":{}}}},
+  "ui":{"kind":"column","children":[
+    {"kind":"field","path":"/source"},
+    {"kind":"action","name":"analyze"},
+    {"kind":"field","path":"/engine","control":"segments"},
+    {"kind":"field","path":"/boundary","control":"slider"},
+    {"kind":"list","path":"/notes"},
+    {"kind":"field","path":"/notes/@/shift","control":"slider"}
+  ]}
+}

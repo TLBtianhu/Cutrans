@@ -1,0 +1,8 @@
+{
+  "abi": 46,
+  "name": "islet.desk",
+  "title": "岛屿航线工作室",
+  "services": ["gui"],
+  "uses": ["canvas", "schema"],
+  "requires": ["islet.chart"]
+}

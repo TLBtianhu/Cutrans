@@ -1,0 +1,7 @@
+{
+  "modules": {
+    "hearing": "../../shared/listen/Listen.zig",
+    "beat": "../../shared/listen/Beat.zig",
+    "board": "../../shared/text/platform/Board.zig"
+  }
+}

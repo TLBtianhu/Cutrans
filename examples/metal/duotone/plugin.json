@@ -1,0 +1,9 @@
+{
+  "abi": 46, "name": "atelier.duotone", "title": "冷暖对调",
+  "frameworks": ["Foundation", "Metal"], "requires": ["atelier.sunset"],
+  "projection": "atelier.surface",
+  "schema": {"type": "object", "fields": {
+    "source": {"type": "ref", "format": "atelier.surface", "title": "原画", "locate": "origin"},
+    "strength": {"type": "integer", "title": "冷调", "unit": "%", "default": 75, "min": 0, "max": 100}
+  }}
+}

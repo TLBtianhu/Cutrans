@@ -1,0 +1,187 @@
+diff --git a/src/ui/metal_texture.zig b/src/ui/metal_texture.zig
+--- a/src/ui/metal_texture.zig
++++ b/src/ui/metal_texture.zig
+@@ -37,12 +37,38 @@
+ /// A LUT's 3D texture, kept by its key.
+ const LutEntry = struct { key: u64, size: u16, texture: objc.Object, used: u64 };
+ 
++// replaceRegion writes immediately, even if the last frame has not yet
++// been committed. Keep its bytes intact until that command buffer finishes.
++// A batch only holds a command reference, with no callback back to the pool.
++const UploadBatch = struct {
++    const Slot = struct { texture: objc.Object, width: u32, height: u32 };
++    slots: std.ArrayList(?Slot) = .empty,
++    reader: ?objc.Object = null,
++
++    fn available(batch: *UploadBatch) bool {
++        const cmd = batch.reader orelse return true;
++        switch (objc.msg(objc.NSUInteger, cmd, "status", .{})) {
++            4, 5 => {}, // MTLCommandBufferStatusCompleted or Error
++            else => return false,
++        }
++        objc.release(cmd);
++        batch.reader = null;
++        return true;
++    }
++
++    fn deinit(batch: *UploadBatch, gpa: std.mem.Allocator) void {
++        if (batch.reader) |cmd| objc.release(cmd);
++        for (batch.slots.items) |item| if (item) |s| objc.release(s.texture);
++        batch.slots.deinit(gpa);
++    }
++};
++
+ pub const Textures = struct {
+     gpa: std.mem.Allocator,
+     cache: ?*anyopaque = null,
+-    /// Textures for bytes, by slot, and their sizes.
+-    uploads: std.ArrayList(?objc.Object) = .empty,
+-    sizes: std.ArrayList([2]u32) = .empty,
++    /// A synchronous snapshot can overlap every slot of encodeInto.
++    /// Allocate textures only for the batches actually used.
++    uploads: [@import("metal.zig").frames_in_flight + 1]UploadBatch = @splat(.{}),
+     /// The colour stage's pipeline and its LUT sampler.
+     post: ?objc.Object = null,
+     lut_sampler: ?objc.Object = null,
+@@ -83,11 +109,9 @@
+     }
+ 
+     pub fn deinit(t: *Textures) void {
+-        for (t.uploads.items) |u| if (u) |o| objc.release(o);
++        for (&t.uploads) |*batch| batch.deinit(t.gpa);
+         for (t.targets.items) |u| if (u) |o| objc.release(o);
+         for (t.luts.items) |e| objc.release(e.texture);
+-        t.uploads.deinit(t.gpa);
+-        t.sizes.deinit(t.gpa);
+         t.targets.deinit(t.gpa);
+         t.luts.deinit(t.gpa);
+         t.resolved.deinit(t.gpa);
+@@ -102,8 +126,13 @@
+     pub fn prepare(t: *Textures, device: objc.Object, cmd: objc.Object, textures: []const gpu.Texture, held: *std.ArrayList(*anyopaque)) void {
+         t.frame +%= 1;
+         t.resolved.clearRetainingCapacity();
++        // Reap finished readers even if this frame has no byte textures.
++        var free: ?*UploadBatch = null;
++        for (&t.uploads) |*batch| {
++            if (batch.available() and free == null) free = batch;
++        }
+         for (textures, 0..) |tex, slot| {
+-            const r = t.resolve(device, cmd, tex, slot, held);
++            const r = t.resolve(device, cmd, tex, slot, held, free);
+             t.resolved.append(t.gpa, r) catch return;
+         }
+     }
+@@ -113,7 +142,7 @@
+         return if (slot < t.resolved.items.len) t.resolved.items[slot] else null;
+     }
+ 
+-    fn resolve(t: *Textures, device: objc.Object, cmd: objc.Object, tex: gpu.Texture, slot: usize, held: *std.ArrayList(*anyopaque)) ?objc.Object {
++    fn resolve(t: *Textures, device: objc.Object, cmd: objc.Object, tex: gpu.Texture, slot: usize, held: *std.ArrayList(*anyopaque), free: ?*UploadBatch) ?objc.Object {
+         var planes: [2]?objc.Object = .{ null, null };
+         var mode = color.sourceMode(tex.format);
+         var srgb = false;
+@@ -139,7 +168,7 @@
+                 planes[plane] = t.wrap(device, pb, f, sz[0], sz[1], plane, held) orelse return null;
+             };
+         } else {
+-            planes[0] = t.upload(device, tex, slot) orelse return null;
++            planes[0] = t.upload(device, cmd, free orelse return null, tex, slot) orelse return null;
+         }
+         // A texture passed through (`Texture.encoding`) is sampled as it
+         // is, any pixel format, or made display sRGB by source mode 4; on
+@@ -165,22 +194,21 @@
+         return CVMetalTextureGetTexture(cv.?);
+     }
+ 
+-    fn upload(t: *Textures, device: objc.Object, tex: gpu.Texture, slot: usize) ?objc.Object {
++    fn upload(t: *Textures, device: objc.Object, cmd: objc.Object, batch: *UploadBatch, tex: gpu.Texture, slot: usize) ?objc.Object {
+         if (tex.bgra.len == 0 or tex.width == 0 or tex.height == 0) return null;
+-        while (t.uploads.items.len <= slot) {
+-            t.uploads.append(t.gpa, null) catch return null;
+-            t.sizes.append(t.gpa, .{ 0, 0 }) catch return null;
+-        }
+-        if (t.uploads.items[slot] == null or t.sizes.items[slot][0] != tex.width or t.sizes.items[slot][1] != tex.height) {
+-            if (t.uploads.items[slot]) |o| objc.release(o);
++        while (batch.slots.items.len <= slot) batch.slots.append(t.gpa, null) catch return null;
++        const item = &batch.slots.items[slot];
++        if (item.* == null or item.*.?.width != tex.width or item.*.?.height != tex.height) {
+             const desc = objc.msg(objc.Object, objc.class("MTLTextureDescriptor"), "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", .{
+                 bgra8, @as(objc.NSUInteger, tex.width), @as(objc.NSUInteger, tex.height), objc.NO,
+             });
+             objc.msg(void, desc, "setUsage:", .{@as(objc.NSUInteger, 1)}); // shader read
+-            t.uploads.items[slot] = objc.msg(?objc.Object, device, "newTextureWithDescriptor:", .{desc});
+-            t.sizes.items[slot] = .{ tex.width, tex.height };
+-        }
+-        const o = t.uploads.items[slot] orelse return null;
++            const next = objc.msg(?objc.Object, device, "newTextureWithDescriptor:", .{desc}) orelse return null;
++            if (item.*) |old| objc.release(old.texture);
++            item.* = .{ .texture = next, .width = tex.width, .height = tex.height };
++        }
++        if (batch.reader == null) batch.reader = objc.retain(cmd);
++        const o = item.*.?.texture;
+         const stride = if (tex.stride > 0) tex.stride else @as(usize, tex.width) * 4;
+         objc.msg(void, o, "replaceRegion:mipmapLevel:withBytes:bytesPerRow:", .{
+             Region{ .x = 0, .y = 0, .z = 0, .w = tex.width, .h = tex.height, .d = 1 }, @as(objc.NSUInteger, 0), @as(*const anyopaque, tex.bgra.ptr), @as(objc.NSUInteger, stride),
+diff --git a/src/ui/tests_encode_into.zig b/src/ui/tests_encode_into.zig
+--- a/src/ui/tests_encode_into.zig
++++ b/src/ui/tests_encode_into.zig
+@@ -148,3 +148,59 @@
+     defer gpa.free(got);
+     try testing.expectEqualSlices(u8, shown.bytes, got);
+ }
++
++test "Cutrans: each deferred Metal command samples its own BGRA upload" {
++    if (text.portable) return error.SkipZigTest;
++    const pool = objc.Pool.push();
++    defer pool.pop();
++    const queue = objc.msg(objc.Object, @as(objc.Object, @ptrCast(ui.metalDevice().?)), "newCommandQueue", .{});
++    defer objc.release(queue);
++    const Swatch = struct {
++        pixel: [4]u8 = .{ 0, 0, 0, 255 },
++
++        fn view(s: *@This(), c: *ui.Context) void {
++            ui.texture(c, .{ .width = .{ .px = 16 }, .height = .{ .px = 16 } }, .{ .width = 1, .height = 1, .bgra = &s.pixel }, .{ 0, 0, 1, 1 }, 1);
++        }
++    };
++    var swatch: Swatch = .{};
++    var t: ui.Tester = undefined;
++    try t.init(testing.allocator, .init(&swatch, Swatch.view), .{ .width = 16, .height = 16, .scale = 1 });
++    defer t.deinit();
++    t.settle(0.1);
++    const colors = [_][4]u8{ .{ 0, 0, 255, 255 }, .{ 0, 255, 0, 255 }, .{ 255, 0, 0, 255 } };
++    var targets: [colors.len]objc.Object = undefined;
++    for (&targets) |*target| target.* = newTexture(80, 16, 16);
++    defer for (targets) |target| objc.release(target);
++    const center = (8 * 16 + 8) * 4;
++    // Round two reuses finished uploads and takes a synchronous snapshot
++    // while all three application commands still await submission.
++    for (0..2) |round| {
++        var commands: [colors.len]objc.Object = undefined;
++        {
++            var encoded: usize = 0;
++            // Even a failed assertion must let the renderer drain.
++            defer for (commands[0..encoded]) |cmd| objc.msg(void, cmd, "commit", .{});
++            for (&commands, targets, 0..) |*cmd, target, i| {
++                swatch.pixel = colors[(i + round) % colors.len];
++                t.frame();
++                cmd.* = objc.msg(objc.Object, queue, "commandBuffer", .{});
++                try testing.expect(t.encodeInto(@ptrCast(cmd.*), @ptrCast(target)));
++                encoded += 1;
++            }
++            if (round == 1) {
++                swatch.pixel = .{ 255, 255, 255, 255 };
++                t.frame();
++                const snapshot = try t.render(testing.allocator);
++                defer snapshot.deinit(testing.allocator);
++                try testing.expectEqual(swatch.pixel, snapshot.bytes[center..][0..4].*);
++            }
++        }
++        for (commands, targets, 0..) |cmd, target, i| {
++            objc.msg(void, cmd, "waitUntilCompleted", .{});
++            try testing.expectEqual(@as(objc.NSUInteger, 4), objc.msg(objc.NSUInteger, cmd, "status", .{}));
++            const pixels = try bytesOf(testing.allocator, target, 16, 16);
++            defer testing.allocator.free(pixels);
++            try testing.expectEqual(colors[(i + round) % colors.len], pixels[center..][0..4].*);
++        }
++    }
++}

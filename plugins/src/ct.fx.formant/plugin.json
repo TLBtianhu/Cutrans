@@ -1,0 +1,266 @@
+{
+  "abi": 46,
+  "name": "ct.fx.formant",
+  "title": "共振峰",
+  "description": "不改音高，只改嗓音的粗细。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "cents": {
+        "type": "number",
+        "title": "共振峰移动",
+        "min": -2400,
+        "max": 2400,
+        "default": 0,
+        "unit": "音分",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 1,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "range": {
+        "type": "number",
+        "title": "变化上限",
+        "min": 0,
+        "max": 24,
+        "default": 14,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.08
+        }
+      },
+      "hp": {
+        "type": "number",
+        "title": "最低频率",
+        "min": 35,
+        "max": 4000,
+        "default": 145,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "lp": {
+        "type": "number",
+        "title": "最高频率",
+        "min": 600,
+        "max": 18000,
+        "default": 5400,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "soften": {
+        "type": "number",
+        "title": "平滑",
+        "min": 0,
+        "max": 100,
+        "default": 20,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "time": {
+        "type": "number",
+        "title": "跟随速度",
+        "min": 1,
+        "max": 120,
+        "default": 9,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "match": {
+        "type": "number",
+        "title": "响度匹配",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "channel": {
+        "type": "string",
+        "title": "处理声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Difference"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Difference": "被去掉的"
+        }
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "floor": {
+        "type": "number",
+        "title": "低于此不处理",
+        "min": -108,
+        "max": -24,
+        "default": -78,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.28
+        }
+      },
+      "protect": {
+        "type": "number",
+        "title": "保护辅音",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "嗓音",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/cents"
+          },
+          {
+            "kind": "field",
+            "path": "/soften"
+          },
+          {
+            "kind": "field",
+            "path": "/match"
+          },
+          {
+            "kind": "field",
+            "path": "/protect"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "范围",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/hp"
+          },
+          {
+            "kind": "field",
+            "path": "/lp"
+          },
+          {
+            "kind": "field",
+            "path": "/floor"
+          },
+          {
+            "kind": "field",
+            "path": "/range"
+          },
+          {
+            "kind": "field",
+            "path": "/time"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/channel"
+          },
+          {
+            "kind": "field",
+            "path": "/listen"
+          },
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

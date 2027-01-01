@@ -1,0 +1,43 @@
+{
+  "abi": 46,
+  "name": "ink.route",
+  "title": "航标路线",
+  "formats": {"ink.path": {"present": "value"}},
+  "projection": "ink.path",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "marks": {
+        "title": "航标", "type": "array", "identity": true, "label": "name",
+        "maxItems": 64,
+        "items": {"type": "object", "fields": {
+          "name": {"type": "string", "title": "名称"},
+          "x": {"type": "number", "title": "横向", "min": 0, "max": 1},
+          "y": {"type": "number", "title": "纵向", "min": 0, "max": 1}
+        }},
+        "default": [
+          {"$id": "pier", "name": "码头", "x": 0.16, "y": 0.69},
+          {"$id": "buoy", "name": "浮标", "x": 0.40, "y": 0.38},
+          {"$id": "cape", "name": "岬角", "x": 0.64, "y": 0.58},
+          {"$id": "port", "name": "港湾", "x": 0.84, "y": 0.29}
+        ]
+      }
+    }
+  },
+  "ui": {"kind": "column", "children": [
+    {"kind": "canvas", "editor": "ink.route/course", "height": 208},
+    {"kind": "list", "path": "/marks"},
+    {"kind": "field", "path": "/marks/@/x", "control": "slider"},
+    {"kind": "field", "path": "/marks/@/y", "control": "slider"}
+  ]},
+  "editors": {
+    "course": {
+      "title": "航线图", "target": "ink.route", "as": "image", "pointer": true,
+      "focus": "mark", "primary": true, "tools": ["detail", "mark"],
+      "schema": {"type": "object", "fields": {
+        "mark": {"type": "local", "target": "/marks", "title": "航标"},
+        "detail": {"type": "boolean", "title": "放大中心", "default": false}
+      }}
+    }
+  }
+}

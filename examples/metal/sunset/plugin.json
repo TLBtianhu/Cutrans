@@ -1,0 +1,12 @@
+{
+  "abi": 46, "name": "atelier.sunset", "title": "晚霞",
+  "frameworks": ["Foundation", "Metal"],
+  "formats": {"atelier.surface": {"present": "opaque", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "atelier.surface",
+  "schema": {"type": "object", "fields": {
+    "sun": {"type": "integer", "title": "落日横坐标", "unit": "%", "default": 63, "min": 0, "max": 100}
+  }}
+}

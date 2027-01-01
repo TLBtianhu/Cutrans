@@ -1,0 +1,4 @@
+{
+  "abi": 46, "name": "demo.ruler", "title": "标尺布局",
+  "services": ["gui"], "uses": ["canvas"], "requires": ["ct.timeline"]
+}

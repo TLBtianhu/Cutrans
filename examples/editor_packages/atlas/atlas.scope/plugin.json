@@ -1,0 +1,16 @@
+{
+  "abi": 46,
+  "name": "atlas.scope",
+  "title": "星图取景",
+  "viewTypes": {
+    "field": {
+      "type": "object",
+      "title": "视野",
+      "fields": {
+        "x": { "type": "number", "title": "水平中心", "min": 0, "max": 100, "default": 50 },
+        "y": { "type": "number", "title": "垂直中心", "min": 0, "max": 60, "default": 30 },
+        "zoom": { "type": "number", "title": "倍率", "min": 0.5, "max": 5, "default": 1 }
+      }
+    }
+  }
+}

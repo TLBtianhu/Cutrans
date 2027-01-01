@@ -1,0 +1,10 @@
+{
+  "abi":46,
+  "name":"delta.relay",
+  "title":"图版引用",
+  "requires":["delta.estuary"],
+  "projection":"delta.chart",
+  "schema":{"type":"object","fields":{
+    "source":{"type":"ref","format":"delta.chart","title":"底图","locate":"identity","required":true}
+  }}
+}

@@ -1,0 +1,73 @@
+{
+  "abi": 46,
+  "name": "ct.mixer.spatial",
+  "title": "空间声场",
+  "description": "在平面上拖动各轨的声音位置。",
+  "icon": "mixer",
+  "requires": [
+    "ct.mixer.monitor",
+    "ct.mixer",
+    "ct.curve",
+    "ct.pan"
+  ],
+  "frameworks": [
+    "CoreGraphics",
+    "CoreFoundation",
+    "CoreText"
+  ],
+  "link": [
+    "ct.curve",
+    "ct.pan"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.mixer",
+      "title": "空间声场",
+      "as": "av",
+      "pointer": true,
+      "bindings": {
+        "monitor": {"type": "ct.mixer.monitor/listening", "instance": "monitor"}
+      },
+      "presentation": {
+        "monitor": true,
+        "transport": true,
+        "ruler": "none"
+      },
+      "schema": {
+        "type": "object",
+        "fields": {
+          "bank": {
+            "type": "integer",
+            "title": "输入页（每页 8 轨）",
+            "min": 1,
+            "max": 8192,
+            "default": 1
+          },
+          "plane": {
+            "type": "string",
+            "title": "声场平面",
+            "enum": [
+              "XY",
+              "XZ",
+              "YZ"
+            ],
+            "default": "XY"
+          },
+          "guides": {
+            "type": "boolean",
+            "title": "显示网格与辅助线",
+            "default": true
+          },
+          "focus": {
+            "type": "local",
+            "title": "高亮轨（空时跟随峰值）",
+            "target": "/tracks"
+          }
+        }
+      },
+      "tools": [
+        "guides"
+      ]
+    }
+  }
+}

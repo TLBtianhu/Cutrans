@@ -1,0 +1,11 @@
+{
+  "abi": 46,
+  "name": "carry.shore",
+  "title": "归舟",
+  "requires": ["carry.sky"],
+  "projection": "carry.image",
+  "schema": {"type":"object", "fields":{
+    "source":{"type":"ref","title":"江面","format":"carry.image","locate":"identity","required":true},
+    "sail":{"type":"boolean","title":"扬帆","default":true}
+  }}
+}

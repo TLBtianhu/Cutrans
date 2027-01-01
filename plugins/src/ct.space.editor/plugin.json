@@ -1,0 +1,120 @@
+{
+  "abi": 46,
+  "name": "ct.space.editor",
+  "title": "三维场景编辑器",
+  "description": "在编辑图中拖动模型，开启独立视角后可拖动空白处环绕观察。",
+  "icon": "cube",
+  "requires": [
+    "ct.space",
+    "ct.curve"
+  ],
+  "link": [
+    "ct.curve"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.space",
+      "title": "三维场景",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "free": {
+            "type": "boolean",
+            "title": "独立视角",
+            "description": "开启后拖动空白处环绕观察，关闭时跟随作品镜头。"
+          },
+          "yaw": {
+            "type": "number",
+            "title": "观察方位角",
+            "min": -360,
+            "max": 360,
+            "default": 35,
+            "unit": "°",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "pitch": {
+            "type": "number",
+            "title": "观察仰角",
+            "min": -90,
+            "max": 90,
+            "default": 25,
+            "unit": "°",
+            "display": {
+              "decimals": 1,
+              "plus": true,
+              "sensitivity": 0.25
+            }
+          },
+          "distance": {
+            "type": "number",
+            "title": "观察距离",
+            "min": 0.05,
+            "max": 100,
+            "default": 8
+          },
+          "fov": {
+            "type": "number",
+            "title": "观察垂直视角",
+            "min": 5,
+            "max": 150,
+            "default": 38,
+            "unit": "°",
+            "display": {
+              "decimals": 1,
+              "sensitivity": 0.25
+            }
+          },
+          "x": {
+            "type": "number",
+            "title": "观察目标 X",
+            "min": -1000,
+            "max": 1000
+          },
+          "y": {
+            "type": "number",
+            "title": "观察目标 Y",
+            "min": -1000,
+            "max": 1000
+          },
+          "z": {
+            "type": "number",
+            "title": "观察目标 Z",
+            "min": -1000,
+            "max": 1000
+          },
+          "selected": {
+            "type": "local",
+            "target": "/meshes",
+            "title": "选中模型",
+            "description": "模型重排或改名后仍保持选中，点击空白处清除选择。"
+          },
+          "hidden": {
+            "type": "local",
+            "target": "/meshes",
+            "title": "本视图隐藏",
+            "description": "隐藏一个模型，点击时可选中它背后的模型。作品镜头、画面和 GLB 导出保持不变。"
+          },
+          "solo": {
+            "type": "local",
+            "target": "/meshes",
+            "title": "本视图独显",
+            "description": "只看一个模型，清空后恢复。与隐藏选中同一模型时，隐藏优先。"
+          }
+        }
+      },
+      "tools": [
+        "free",
+        "selected",
+        "hidden",
+        "solo"
+      ],
+      "slot": "main"
+    }
+  }
+}

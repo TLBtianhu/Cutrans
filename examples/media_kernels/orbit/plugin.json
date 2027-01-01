@@ -1,0 +1,19 @@
+{
+  "abi": 46,
+  "name": "orbit.eclipse",
+  "title": "环影",
+  "description": "逆光行星和一颗每八秒绕行一周的卫星。透明星空可以叠在其他画面上。",
+  "icon": "motion",
+  "formats": {"orbit.sky": {"present": "image", "request": {"type": "object", "fields": {
+    "t": {"type":"number","default":0,"unit":"s"},
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "orbit.sky",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "tilt": {"type": "number", "title": "星环倾角", "unit": "°", "default": 21, "min": -45, "max": 45}
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "abi": 46, "name": "loom.west", "title": "左斜与方篮", "requires": ["loom.notation"],
+  "exports": {
+    "twill": {"format": "loom.card8", "title": "斜纹", "path": "twill.card", "description": "经线浮长两格，每行左移一格。"},
+    "basket": {"format": "loom.card8", "title": "方篮", "path": "basket.card", "description": "两经两纬交错。"}
+  }
+}

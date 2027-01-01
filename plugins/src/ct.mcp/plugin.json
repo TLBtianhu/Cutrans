@@ -1,0 +1,7 @@
+{
+  "abi": 46,
+  "name": "ct.mcp",
+  "title": "MCP 编辑入口",
+  "description": "通过标准输入输出或桌面连接访问这台运行时提供的操作。",
+  "services": ["mcp"]
+}

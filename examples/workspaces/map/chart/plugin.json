@@ -1,0 +1,31 @@
+{
+  "abi": 46,
+  "name": "islet.chart",
+  "title": "潮汐群岛",
+  "icon": "motion",
+  "formats": {"islet.frame": {"present": "image", "request": {"type": "object", "fields": {
+    "t": {"type":"number","default":0,"unit":"s"},
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "islet.frame",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "east": {"type": "number", "title": "横坐标", "description": "控制点从左到右的位置", "min": 0, "max": 1, "default": 0.38},
+      "south": {"type": "number", "title": "纵坐标", "description": "控制点从上到下的位置", "min": 0, "max": 1, "default": 0.15},
+      "duration": {"type": "number", "title": "单程用时", "unit": "s", "min": 1, "max": 20, "default": 4}
+    }
+  },
+  "editors": {
+    "rudder": {
+      "target": "islet.chart",
+      "title": "航线控制点",
+      "as": "image",
+      "pointer": true,
+      "schema": {"type": "object", "fields": {
+        "guides": {"type": "boolean", "title": "辅助线", "default": true}
+      }}
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "abi": 46,
+  "name": "twin.range",
+  "title": "桥轴取景",
+  "viewTypes": {
+    "extent": {
+      "type": "object", "title": "横向取景",
+      "fields": {
+        "first": {"type": "number", "title": "左端里程", "unit": "m", "min": -48, "max": 48, "default": -4},
+        "width": {"type": "number", "title": "可见长度", "unit": "m", "min": 4, "max": 96, "default": 32}
+      }
+    }
+  }
+}

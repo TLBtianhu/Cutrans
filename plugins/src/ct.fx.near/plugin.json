@@ -1,0 +1,266 @@
+{
+  "abi": 46,
+  "name": "ct.fx.near",
+  "title": "去房间声",
+  "description": "减少录音里的房间回响，听起来更近。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "rt60": {
+        "type": "number",
+        "title": "房间混响时间",
+        "min": 0.12,
+        "max": 2.4,
+        "default": 0.58,
+        "unit": "s",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "range": {
+        "type": "number",
+        "title": "最多压低",
+        "min": 0,
+        "max": 18,
+        "default": 8,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.06
+        }
+      },
+      "hp": {
+        "type": "number",
+        "title": "最低频率",
+        "min": 40,
+        "max": 9000,
+        "default": 145,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "lp": {
+        "type": "number",
+        "title": "最高频率",
+        "min": 240,
+        "max": 21000,
+        "default": 14500,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "early": {
+        "type": "number",
+        "title": "保留前段",
+        "min": 20,
+        "max": 120,
+        "default": 48,
+        "unit": "ms",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.333
+        }
+      },
+      "attack": {
+        "type": "number",
+        "title": "启动",
+        "min": 0.05,
+        "max": 200,
+        "default": 14,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "release": {
+        "type": "number",
+        "title": "恢复",
+        "min": 4,
+        "max": 2400,
+        "default": 11,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "channel": {
+        "type": "string",
+        "title": "处理声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Removed"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Removed": "被去掉的"
+        }
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "floor": {
+        "type": "number",
+        "title": "低于此不处理",
+        "min": -110,
+        "max": -24,
+        "default": -85,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.287
+        }
+      },
+      "protect": {
+        "type": "number",
+        "title": "保留起音",
+        "min": 0,
+        "max": 100,
+        "default": 92,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "房间",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/rt60"
+          },
+          {
+            "kind": "field",
+            "path": "/early"
+          },
+          {
+            "kind": "field",
+            "path": "/range"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "范围",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/hp"
+          },
+          {
+            "kind": "field",
+            "path": "/lp"
+          },
+          {
+            "kind": "field",
+            "path": "/floor"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/attack"
+          },
+          {
+            "kind": "field",
+            "path": "/release"
+          },
+          {
+            "kind": "field",
+            "path": "/protect"
+          },
+          {
+            "kind": "field",
+            "path": "/channel"
+          },
+          {
+            "kind": "field",
+            "path": "/listen"
+          },
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

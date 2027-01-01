@@ -1,0 +1,17 @@
+{
+  "abi": 46,
+  "name": "tidal.seascape",
+  "title": "海岸余晖",
+  "formats": {"tidal.picture": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "tidal.picture",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "sun": {"type": "number", "title": "太阳高度", "min": 0, "max": 100, "default": 56, "unit": "%"},
+      "warmth": {"type": "number", "title": "天空暖度", "min": 0, "max": 100, "default": 28, "unit": "%"}
+    }
+  }
+}

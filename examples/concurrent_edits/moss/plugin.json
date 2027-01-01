@@ -1,0 +1,18 @@
+{
+  "abi": 46,
+  "name": "fen.moss",
+  "title": "苔藓织谱",
+  "formats": {
+    "fen.stitches": {
+      "present": "value",
+      "request": {"type":"object","fields":{
+        "seasons":{"type":"integer","min":1,"max":50000000000,"default":128}
+      }}
+    }
+  },
+  "projection":"fen.stitches",
+  "schema":{"type":"object","fields":{
+    "seeds":{"type":"integer","min":1,"max":65535,"default":27,"title":"孢子排列"},
+    "note":{"type":"string","default":"泉边","title":"采集地"}
+  }}
+}

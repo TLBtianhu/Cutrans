@@ -1,0 +1,213 @@
+{
+  "abi": 46,
+  "name": "ct.fx.room",
+  "title": "空间混响",
+  "description": "从小房间到大厅的混响。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "predelay": {
+        "type": "number",
+        "title": "预延迟",
+        "min": 0,
+        "max": 200,
+        "default": 18,
+        "unit": "ms",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.667
+        }
+      },
+      "decay": {
+        "type": "number",
+        "title": "衰减时间",
+        "min": 0.15,
+        "max": 16,
+        "default": 1.9,
+        "unit": "s",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "size": {
+        "type": "number",
+        "title": "空间大小",
+        "min": 25,
+        "max": 160,
+        "default": 92,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.45
+        }
+      },
+      "diffusion": {
+        "type": "number",
+        "title": "扩散",
+        "min": 0,
+        "max": 100,
+        "default": 75,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "damp": {
+        "type": "number",
+        "title": "高频阻尼",
+        "min": 800,
+        "max": 20000,
+        "default": 7200,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "hp": {
+        "type": "number",
+        "title": "低切",
+        "min": 20,
+        "max": 1800,
+        "default": 140,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "width": {
+        "type": "number",
+        "title": "宽度",
+        "min": 0,
+        "max": 200,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.667
+        }
+      },
+      "duck": {
+        "type": "number",
+        "title": "避让原声",
+        "min": 0,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.08
+        }
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 20,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 150
+      },
+      {
+        "kind": "group",
+        "title": "空间",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/decay"
+          },
+          {
+            "kind": "field",
+            "path": "/size"
+          },
+          {
+            "kind": "field",
+            "path": "/predelay"
+          },
+          {
+            "kind": "field",
+            "path": "/diffusion"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "音色",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/damp"
+          },
+          {
+            "kind": "field",
+            "path": "/hp"
+          },
+          {
+            "kind": "field",
+            "path": "/width"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/duck"
+          },
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

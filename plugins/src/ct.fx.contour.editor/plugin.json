@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.contour.editor",
+  "title": "四段动态均衡编辑器",
+  "description": "在四段动态均衡中显示均衡曲线。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.contour"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.contour",
+      "slot": "processor",
+      "title": "均衡曲线",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

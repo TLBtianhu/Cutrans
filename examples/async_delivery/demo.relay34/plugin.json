@@ -1,0 +1,9 @@
+{
+  "abi":46,"name":"demo.relay34","title":"色带观察",
+  "requires":["demo.tiles34"],"projection":"demo.swatch34",
+  "schema":{"type":"object","fields":{
+    "source":{"type":"ref","format":"demo.swatch34","title":"原色带","required":true,"locate":"identity"},
+    "level":{"type":"integer","min":0,"max":255,"title":"取样值"}
+  }},
+  "actions":{"sample":{"title":"取样","background":true,"args":{"type":"object","fields":{}}}}
+}

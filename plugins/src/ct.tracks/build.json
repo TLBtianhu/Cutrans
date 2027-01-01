@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "location": "../../shared/tracks/Location.zig",
+    "track_audio": "../../shared/tracks/Audio.zig"
+  }
+}

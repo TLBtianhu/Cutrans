@@ -1,0 +1,63 @@
+{
+  "abi": 46,
+  "name": "blind.layout",
+  "title": "升格拍摄场记",
+  "description": "按实拍时长、拍摄帧率和快门角度估算素材帧数、回放时长与单帧曝光时间。",
+  "formats": {
+    "blind.layout.slate": {"present": "value"}
+  },
+  "projection": "blind.layout.slate",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "scene": {"type": "string", "title": "场镜号", "default": "12A"},
+      "take": {"type": "integer", "title": "条次", "min": 1, "max": 999, "default": 1},
+      "tail": {"type": "boolean", "title": "打尾板", "default": false},
+      "captureFps": {
+        "type": "string", "title": "拍摄帧率 (fps)",
+        "enum": ["24", "50", "60", "120"], "default": "60"
+      },
+      "timelineFps": {
+        "type": "string", "title": "回放帧率 (fps)",
+        "enum": ["24", "25", "30"], "default": "24"
+      },
+      "seconds": {
+        "type": "integer", "title": "实拍时长", "unit": "s",
+        "min": 1, "max": 60, "default": 4, "neutral": 4
+      },
+      "angle": {
+        "type": "number", "title": "快门角度", "unit": "°",
+        "min": 1, "max": 360, "default": 180, "neutral": 180,
+        "display": {"decimals": 1, "sensitivity": 0.5}
+      }
+    }
+  },
+  "actions": {
+    "nextTake": {
+      "title": "下一条",
+      "description": "条次加一，恢复打头板，保留本镜的拍摄参数。",
+      "args": {"type": "object", "fields": {}}
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {"kind": "group", "title": "场记板", "children": [
+        {"kind": "row", "children": [
+          {"kind": "field", "path": "/scene", "control": "text"},
+          {"kind": "field", "path": "/take", "control": "number"}
+        ]},
+        {"kind": "row", "children": [
+          {"kind": "field", "path": "/tail", "control": "toggle"},
+          {"kind": "action", "name": "nextTake", "args": {}}
+        ]}
+      ]},
+      {"kind": "group", "title": "拍摄与回放", "children": [
+        {"kind": "field", "path": "/captureFps", "control": "segments"},
+        {"kind": "field", "path": "/timelineFps", "control": "menu"},
+        {"kind": "field", "path": "/seconds", "control": "slider"},
+        {"kind": "field", "path": "/angle", "control": "knob"}
+      ]}
+    ]
+  }
+}

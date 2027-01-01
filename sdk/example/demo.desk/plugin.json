@@ -1,0 +1,6 @@
+{
+  "abi": 46,
+  "name": "demo.desk",
+  "title": "小工作台",
+  "services": ["gui", "schema", "canvas"]
+}

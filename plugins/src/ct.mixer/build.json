@@ -1,0 +1,9 @@
+{
+  "modules": {
+    "automation": "../../shared/mixer/Automation.zig",
+    "duck": "../../shared/mixer/Duck.zig",
+    "routing": "../../shared/mixer/Routing.zig",
+    "location": "../../shared/tracks/Location.zig",
+    "console": "../../shared/mixer/Console.zig"
+  }
+}

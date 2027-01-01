@@ -1,0 +1,5 @@
+{
+  "abi": 46, "name": "atelier.monitor", "title": "纹理监看",
+  "frameworks": ["Foundation", "Metal"], "requires": ["atelier.sunset"],
+  "player": {"for": "atelier.surface", "as": "image"}
+}

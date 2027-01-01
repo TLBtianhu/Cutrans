@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "atlas.stars",
+  "title": "纸鸢星群",
+  "formats": { "atlas.centroid": { "present": "value" } },
+  "projection": "atlas.centroid",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "stars": {
+        "type": "array", "identity": true, "label": "name", "maxItems": 128, "title": "星点",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": { "type": "string", "title": "星名", "default": "新星" },
+            "x": { "type": "number", "title": "横坐标", "min": 0, "max": 100, "default": 50 },
+            "y": { "type": "number", "title": "纵坐标", "min": 0, "max": 60, "default": 30 },
+            "flux": { "type": "number", "title": "相对亮度", "min": 1, "max": 10, "default": 4 }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "abi":46, "name":"test.vowel32", "title":"连续测试元音",
+  "requires":["ct.media"], "projection":"ct.audio",
+  "schema":{"type":"object","fields":{}}
+}

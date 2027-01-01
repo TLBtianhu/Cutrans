@@ -1,0 +1,6 @@
+{
+  "abi": 46,
+  "name": "packets.png",
+  "title": "原样 PNG 输出",
+  "services": ["encode.png"]
+}

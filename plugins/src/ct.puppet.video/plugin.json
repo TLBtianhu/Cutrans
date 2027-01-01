@@ -1,0 +1,32 @@
+{
+  "abi": 46,
+  "name": "ct.puppet.video",
+  "title": "木偶视频",
+  "description": "把木偶动作输出成视频画面。",
+  "icon": "figure",
+  "requires": [
+    "ct.puppet",
+    "ct.media"
+  ],
+  "projection": "ct.video",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "ref",
+        "locate": "custom",
+        "format": "ct.puppet",
+        "title": "图层木偶"
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/source"
+      }
+    ]
+  }
+}

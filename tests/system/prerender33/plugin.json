@@ -1,0 +1,15 @@
+{
+  "abi": 46,
+  "name": "bench.grade",
+  "title": "边缘提亮",
+  "requires": ["ct.media"],
+  "projection": "ct.video",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {"type":"ref", "format":"ct.video", "title":"画面来源"},
+      "amount": {"type":"integer", "min":0, "max":4, "default":1, "title":"强度"},
+      "note": {"type":"string", "title":"备注"}
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "abi": 46, "name": "river.atlas", "title": "河道分图",
+  "requires": ["river.gauge"],
+  "projection": "river.distance",
+  "schema": {"type":"object", "fields":{
+    "tiles":{"type":"array","title":"图幅","identity":true,"label":"name",
+      "items":{"type":"object","fields":{
+        "name":{"type":"string","title":"图幅名"},
+        "source":{"type":"ref","title":"来源","format":"river.distance","locate":"custom"},
+        "ratio":{"type":"number","title":"坐标倍率","min":0.001,"max":1000,"default":1},
+        "dx":{"type":"number","title":"东向平移"},
+        "dy":{"type":"number","title":"北向平移"}
+      }}
+    }
+  }}
+}

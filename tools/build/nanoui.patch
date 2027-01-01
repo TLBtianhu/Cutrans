@@ -1,0 +1,1597 @@
+Cutrans 0.38 在 NanoUI 0528aaa5a9fe2b2041b3ac8f6df0291acd1f5edc 上的定制改动，含语义定位、辅助功能、动画、列表、文本编辑和 Metal 上传。
+只在该版本的全新 NanoUI 源码目录应用一次。已带此补丁的工作区无需重做。
+从 Cutrans 根目录执行以下命令。
+
+git -C vendor/nanoui apply --check ../../tools/build/nanoui.patch
+git -C vendor/nanoui apply ../../tools/build/nanoui.patch
+
+diff --git a/src/kit/menu.zig b/src/kit/menu.zig
+index 4f11814..238c7a6 100644
+--- a/src/kit/menu.zig
++++ b/src/kit/menu.zig
+@@ -121,7 +121,8 @@ fn panel(c: *ui.Context, id: []const u8, items: []const MenuItem, opts: Options)
+     var hovered_row: ?ui.Rect = null;
+     var open_row: ?ui.Rect = open_row_last;
+     for (items, 0..) |it, i| {
+-        ui.key(c, c.print("mi-{d}", .{i}));
++        const named_leaf = it.id.len != 0 and it.submenu == null;
++        ui.key(c, if (named_leaf) c.print("item/{s}", .{it.id}) else c.print("mi-{d}", .{i}));
+         if (it.separator) {
+             const s = ui.div(c).wFull().py(4);
+             defer s.end();
+@@ -131,6 +132,14 @@ fn panel(c: *ui.Context, id: []const u8, items: []const MenuItem, opts: Options)
+         const row = ui.div(c).row().wFull().gap(8).px(8).h(30).itemsCenter().rounded(t.radius - 2).control();
+         const ix = row.interaction();
+         const live = !it.disabled;
++        if (named_leaf) ui.access.describe(c, row.index, .{
++            .role = .option,
++            .label = it.label,
++            .value = it.shortcut,
++            .selected = it.checked orelse false,
++            .enabled = live,
++            .target = .{ .id = c.print("menu/{s}/{s}", .{ id, it.id }), .scope = id, .action = "choose" },
++        });
+         const is_open = state.open == i;
+         const hot = live and if (holding) is_open else (ix.hovered or is_open);
+         if (hot) c.node(row.index).style.background = if (it.danger) t.danger.alpha(0.12) else t.surface_hover;
+diff --git a/src/play.zig b/src/play.zig
+index 86b4dd6..58ee486 100644
+--- a/src/play.zig
++++ b/src/play.zig
+@@ -3,7 +3,9 @@
+ //! where each finger lands: for demo videos and screen recordings (iOS's
+ //! Simulator records its screen but has no way to tap). macOS and iOS.
+ //!
+-//!   tap:TEXT      press the text drawn as TEXT, and let go (click:TEXT too)
++//!   tap:TEXT      press one uniquely named control (click:TEXT too)
++//!   id:ID         activate a stable target
++//!   targets:PATH  write visible targets to a JSON file
+ //!   tap:@X,Y      press the point X, Y (points; negative from the right or bottom edge)
+ //!   move:TEXT     put the finger on it, for the scroll that follows
+ //!   type:TEXT     type it, a character at a time
+@@ -23,6 +25,7 @@
+ const std = @import("std");
+ const objc = @import("objc.zig");
+ const types = @import("ui/types.zig");
++const targets = @import("ui/targets.zig");
+ const gpu = @import("ui/gpu.zig");
+ const Key = @import("ui/input.zig").Key;
+ const mac = @import("builtin").os.tag == .macos;
+@@ -180,7 +183,7 @@ pub fn Player(comptime App: type) type {
+             const op = step[0..colon];
+             const arg = if (colon < step.len) step[colon + 1 ..] else "";
+             if (std.mem.eql(u8, op, "tap") or std.mem.eql(u8, op, "click")) {
+-                const at = find(s, arg) orelse return p.missing(step);
++                const at = find(s, arg) orelse return p.failedTarget(step);
+                 p.finger = at;
+                 dot = .{ .at = at };
+                 s.ctx.input.mouse = at;
+@@ -189,8 +192,15 @@ pub fn Player(comptime App: type) type {
+                 s.ctx.pointerDown();
+                 s.frame();
+                 after(0.14, p, release);
++            } else if (std.mem.eql(u8, op, "id")) {
++                targets.activate(&s.ctx, arg) catch return p.failedTarget(step);
++                s.frame();
++                after(0.5, p, next);
++            } else if (std.mem.eql(u8, op, "targets")) {
++                targets.dump(&s.ctx, arg) catch return p.failedTarget(step);
++                p.next();
+             } else if (std.mem.eql(u8, op, "move")) {
+-                p.finger = find(s, arg) orelse return p.missing(step);
++                p.finger = find(s, arg) orelse return p.failedTarget(step);
+                 p.next();
+             } else if (std.mem.eql(u8, op, "type")) {
+                 p.typing = arg;
+@@ -224,13 +234,18 @@ pub fn Player(comptime App: type) type {
+             } else if (mac and (std.mem.eql(u8, op, "ax") or std.mem.eql(u8, op, "axpress"))) {
+                 const ax = @import("ui/axdump.zig");
+                 const ok = if (op.len == 2) ax.dump(s.nsview, arg) else ax.press(s.nsview, arg);
+-                if (!ok) return p.missing(step);
++                if (!ok) return p.failedTarget(step);
+                 after(0.5, p, next);
+             } else if (std.mem.eql(u8, op, "wait")) {
+                 after(std.fmt.parseFloat(f64, arg) catch 0, p, next);
+             } else p.missing(step);
+         }
+ 
++        // The next step may be destructive and depend on this selection.
++        fn failedTarget(_: *P, step: []const u8) void {
++            std.log.warn("nanoui: --nanoui-play: stopped at \"{s}\"", .{step});
++        }
++
+         /// A step that can't be played: said, and skipped.
+         fn missing(p: *P, step: []const u8) void {
+             std.log.warn("nanoui: --nanoui-play: can't play \"{s}\"", .{step});
+@@ -320,9 +335,5 @@ fn find(s: anytype, str: []const u8) ?types.Point {
+         const y = std.fmt.parseFloat(f32, str[comma + 1 ..]) catch return null;
+         return .{ .x = if (x < 0) s.ctx.size.w + x else x, .y = if (y < 0) s.ctx.size.h + y else y };
+     }
+-    for (s.ctx.nodes.items) |n| switch (n.content) {
+-        .text => |tx| if (std.mem.eql(u8, tx.str, str)) return .{ .x = n.rect.x + n.rect.w / 2, .y = n.rect.y + n.rect.h / 2 },
+-        else => {},
+-    };
+-    return null;
++    return (targets.resolve(&s.ctx, .{ .title = str }) catch return null).at;
+ }
+diff --git a/src/tests_mac_a11y.zig b/src/tests_mac_a11y.zig
+index f90670b..025c089 100644
+--- a/src/tests_mac_a11y.zig
++++ b/src/tests_mac_a11y.zig
+@@ -259,3 +259,53 @@ test "macOS picker projects AXList selected row and emits one announcement per m
+     s.frame();
+     try testing.expectEqual(@as(u32, 1), st.selection_announcements);
+ }
++
++test "semantic targets have a stable AXIdentifier and independent AXPress" {
++    const Demo = struct {
++        selected: usize = 0,
++        fn view(s: *@This(), c: *ui.Context) void {
++            const root = ui.div(c).column().p(8).gap(6);
++            defer root.end();
++            for (0..2) |k| {
++                const key = if (k == 0) "tools/meter" else "items/7";
++                ui.key(c, key);
++                const box = ui.div(c).w(128).h(30).control();
++                defer box.end();
++                const it = c.interact(box.index, .{ .focusable = true });
++                ui.access.describe(c, box.index, .{
++                    .label = "Meter",
++                    .role = if (k == 0) .button else .row,
++                    .hint = if (k == 0) "Choose tool" else "Open item",
++                    .target = .{ .id = key, .scope = "panel", .action = "choose" },
++                });
++                if (it.clicked) s.selected = k + 1;
++                ui.text(c, "Meter", .{});
++            }
++        }
++    };
++    const pool = objc.Pool.push();
++    defer pool.pop();
++    const app = try makeApp(testing.allocator);
++    defer freeApp(app);
++    var demo: Demo = .{};
++    const window = try app.newWindow(.{
++        .title = "Same labels",
++        .width = 320,
++        .height = 200,
++        .visible = false,
++        .content = .{ .view = .init(&demo, Demo.view) },
++    });
++    const surface = window.surface.?;
++    surface.frame();
++    const children = objc.msg(objc.Object, surface.nsview, "accessibilityChildren", .{});
++    const item = objc.msg(objc.Object, children, "lastObject", .{});
++    const tool = objc.msg(objc.Object, children, "firstObject", .{});
++    try testing.expectEqualStrings("tools/meter", objc.fromNSString(objc.msg(?objc.Object, tool, "accessibilityIdentifier", .{})));
++    try testing.expectEqualStrings("items/7", objc.fromNSString(objc.msg(?objc.Object, item, "accessibilityIdentifier", .{})));
++    try testing.expectEqualStrings("AXRow", objc.fromNSString(objc.msg(?objc.Object, item, "accessibilityRole", .{})));
++    try testing.expectEqualStrings("Open item", objc.fromNSString(objc.msg(?objc.Object, item, "accessibilityHelp", .{})));
++    try testing.expect(!@import("ui/axdump.zig").press(surface.nsview, "Meter"));
++    try testing.expectEqual(0, demo.selected);
++    try testing.expect(objc.msg(objc.BOOL, item, "accessibilityPerformPress", .{}) != objc.NO);
++    try testing.expectEqual(2, demo.selected);
++}
+diff --git a/src/ui/a11y.zig b/src/ui/a11y.zig
+index 5b218ba..2fb9020 100644
+--- a/src/ui/a11y.zig
++++ b/src/ui/a11y.zig
+@@ -23,6 +23,7 @@ pub const Payload = struct {
+     id: u64,
+     role: access.Role = .group,
+     /// On the surface's `gpa`, replaced when they change.
++    identifier: []u8 = &.{},
+     label: []u8 = &.{},
+     value: []u8 = &.{},
+     progress_percent: ?u8 = null,
+@@ -54,6 +55,7 @@ pub const Payload = struct {
+         p.enabled = e.enabled;
+         p.adjustable = e.adjustable;
+         p.header = e.header;
++        swap(gpa, &p.identifier, if (e.target) |t| t.id else "");
+         swap(gpa, &p.label, e.label);
+         swap(gpa, &p.value, e.value);
+         swap(gpa, &p.hint, e.hint);
+@@ -74,6 +76,7 @@ pub const Payload = struct {
+     pub fn deinit(p: *Payload, gpa: std.mem.Allocator) void {
+         if (p.kids) |k| objc.release(k);
+         p.kids = null;
++        gpa.free(p.identifier);
+         gpa.free(p.label);
+         gpa.free(p.value);
+         gpa.free(p.hint);
+@@ -133,6 +136,7 @@ fn elementClass() objc.Class {
+             .{ .name = "accessibilityLinkedUIElements", .imp = &elemLinked, .types = "@@:" },
+             .{ .name = "accessibilityRole", .imp = &elemRole, .types = "@@:" },
+             .{ .name = "accessibilitySubrole", .imp = &elemSubrole, .types = "@@:" },
++            .{ .name = "accessibilityIdentifier", .imp = &elemIdentifier, .types = "@@:" },
+             .{ .name = "accessibilityLabel", .imp = &elemLabel, .types = "@@:" },
+             .{ .name = "accessibilityValue", .imp = &elemValue, .types = "@@:" },
+             .{ .name = "accessibilityValueDescription", .imp = &elemValueDescription, .types = "@@:" },
+@@ -262,6 +266,9 @@ pub fn elements(s: *Surface) ?objc.Object {
+     const cls = elementClass();
+     for (list.items) |e| {
+         h.update(std.mem.asBytes(&e.id));
++        if (e.target) |t| h.update(t.id);
++        h.update(@tagName(e.role));
++        h.update(e.hint);
+         h.update(e.label);
+         access.hashLayoutValue(&h, e);
+         h.update(&.{ @intFromBool(e.selected), @intFromBool(e.enabled) });
+@@ -461,6 +468,11 @@ fn elemSubrole(obj: objc.Object, _: objc.SEL) callconv(.c) ?objc.Object {
+     };
+ }
+ 
++fn elemIdentifier(obj: objc.Object, _: objc.SEL) callconv(.c) ?objc.Object {
++    const p = payloadOf(obj) orelse return null;
++    return if (p.identifier.len > 0) objc.nsString(p.identifier) else null;
++}
++
+ fn elemLabel(obj: objc.Object, _: objc.SEL) callconv(.c) objc.Object {
+     const p = payloadOf(obj) orelse return objc.nsString("");
+     return objc.nsString(p.label);
+diff --git a/src/ui/access.zig b/src/ui/access.zig
+index 460b647..92491c7 100644
+--- a/src/ui/access.zig
++++ b/src/ui/access.zig
+@@ -21,7 +21,45 @@ const Theme = @import("theme.zig").Theme;
+ /// options (and any headings among them) are published as its children.
+ pub const Role = enum { button, tab, text_field, splitter, slider, checkbox, switch_toggle, radio_button, group, static_text, list, row, image, menu_button, popover, link, listbox, option, progress_indicator };
+ 
++/// Optional content coordinates, in window points before clipping. The
++/// application supplies the actual transform used in its drawing pass.
++pub const Plot = struct {
++    x: f64,
++    y: f64,
++    w: f64,
++    h: f64,
++    mapping: enum { linear, log, pick },
++    a: ?f64 = null,
++    b: ?f64 = null,
++
++    pub fn copy(p: Plot, alloc: std.mem.Allocator) !*const Plot {
++        const owned = try alloc.create(Plot);
++        owned.* = p;
++        return owned;
++    }
++};
++
++/// An app-provided identity, stable across labels, layout and ordering.
++/// Its id is unique within one window. Never expose a frame's internal u64
++/// widget id to a client or treat a translated label as the identity.
++pub const Target = struct {
++    id: []const u8,
++    scope: []const u8,
++    action: []const u8,
++    plot: ?*const Plot = null,
++
++    fn copy(t: Target, a: std.mem.Allocator) !Target {
++        return .{
++            .id = try a.dupe(u8, t.id),
++            .scope = try a.dupe(u8, t.scope),
++            .action = try a.dupe(u8, t.action),
++            .plot = if (t.plot) |p| try p.copy(a) else null,
++        };
++    }
++};
++
+ pub const Item = struct {
++    target: ?Target = null,
+     id: u64,
+     node_index: u32,
+     role: Role,
+@@ -133,6 +171,7 @@ pub fn screenChanged(c: *Context) void {
+ }
+ 
+ pub const Describe = struct {
++    target: ?Target = null,
+     role: Role = .button,
+     label: []const u8 = "",
+     value: []const u8 = "",
+@@ -155,7 +194,7 @@ pub const Describe = struct {
+ 
+ /// Box `index` as one element, labeled so (its text when `label` is
+ /// empty); what is inside it is read as part of it. A container role
+-/// (`holdsElements`: `.list`, `.listbox`) is the exception: its rows and tabs stay
++/// (`holdsElements`: groups and lists) is the exception: its rows and tabs stay
+ /// elements of their own, each naming it as its `container`.
+ pub fn describe(c: *Context, index: u32, d: Describe) void {
+     const n = c.a11y_items.items.len;
+@@ -163,6 +202,7 @@ pub fn describe(c: *Context, index: u32, d: Describe) void {
+     if (c.a11y_items.items.len == n) return;
+     const it = &c.a11y_items.items[n];
+     it.hint = if (d.hint.len > 0) (c.alloc().dupe(u8, d.hint) catch d.hint) else "";
++    if (d.target) |target| it.target = target.copy(c.alloc()) catch null;
+     it.password = d.password;
+     it.progress_percent = d.progress_percent;
+     it.header = d.header;
+@@ -191,6 +231,8 @@ pub fn hide(c: *Context, index: u32) void {
+ 
+ /// One element a screen reader walks, in reading order.
+ pub const Element = struct {
++    node_index: u32 = ctx_mod.none,
++    target: ?Target = null,
+     id: u64,
+     role: Role,
+     label: []const u8,
+@@ -272,6 +314,14 @@ pub fn tree(c: *Context, arena: std.mem.Allocator, out: *std.ArrayList(Element))
+             container = containers[n.parent];
+             const p = nodes[n.parent];
+             if (p.style.scroll or p.style.scroll_x or p.style.clip) clip = intersect(clip, p.rect);
++            // Paint gives a raised layer its own root. The popup of a
++            // menu button is neither clipped nor claimed by its trigger.
++            if (n.style.layer > 0) {
++                clip = view;
++                container = 0;
++                f.claimed = false;
++                f.editor_content = false;
++            }
+         }
+         if (n.style.opacity <= 0.01) f.hidden = true;
+         clips[i] = clip;
+@@ -288,7 +338,9 @@ pub fn tree(c: *Context, arena: std.mem.Allocator, out: *std.ArrayList(Element))
+             // A container (a list, a listbox) holds its rows, tabs and options
+             // as elements of their own.
+             const holds = holdsElements(it.role);
+-            if (it.role == .text_field and it.expose_controls and !it.password) {
++            if (it.password) {
++                f.hidden = true;
++            } else if (it.role == .text_field and it.expose_controls) {
+                 f.editor_content = true;
+             } else if (holds) {
+                 f.editor_content = false;
+@@ -305,7 +357,7 @@ pub fn tree(c: *Context, arena: std.mem.Allocator, out: *std.ArrayList(Element))
+             // before it on the same line name it.
+             var label = if (it.label.len > 0) it.label else if (it.role == .text_field or holds) "" else try textOf(c, arena, @intCast(i));
+             if (label.len == 0) label = takeCaption(out, vis);
+-            try out.append(arena, .{ .id = it.id, .role = it.role, .label = label, .value = it.value, .progress_percent = it.progress_percent, .password = it.password, .hint = it.hint, .rect = vis, .selected = it.selected, .enabled = it.enabled, .adjustable = it.adjustable, .header = it.header, .level = it.level, .container = container, .controls = it.controls, .position = if (it.position > 0) it.position else place, .set_size = it.set_size });
++            try out.append(arena, .{ .node_index = @intCast(i), .id = it.id, .target = it.target, .role = it.role, .label = label, .value = it.value, .progress_percent = it.progress_percent, .password = it.password, .hint = it.hint, .rect = vis, .selected = it.selected, .enabled = it.enabled, .adjustable = it.adjustable, .header = it.header, .level = it.level, .container = container, .controls = it.controls, .position = if (it.position > 0) it.position else place, .set_size = it.set_size });
+             // Only a published container is named: the rows of one clipped out
+             // of view stand alone (or in the container around it).
+             if (holds) containers[i] = it.id;
+@@ -317,7 +369,7 @@ pub fn tree(c: *Context, arena: std.mem.Allocator, out: *std.ArrayList(Element))
+             if (label.len == 0) continue;
+             f.claimed = true;
+             if (vis.w <= 0 or vis.h <= 0) continue;
+-            try out.append(arena, .{ .id = n.id, .role = .button, .label = label, .rect = vis, .container = container, .implied = true });
++            try out.append(arena, .{ .node_index = @intCast(i), .id = n.id, .role = .button, .label = label, .rect = vis, .container = container, .implied = true });
+             continue;
+         }
+         if (f.editor_content) continue;
+@@ -325,6 +377,14 @@ pub fn tree(c: *Context, arena: std.mem.Allocator, out: *std.ArrayList(Element))
+             .text => |t| {
+                 // Heard whole, though it may be drawn cut to fit.
+                 if (vis.w <= 0 or vis.h <= 0 or std.mem.trim(u8, t.says(), " \t\n").len == 0) continue;
++                // A clickable row can expose a child button on hover. Its
++                // own caption must keep clicking the row while that button
++                // remains a separate target. Publish the caption's bounds
++                // so that a button over the row center cannot intercept it.
++                if (n.parent != ctx_mod.none and items[n.parent] == null and rowCaption(c, n.parent, @intCast(i))) {
++                    try out.append(arena, .{ .node_index = n.parent, .id = nodes[n.parent].id, .role = .row, .label = t.says(), .rect = vis, .container = container, .implied = true });
++                    continue;
++                }
+                 const header = t.style.size >= heading_size;
+                 const level: u8 = if (!header) 0 else if (t.style.size >= top_heading_size) 1 else 2;
+                 try out.append(arena, .{ .id = n.id, .role = .static_text, .label = t.says(), .rect = vis, .header = header, .level = level, .container = container, .implied = true });
+@@ -355,7 +415,21 @@ fn relate(els: []Element, counts: *const std.AutoHashMapUnmanaged(u64, u32)) voi
+ /// A role whose element does not claim what is inside it: its rows, tabs and
+ /// headings stay elements of their own, each naming it as its `container`.
+ pub fn holdsElements(role: Role) bool {
+-    return role == .list or role == .listbox;
++    return role == .group or role == .list or role == .listbox;
++}
++
++/// Only infer a row from a single direct caption. Composite controls
++/// with several labels can declare their own name instead.
++fn rowCaption(c: *Context, parent: u32, caption: u32) bool {
++    const nodes = c.nodes.items;
++    const row = &nodes[parent];
++    if (!row.interactive or row.style.direction != .row or row.style.scroll or row.style.scroll_x or row.style.occlude)
++        return false;
++    var k = row.first_child;
++    while (k != ctx_mod.none) : (k = nodes[k].next) {
++        if (k != caption and nodes[k].content == .text) return false;
++    }
++    return true;
+ }
+ 
+ /// The text just before an unlabeled control on its line ("Volume" left
+diff --git a/src/ui/axdump.zig b/src/ui/axdump.zig
+index 6354ec0..249da1a 100644
+--- a/src/ui/axdump.zig
++++ b/src/ui/axdump.zig
+@@ -14,7 +14,7 @@ fn str(o: ?objc.Object) []const u8 {
+ }
+ 
+ /// One line per element of `view`'s accessibility children, written to
+-/// `path`: role, subrole, label, value, help, frame, enabled. The children
++/// `path`: role, subrole, label, value, help, identifier, frame, enabled. The children
+ /// of a list follow it, indented by two spaces, with their row index and
+ /// whether they are selected.
+ pub fn dump(view: objc.Object, path: []const u8) bool {
+@@ -36,7 +36,7 @@ fn write(out: objc.Object, kids: objc.Object, depth: usize) void {
+         const f = objc.msg(objc.CGRect, e, "accessibilityFrame", .{});
+         const role = str(objc.msg(?objc.Object, e, "accessibilityRole", .{}));
+         const row = std.mem.eql(u8, role, "AXRow");
+-        const line = std.fmt.bufPrint(&buf, "{s}{d}\t{s}\t{s}\t\"{s}\"\tvalue=\"{s}\"\thelp=\"{s}\"\t{d:.0},{d:.0} {d:.0}x{d:.0}\t{s}{s}{s}{s}\n", .{
++        const line = std.fmt.bufPrint(&buf, "{s}{d}\t{s}\t{s}\t\"{s}\"\tvalue=\"{s}\"\thelp=\"{s}\"\tid=\"{s}\"\t{d:.0},{d:.0} {d:.0}x{d:.0}\t{s}{s}{s}{s}\n", .{
+             "    "[0 .. @min(depth, 2) * 2],
+             i,
+             role,
+@@ -44,6 +44,7 @@ fn write(out: objc.Object, kids: objc.Object, depth: usize) void {
+             str(objc.msg(?objc.Object, e, "accessibilityLabel", .{})),
+             str(objc.msg(?objc.Object, e, "accessibilityValue", .{})),
+             str(objc.msg(?objc.Object, e, "accessibilityHelp", .{})),
++            str(objc.msg(?objc.Object, e, "accessibilityIdentifier", .{})),
+             f.origin.x,
+             f.origin.y,
+             f.size.width,
+@@ -71,19 +72,25 @@ pub fn press(view: objc.Object, label: []const u8) bool {
+     const pool = objc.Pool.push();
+     defer pool.pop();
+     const kids = objc.msg(?objc.Object, view, "accessibilityChildren", .{}) orelse return false;
+-    return pressIn(kids, label, 0);
++    var found: ?objc.Object = null;
++    if (!uniqueIn(kids, label, 0, &found)) return false;
++    return objc.msg(objc.BOOL, found orelse return false, "accessibilityPerformPress", .{}) != objc.NO;
+ }
+ 
+-fn pressIn(kids: objc.Object, label: []const u8, depth: usize) bool {
++fn uniqueIn(kids: objc.Object, label: []const u8, depth: usize, found: *?objc.Object) bool {
+     const n = objc.msg(objc.NSUInteger, kids, "count", .{});
+     var i: objc.NSUInteger = 0;
+     while (i < n) : (i += 1) {
+         const e = objc.msg(objc.Object, kids, "objectAtIndex:", .{i});
+-        if (std.mem.eql(u8, str(objc.msg(?objc.Object, e, "accessibilityLabel", .{})), label))
+-            return objc.msg(objc.BOOL, e, "accessibilityPerformPress", .{}) != objc.NO;
++        if (label.len > 0 and std.mem.eql(u8, str(objc.msg(?objc.Object, e, "accessibilityLabel", .{})), label) and
++            objc.msg(objc.BOOL, e, "isAccessibilitySelectorAllowed:", .{objc.sel("accessibilityPerformPress")}) != objc.NO)
++        {
++            if (found.* != null) return false;
++            found.* = e;
++        }
+         if (depth < 2) if (objc.msg(?objc.Object, e, "accessibilityChildren", .{})) |inner| {
+-            if (pressIn(inner, label, depth + 1)) return true;
++            if (!uniqueIn(inner, label, depth + 1, found)) return false;
+         };
+     }
+-    return false;
++    return true;
+ }
+diff --git a/src/ui/tester.zig b/src/ui/tester.zig
+index 51adfc2..a8395c8 100644
+--- a/src/ui/tester.zig
++++ b/src/ui/tester.zig
+@@ -9,6 +9,7 @@
+ //!     defer t.deinit();
+ //!     try t.clickText("Increment");
+ //!     try std.testing.expect(t.hasText("1"));
++const targets = @import("targets.zig");
+ const std = @import("std");
+ const types = @import("types.zig");
+ const gpu = @import("gpu.zig");
+@@ -435,10 +436,21 @@ pub const Tester = struct {
+         return t.ctx.rects.get(s.id);
+     }
+ 
+-    /// Clicks the middle of the text `s`.
++    /// Click one named control. Never guess between two equal titles.
+     pub fn clickText(t: *Tester, s: []const u8) !void {
+-        const r = t.findText(s) orelse return error.TextNotFound;
+-        t.click(r.x + r.w / 2, r.y + r.h / 2);
++        const target = try targets.resolve(&t.ctx, .{ .title = s });
++        t.moveTo(target.at.x, target.at.y);
++        if (t.ctx.hot != target.widget) return error.TargetChanged;
++        t.ctx.input.click_count = 1;
++        t.ctx.pointerDown();
++        t.frame();
++        t.ctx.pointerUp();
++        t.frame();
++    }
++
++    pub fn activateId(t: *Tester, id: []const u8) !void {
++        try targets.activate(&t.ctx, id);
++        t.frame();
+     }
+ 
+     /// Runs the real event loop for `seconds` (replies, timers, work posted
+diff --git a/src/ui/tester_script.zig b/src/ui/tester_script.zig
+index cf7dc55..f7832a8 100644
+--- a/src/ui/tester_script.zig
++++ b/src/ui/tester_script.zig
+@@ -1,7 +1,8 @@
+ //! `Tester.runScript`: a script of steps separated by `;`, as
+ //! `--nanoui-script` runs them.
+ //!
+-//! - `click:TEXT`, `move:TEXT`: at the middle of a text.
++//! - `click:TEXT`, `move:TEXT`: at one uniquely named control.
++//! - `id:ID`: activate a stable target, `targets:PATH`: list targets as JSON.
+ //! - `at:X,Y` and `hover:X,Y`: a click, or the pointer, at points.
+ //! - `down:X,Y`, `move:X,Y`, `up`: the pointer held down, moved and let
+ //!   go (a drag step by step), with the keys `mods:` holds.
+@@ -13,6 +14,7 @@
+ //!   `live:SECONDS` (the real event loop: replies, processes, timers),
+ //!   `resize:WxH`, `snap:PNG` (the frame so far, written).
+ //! - Anything else goes to `Tester.app_verbs`, if the app has some.
++const targets = @import("targets.zig");
+ const std = @import("std");
+ const ctx_mod = @import("context.zig");
+ const Tester = @import("tester.zig").Tester;
+@@ -26,7 +28,13 @@ pub fn run(t: *Tester, script: []const u8) !void {
+         const colon = std.mem.indexOfScalar(u8, step, ':') orelse step.len;
+         const op = step[0..colon];
+         const arg = if (colon < step.len) step[colon + 1 ..] else "";
+-        if (try one(t, op, arg)) t.settle(2);
++        const settle = one(t, op, arg) catch |err| {
++            // The window runtime transports only success/failure. Preserve
++            // the useful error here, without printing arbitrary typed input.
++            std.debug.print("nanoui-script: {s} failed: {s}\n", .{ op, @errorName(err) });
++            return err;
++        };
++        if (settle) t.settle(2);
+     }
+ }
+ 
+@@ -46,9 +54,14 @@ pub fn point(arg: []const u8) ?[2]f32 {
+ fn one(t: *Tester, op: []const u8, arg: []const u8) !bool {
+     if (eq(op, "click")) {
+         try t.clickText(arg);
++    } else if (eq(op, "id")) {
++        try t.activateId(arg);
++    } else if (eq(op, "targets")) {
++        try targets.dump(&t.ctx, arg);
++        return false;
+     } else if (eq(op, "rclick")) {
+-        const r = t.findText(arg) orelse return error.TextNotFound;
+-        t.rightClick(r.x + r.w / 2, r.y + r.h / 2);
++        const target = try targets.resolve(&t.ctx, .{ .title = arg });
++        t.rightClick(target.at.x, target.at.y);
+     } else if (eq(op, "rat")) {
+         const p = point(arg) orelse return error.BadPoint;
+         t.rightClick(p[0], p[1]);
+@@ -56,8 +69,8 @@ fn one(t: *Tester, op: []const u8, arg: []const u8) !bool {
+         if (point(arg)) |p| {
+             t.move(p[0], p[1]);
+         } else {
+-            const r = t.findText(arg) orelse return error.TextNotFound;
+-            t.moveTo(r.x + r.w / 2, r.y + r.h / 2);
++            const target = try targets.resolve(&t.ctx, .{ .title = arg });
++            t.moveTo(target.at.x, target.at.y);
+         }
+     } else if (eq(op, "down")) {
+         const p = point(arg) orelse return error.BadPoint;
+@@ -97,7 +110,12 @@ fn one(t: *Tester, op: []const u8, arg: []const u8) !bool {
+         if (op[0] == 'a') t.click(p[0], p[1]) else t.moveTo(p[0], p[1]);
+     } else if (eq(op, "chord")) {
+         const s = ctx_mod.Shortcut.parse(arg) orelse return error.UnknownKey;
+-        _ = t.shortcut(s.native());
++        // A window passes an unhandled Select All to its text input client.
++        // Honour a view taking the shortcut before offering the text command.
++        const native = s.native();
++        if (!t.shortcut(native) and std.meta.eql(native, (ctx_mod.Shortcut{ .cmd = true, .key = 'a' }).native())) {
++            t.textOps(&.{.{ .command = .select_all }});
++        }
+     } else if (eq(op, "snap")) {
+         t.settle(2);
+         try t.screenshot(arg);
+diff --git a/src/ui/tests_access_modal.zig b/src/ui/tests_access_modal.zig
+index d37f54d..19176e5 100644
+--- a/src/ui/tests_access_modal.zig
++++ b/src/ui/tests_access_modal.zig
+@@ -79,7 +79,10 @@ test "overlay modality isolates nested focus and returns it on Escape" {
+ 
+     try t.clickText("Open");
+     try expectActive(&t, &.{ "Nested", "Parent action" }, 0);
+-    try t.clickText("Background");
++    try testing.expectError(error.TextNotFound, t.clickText("Background"));
++    // Also check that a raw pointer click cannot escape the modal.
++    const background = t.findText("Background") orelse return error.MissingBackground;
++    t.click(background.x + background.w / 2, background.y + background.h / 2);
+     try expectActive(&t, &.{ "Nested", "Parent action" }, 0);
+     t.key(.tab);
+     try expectActive(&t, &.{ "Nested", "Parent action" }, 1);
+diff --git a/src/ui/ui.zig b/src/ui/ui.zig
+index 03bac1c..1aa0093 100644
+--- a/src/ui/ui.zig
++++ b/src/ui/ui.zig
+@@ -388,6 +388,7 @@ test {
+     _ = @import("tests_scroll_api.zig");
+     _ = @import("markdown.zig");
+     _ = @import("tests_tester_verbs.zig");
++    _ = @import("tests_targets.zig");
+     _ = @import("wake_trace.zig");
+     _ = @import("tester_script.zig");
+     _ = @import("tests_gradient.zig");
+diff --git a/src/ui/targets.zig b/src/ui/targets.zig
+new file mode 100644
+index 0000000..eb690f6
+--- /dev/null
++++ b/src/ui/targets.zig
+@@ -0,0 +1,205 @@
++//! Resolve script steps against this window's current accessibility tree.
++//! A title is an exact query. It is never an identity or a draw-order hint.
++const std = @import("std");
++const access = @import("access.zig");
++const context = @import("context.zig");
++const types = @import("types.zig");
++const Context = context.Context;
++const S = []const u8;
++const Element = access.Element;
++
++pub const Query = union(enum) { id: S, title: S };
++pub const Match = struct { widget: u64, at: types.Point };
++
++fn center(r: types.Rect) types.Point {
++    return .{ .x = r.x + r.w / 2, .y = r.y + r.h / 2 };
++}
++
++// Use the same topmost painted hit as pointerDown. An overlay cannot
++// redirect an activation to whichever control now covers its destination.
++fn hit(c: *Context, at: types.Point, e: Element) bool {
++    var i = c.hits.items.len;
++    while (i > 0) {
++        i -= 1;
++        const h = c.hits.items[i];
++        if (!h.scroll and !h.scroll_x and h.rect.contains(at))
++            return h.index == e.node_index and h.id == e.id;
++    }
++    return false;
++}
++
++fn actionable(e: Element) bool {
++    return switch (e.role) {
++        .list, .listbox, .group, .popover, .static_text, .progress_indicator => false,
++        .image => e.target != null,
++        else => true,
++    };
++}
++
++// Some controls contain more than one drawn value (e.g. tick labels
++// on a scrubber). Match a tick only inside its own accessible control.
++// Preserve the tick's position within that control.
++fn drawnPoint(c: *Context, index: u32, clip: types.Rect, title: S) ?types.Point {
++    const node = &c.nodes.items[index];
++    if (node.content == .text and std.mem.eql(u8, node.content.text.str, title)) {
++        const at = center(node.rect);
++        if (clip.contains(at)) return at;
++    }
++    var child = node.first_child;
++    while (child != context.none) : (child = c.nodes.items[child].next) {
++        const n = &c.nodes.items[child];
++        const st = &n.style;
++        if (n.interactive or st.layer != 0 or st.opacity <= 0.01) continue;
++        const inner = if (st.clip or st.scroll or st.scroll_x) clip.intersect(n.rect) else clip;
++        if (drawnPoint(c, child, inner, title)) |point| return point;
++    }
++    return null;
++}
++
++fn describe(e: Element) void {
++    if (e.target) |t| {
++        std.debug.print("  id:{s}  scope={s} role={s} action={s}\n", .{ t.id, t.scope, @tagName(e.role), t.action });
++    } else {
++        std.debug.print("  role={s} label={s}\n", .{ @tagName(e.role), e.label });
++    }
++}
++
++pub fn resolve(c: *Context, query: Query) !Match {
++    var arena = std.heap.ArenaAllocator.init(c.gpa);
++    defer arena.deinit();
++    var elements: std.ArrayList(Element) = .empty;
++    try access.tree(c, arena.allocator(), &elements);
++    var chosen: ?Element = null;
++    var pos: types.Point = undefined;
++    var ambiguous = false;
++    var obstructed = false;
++    for (elements.items) |e| {
++        if (!actionable(e)) continue;
++        const at = switch (query) {
++            .id => |id| blk: {
++                const target = e.target orelse continue;
++                if (id.len == 0 or !std.mem.eql(u8, id, target.id)) continue;
++                break :blk center(e.rect);
++            },
++            .title => |title| blk: {
++                if (title.len == 0) continue;
++                if (std.mem.eql(u8, title, e.label) or (e.role == .option and std.mem.eql(u8, title, e.value)))
++                    break :blk center(e.rect);
++                if (e.password or e.node_index == context.none) continue;
++                // A named field still has visible content, such as a number
++                // without its unit, or a menu's current selection.
++                if (e.target != null) switch (e.role) {
++                    .slider, .switch_toggle, .menu_button, .text_field => {},
++                    else => continue,
++                };
++                break :blk drawnPoint(c, e.node_index, e.rect, title) orelse continue;
++            },
++        };
++        if (query == .title and e.enabled and !hit(c, at, e)) {
++            obstructed = true;
++            continue;
++        }
++        if (chosen) |first| {
++            if (!ambiguous) {
++                std.debug.print("AmbiguousTarget: choose one visible control by id\n", .{});
++                describe(first);
++            }
++            describe(e);
++            ambiguous = true;
++        } else {
++            chosen = e;
++            pos = at;
++        }
++    }
++    if (ambiguous) return error.AmbiguousTarget;
++    const selected = chosen orelse return switch (query) {
++        .id => error.TargetNotFound,
++        .title => if (obstructed) error.TargetObstructed else error.TextNotFound,
++    };
++    if (!selected.enabled) return error.TargetDisabled;
++    if (!hit(c, pos, selected)) return error.TargetObstructed;
++    return .{ .widget = selected.id, .at = pos };
++}
++
++/// A semantic activation goes to the same interaction as VoiceOver.
++/// No replay of coordinates or direct call into the application.
++pub fn activate(c: *Context, id: S) !void {
++    const target = try resolve(c, .{ .id = id });
++    c.a11yPress(target.widget);
++}
++
++pub const Entry = struct {
++    id: S,
++    scope: S,
++    role: S,
++    action: S,
++    label: S,
++    value: S,
++    hint: S,
++    selected: bool,
++    enabled: bool,
++    available: bool,
++    rect: types.Rect,
++    deviceScale: f32,
++    pixels: types.Rect,
++    visiblePixels: types.Rect,
++    occludedPixels: []const types.Rect,
++    plot: ?*const access.Plot,
++};
++
++// Use the same paint order and hit regions as pointer dispatch. Work only
++// on request, so an idle automation connection costs no layout work.
++fn obstructions(c: *Context, a: std.mem.Allocator, e: Element, visible: types.Rect) ![]const types.Rect {
++    if (!e.enabled or !actionable(e)) return &.{};
++    var rects: std.ArrayList(types.Rect) = .empty;
++    var i = c.hits.items.len;
++    while (i > 0) {
++        i -= 1;
++        const h = c.hits.items[i];
++        if (h.scroll or h.scroll_x) continue;
++        if (h.index == e.node_index and h.id == e.id) return rects.items;
++        const rect = visible.intersect(h.rect.devicePixels(c.scale));
++        if (rect.w > 0 and rect.h > 0) try rects.append(a, rect);
++    }
++    return &.{};
++}
++
++/// Entries borrow labels from the current frame. Allocate in a scratch arena.
++pub fn collect(c: *Context, a: std.mem.Allocator) ![]const Entry {
++    var elements: std.ArrayList(Element) = .empty;
++    try access.tree(c, a, &elements);
++    var entries: std.ArrayList(Entry) = .empty;
++    for (elements.items) |e| {
++        const t = e.target orelse continue;
++        const rect = if (e.node_index == context.none) e.rect else c.nodes.items[e.node_index].rect;
++        const pixels = rect.devicePixels(c.scale);
++        const visible = pixels.intersect(e.rect.devicePixels(c.scale));
++        try entries.append(a, .{
++            .id = t.id,
++            .scope = t.scope,
++            .role = @tagName(e.role),
++            .action = t.action,
++            .label = e.label,
++            .value = if (e.password) "" else e.value,
++            .hint = e.hint,
++            .selected = e.selected,
++            .enabled = e.enabled,
++            .available = e.enabled and actionable(e) and hit(c, center(e.rect), e),
++            .rect = e.rect,
++            .deviceScale = c.scale,
++            .pixels = pixels,
++            .visiblePixels = visible,
++            .occludedPixels = try obstructions(c, a, e, visible),
++            .plot = t.plot,
++        });
++    }
++    return entries.items;
++}
++
++pub fn dump(c: *Context, path: S) !void {
++    var arena = std.heap.ArenaAllocator.init(c.gpa);
++    defer arena.deinit();
++    const a = arena.allocator();
++    const json = try std.json.Stringify.valueAlloc(a, try collect(c, a), .{ .whitespace = .indent_2, .emit_null_optional_fields = false });
++    try std.Io.Dir.cwd().writeFile(std.Io.Threaded.global_single_threaded.io(), .{ .sub_path = path, .data = json });
++}
+diff --git a/src/ui/tests_targets.zig b/src/ui/tests_targets.zig
+new file mode 100644
+index 0000000..be2afa5
+--- /dev/null
++++ b/src/ui/tests_targets.zig
+@@ -0,0 +1,113 @@
++//! Stable semantic identity, independent of a label, position or frame.
++const std = @import("std");
++const testing = std.testing;
++const ui = @import("ui.zig");
++
++const Scene = struct {
++    reverse: bool = false,
++    duplicate: bool = false,
++    blocked: bool = false,
++    disabled: bool = false,
++    hidden: bool = false,
++    counts: [2]usize = .{ 0, 0 },
++
++    fn view(self: *@This(), c: *ui.Context) void {
++        const panel = ui.div(c).sizeFull().column().p(6).gap(4);
++        defer panel.end();
++        ui.text(c, "Shared", .{});
++        for (0..2) |order| {
++            const i = if (self.reverse) 1 - order else order;
++            const id = if (i == 0) "tool/meter" else "item/7";
++            ui.key(c, id);
++            const box = ui.div(c).w(128).h(32).control();
++            defer box.end();
++            const it = c.interact(box.index, .{ .focusable = true });
++            const title = if (self.reverse and i == 1) "Renamed" else "Shared";
++            ui.access.describe(c, box.index, .{
++                .label = title,
++                .role = if (i == 0) .button else .row,
++                .enabled = !(i == 1 and self.disabled),
++                .target = .{
++                    .id = if (self.duplicate) "item/7" else id,
++                    .scope = if (i == 0) "tools" else "items",
++                    .action = if (i == 0) "choose" else "open",
++                },
++            });
++            if (i == 1 and self.hidden) ui.access.hide(c, box.index);
++            if (it.clicked) self.counts[i] += 1;
++            ui.text(c, title, .{});
++        }
++        if (self.blocked) ui.div(c).fixed().sizeFull().layer(2).occlude().end();
++    }
++};
++
++test "semantic targets reject ambiguity before dispatch and survive reordering" {
++    var s: Scene = .{};
++    var t: ui.Tester = undefined;
++    try t.init(testing.allocator, .init(&s, Scene.view), .{ .width = 300, .height = 180 });
++    defer t.deinit();
++    try testing.expectError(error.AmbiguousTarget, t.runScript("click:Shared;id:item/7"));
++    try testing.expectError(error.TargetNotFound, t.activateId("item/70"));
++    try testing.expectEqual([2]usize{ 0, 0 }, s.counts);
++    try t.runScript("id:item/7;resize:450x240;id:tool/meter");
++    try testing.expectEqual([2]usize{ 1, 1 }, s.counts);
++    s.reverse = true;
++    t.frame();
++    try t.runScript("id:item/7;click:Renamed;click:Shared");
++    try testing.expectEqual([2]usize{ 2, 3 }, s.counts);
++    s.duplicate = true;
++    t.frame();
++    try testing.expectError(error.AmbiguousTarget, t.activateId("item/7"));
++    try testing.expectEqual([2]usize{ 2, 3 }, s.counts);
++}
++
++test "semantic targets do not activate disabled, occluded or hidden controls" {
++    var s: Scene = .{ .disabled = true };
++    var t: ui.Tester = undefined;
++    try t.init(testing.allocator, .init(&s, Scene.view), .{ .width = 300, .height = 180 });
++    defer t.deinit();
++    try testing.expectError(error.TargetDisabled, t.activateId("item/7"));
++    s.disabled = false;
++    s.blocked = true;
++    t.frame();
++    try testing.expectError(error.TargetObstructed, t.activateId("item/7"));
++    s.blocked = false;
++    s.hidden = true;
++    t.frame();
++    try testing.expectError(error.TargetNotFound, t.activateId("item/7"));
++    try testing.expectEqual([2]usize{ 0, 0 }, s.counts);
++}
++
++test "Cutrans target geometry preserves texture extent through clip and partial occlusion" {
++    const targets = @import("targets.zig");
++    const Surface = struct {
++        fn draw(_: *@This(), c: *ui.Context) void {
++            const viewport = ui.div(c).size(120, 80).clip();
++            defer viewport.end();
++            {
++                const image = ui.div(c).absolute().offset(-10.5, 5.5).size(140, 100).control();
++                defer image.end();
++                _ = c.interact(image.index, .{});
++                ui.access.describe(c, image.index, .{
++                    .role = .image,
++                    .target = .{ .id = "image/left", .scope = "canvas", .action = "draw" },
++                });
++            }
++            ui.div(c).absolute().offset(95, 0).size(55, 30).occlude().end();
++        }
++    };
++    var surface: Surface = .{};
++    var t: ui.Tester = undefined;
++    try t.init(testing.allocator, .init(&surface, Surface.draw), .{ .width = 300, .height = 180, .scale = 2 });
++    defer t.deinit();
++    var arena = std.heap.ArenaAllocator.init(testing.allocator);
++    defer arena.deinit();
++    const items = try targets.collect(&t.ctx, arena.allocator());
++    try testing.expectEqual(1, items.len);
++    const item = items[0];
++    try testing.expect(item.available);
++    try testing.expectEqual(2, item.deviceScale);
++    try testing.expectEqual(ui.Rect{ .x = -21, .y = 11, .w = 280, .h = 200 }, item.pixels);
++    try testing.expectEqual(ui.Rect{ .x = 0, .y = 11, .w = 240, .h = 149 }, item.visiblePixels);
++    try testing.expectEqualSlices(ui.Rect, &.{.{ .x = 190, .y = 11, .w = 50, .h = 49 }}, item.occludedPixels);
++}
+diff --git a/src/ui/context.zig b/src/ui/context.zig
+index c92085c..d2277fa 100644
+--- a/src/ui/context.zig
++++ b/src/ui/context.zig
+@@ -98,7 +98,7 @@ pub const FrameStats = struct {
+     /// The scene was the last frame's, shifted: nothing was built or painted.
+     retained: bool = false,
+ };
+-const Anim = struct { value: f32, frame: u64 };
++const Anim = struct { value: f32, origin: f32, frame: u64 };
+ /// A widget's own state (`Context.state`): a few bytes, kept while it's drawn.
+ const Memory = struct { bytes: [48]u8 align(16), frame: u64 };
+ 
+diff --git a/src/ui/context_hooks.zig b/src/ui/context_hooks.zig
+index f829c92..fa09aec 100644
+--- a/src/ui/context_hooks.zig
++++ b/src/ui/context_hooks.zig
+@@ -379,13 +379,15 @@ pub fn animateImpl(c: *Context, id: u64, salt: u32, target: f32, speed: f32) f32
+     const key = h.final();
+     const gop = c.anims.getOrPut(c.gpa, key) catch return target;
+     if (!gop.found_existing) {
+-        gop.value_ptr.* = .{ .value = target, .frame = c.frame };
++        gop.value_ptr.* = .{ .value = target, .origin = target, .frame = c.frame };
+         return target;
+     }
+     const a = gop.value_ptr;
++    // Rebuilds can change the target, but they spend the same frame time.
++    if (a.frame != c.frame) a.origin = a.value;
+     a.frame = c.frame;
+     const k = 1 - @exp(-speed * @min(c.dt, 0.1));
+-    a.value += (target - a.value) * k;
++    a.value = a.origin + (target - a.origin) * k;
+     if (@abs(target - a.value) < 0.002) a.value = target else c.animating = true;
+     return a.value;
+ }
+diff --git a/src/ui/list.zig b/src/ui/list.zig
+index 8a655cb..9c8bdb8 100644
+--- a/src/ui/list.zig
++++ b/src/ui/list.zig
+@@ -65,16 +65,26 @@ pub fn list(c: *Context, opts: Options) Rows {
+     }, null);
+     std.debug.assert(c.node(i).id == id);
+     const pitch = opts.row_height + opts.gap;
+-    // The view's height as the last frame laid it out; a screenful at first.
+-    const view_h = if (c.rects.get(id)) |r| r.h else c.size.h;
+-    // The list knows its height: keep the offset inside it before building
+-    // the spacers that make it, which layout would otherwise clamp too late.
++    const previous = c.rects.get(id);
++    const view_h = switch (opts.height) {
++        .px => |h| @max(0, h),
++        else => if (previous) |r| r.h else c.size.h,
++    };
++    // A fill list may receive all the new window height before layout runs.
++    // Cover that range for this frame only. If siblings also rearrange,
++    // ask for a follow-up only when the actual list bounds have changed.
++    const root_h = if (c.rects.get(c.node(0).id)) |r| r.h else c.size.h;
++    const growth = if (opts.height == .fill and previous != null) @max(0, c.size.h - root_h) else 0;
++    c.node(i).layout_dependent = opts.height == .fill and previous != null;
+     const content_h = pitch * @as(f32, @floatFromInt(opts.count)) - opts.gap + opts.padding.vertical();
+     const max_scroll = @max(0, content_h - view_h);
+     if (c.scroll.getPtr(id)) |sc| sc.* = std.math.clamp(sc.*, 0, max_scroll);
+-    const offset = @max(0, (c.scroll.get(id) orelse 0) - opts.padding.top);
++    // At the end, a taller viewport reveals earlier rows. Extend the
++    // range upward without moving a list whose parent stays the same size.
++    const start = @min(c.scroll.get(id) orelse 0, max_scroll - growth);
++    const offset = @max(0, start - opts.padding.top);
+     const first_visible: usize = @intFromFloat(@floor(offset / pitch));
+-    const visible: usize = @intFromFloat(@ceil(view_h / pitch) + 1);
++    const visible: usize = @intFromFloat(@ceil((view_h + growth) / pitch) + 1);
+     const first = first_visible -| opts.overscan;
+     const last = @min(opts.count, first_visible + visible + opts.overscan);
+     if (first > 0) _ = c.leaf(.{ .height = .{ .px = pitch * @as(f32, @floatFromInt(first)) - opts.gap } }, .none, "list-before");
+diff --git a/src/ui/metal_texture.zig b/src/ui/metal_texture.zig
+index 62e81a6..f28dc27 100644
+--- a/src/ui/metal_texture.zig
++++ b/src/ui/metal_texture.zig
+@@ -37,12 +37,87 @@ const Region = extern struct { x: usize, y: usize, z: usize, w: usize, h: usize,
+ /// A LUT's 3D texture, kept by its key.
+ const LutEntry = struct { key: u64, size: u16, texture: objc.Object, used: u64 };
+ 
++// One reusable set of byte uploads, plus one set per reader still in flight.
++// Completion handlers retain only this pool. They never access a renderer,
++// a canvas, or a potentially retired frame allocator.
++pub var test_live_uploads = std.atomic.Value(usize).init(0);
++
++const UploadPool = struct {
++    const heap = std.heap.c_allocator;
++    refs: std.atomic.Value(usize) = .init(1),
++    ready: std.atomic.Value(?*UploadBatch) = .init(null),
++    closed: std.atomic.Value(bool) = .init(false),
++
++    fn take(owner: *?*UploadPool) ?*UploadBatch {
++        if (owner.* == null) {
++            const fresh = heap.create(UploadPool) catch return null;
++            fresh.* = .{};
++            owner.* = fresh;
++        }
++        const pool = owner.*.?;
++        if (pool.ready.swap(null, .acq_rel)) |reusable| return reusable;
++        const batch = heap.create(UploadBatch) catch return null;
++        batch.* = .{ .pool = pool };
++        if (@import("builtin").is_test) _ = test_live_uploads.fetchAdd(1, .monotonic);
++        return batch;
++    }
++
++    fn close(pool: *UploadPool) void {
++        // Discard a warm set even if another command is still queued.
++        pool.closed.store(true, .release);
++        if (pool.ready.swap(null, .acq_rel)) |batch| batch.destroy();
++        pool.release();
++    }
++
++    fn release(pool: *UploadPool) void {
++        if (pool.refs.fetchSub(1, .acq_rel) != 1) return;
++        heap.destroy(pool);
++    }
++};
++
++// replaceRegion writes immediately. Only Metal's completion for this exact
++// command can return its textures to the CPU, independently of queue order.
++const UploadBatch = struct {
++    const Slot = struct { texture: objc.Object, width: u32, height: u32, frame: u64 };
++    pool: *UploadPool,
++    slots: std.ArrayList(?Slot) = .empty,
++
++    fn submit(batch: *UploadBatch, cmd: objc.Object, frame: u64) void {
++        // A slot can disappear or change to an app-provided texture.
++        for (batch.slots.items) |*item| if (item.*) |s| {
++            if (s.frame != frame) {
++                objc.release(s.texture);
++                item.* = null;
++            }
++        };
++        _ = batch.pool.refs.fetchAdd(1, .monotonic);
++        var done = objc.Block(UploadBatch, &.{objc.Object}).init(batch, completed);
++        objc.msg(void, cmd, "addCompletedHandler:", .{@as(*anyopaque, @ptrCast(&done))});
++    }
++
++    fn completed(batch: *UploadBatch, _: objc.Object) void {
++        const pool = batch.pool;
++        if (pool.ready.swap(batch, .acq_rel)) |previous| previous.destroy();
++        // Closing may race completion. In either order exactly one thread
++        // takes the batch out of ready, and only that thread destroys it.
++        if (pool.closed.load(.acquire)) {
++            if (pool.ready.swap(null, .acq_rel)) |late| late.destroy();
++        }
++        pool.release();
++    }
++
++    fn destroy(batch: *UploadBatch) void {
++        for (batch.slots.items) |item| if (item) |s| objc.release(s.texture);
++        batch.slots.deinit(UploadPool.heap);
++        UploadPool.heap.destroy(batch);
++        if (@import("builtin").is_test) _ = test_live_uploads.fetchSub(1, .monotonic);
++    }
++};
++
+ pub const Textures = struct {
+     gpa: std.mem.Allocator,
+     cache: ?*anyopaque = null,
+-    /// Textures for bytes, by slot, and their sizes.
+-    uploads: std.ArrayList(?objc.Object) = .empty,
+-    sizes: std.ArrayList([2]u32) = .empty,
++    uploads: ?*UploadPool = null,
+     /// The colour stage's pipeline and its LUT sampler.
+     post: ?objc.Object = null,
+     lut_sampler: ?objc.Object = null,
+@@ -83,11 +158,9 @@ pub const Textures = struct {
+     }
+ 
+     pub fn deinit(t: *Textures) void {
+-        for (t.uploads.items) |u| if (u) |o| objc.release(o);
++        if (t.uploads) |pool| pool.close();
+         for (t.targets.items) |u| if (u) |o| objc.release(o);
+         for (t.luts.items) |e| objc.release(e.texture);
+-        t.uploads.deinit(t.gpa);
+-        t.sizes.deinit(t.gpa);
+         t.targets.deinit(t.gpa);
+         t.luts.deinit(t.gpa);
+         t.resolved.deinit(t.gpa);
+@@ -102,8 +175,17 @@ pub const Textures = struct {
+     pub fn prepare(t: *Textures, device: objc.Object, cmd: objc.Object, textures: []const gpu.Texture, held: *std.ArrayList(*anyopaque)) void {
+         t.frame +%= 1;
+         t.resolved.clearRetainingCapacity();
++        var batch: ?*UploadBatch = null;
++        defer {
++            if (batch) |b| {
++                b.submit(cmd, t.frame);
++            } else if (t.uploads) |pool| {
++                t.uploads = null;
++                pool.close();
++            }
++        }
+         for (textures, 0..) |tex, slot| {
+-            const r = t.resolve(device, cmd, tex, slot, held);
++            const r = t.resolve(device, cmd, tex, slot, held, &batch);
+             t.resolved.append(t.gpa, r) catch return;
+         }
+     }
+@@ -113,7 +195,7 @@ pub const Textures = struct {
+         return if (slot < t.resolved.items.len) t.resolved.items[slot] else null;
+     }
+ 
+-    fn resolve(t: *Textures, device: objc.Object, cmd: objc.Object, tex: gpu.Texture, slot: usize, held: *std.ArrayList(*anyopaque)) ?objc.Object {
++    fn resolve(t: *Textures, device: objc.Object, cmd: objc.Object, tex: gpu.Texture, slot: usize, held: *std.ArrayList(*anyopaque), batch: *?*UploadBatch) ?objc.Object {
+         var planes: [2]?objc.Object = .{ null, null };
+         var mode = color.sourceMode(tex.format);
+         var srgb = false;
+@@ -139,7 +221,8 @@ pub const Textures = struct {
+                 planes[plane] = t.wrap(device, pb, f, sz[0], sz[1], plane, held) orelse return null;
+             };
+         } else {
+-            planes[0] = t.upload(device, tex, slot) orelse return null;
++            if (batch.* == null) batch.* = UploadPool.take(&t.uploads) orelse return null;
++            planes[0] = t.upload(device, batch.*.?, tex, slot) orelse return null;
+         }
+         // A texture passed through (`Texture.encoding`) is sampled as it
+         // is, any pixel format, or made display sRGB by source mode 4; on
+@@ -165,22 +248,21 @@ pub const Textures = struct {
+         return CVMetalTextureGetTexture(cv.?);
+     }
+ 
+-    fn upload(t: *Textures, device: objc.Object, tex: gpu.Texture, slot: usize) ?objc.Object {
++    fn upload(t: *Textures, device: objc.Object, batch: *UploadBatch, tex: gpu.Texture, slot: usize) ?objc.Object {
+         if (tex.bgra.len == 0 or tex.width == 0 or tex.height == 0) return null;
+-        while (t.uploads.items.len <= slot) {
+-            t.uploads.append(t.gpa, null) catch return null;
+-            t.sizes.append(t.gpa, .{ 0, 0 }) catch return null;
+-        }
+-        if (t.uploads.items[slot] == null or t.sizes.items[slot][0] != tex.width or t.sizes.items[slot][1] != tex.height) {
+-            if (t.uploads.items[slot]) |o| objc.release(o);
++        while (batch.slots.items.len <= slot) batch.slots.append(UploadPool.heap, null) catch return null;
++        const item = &batch.slots.items[slot];
++        if (item.* == null or item.*.?.width != tex.width or item.*.?.height != tex.height) {
+             const desc = objc.msg(objc.Object, objc.class("MTLTextureDescriptor"), "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", .{
+                 bgra8, @as(objc.NSUInteger, tex.width), @as(objc.NSUInteger, tex.height), objc.NO,
+             });
+             objc.msg(void, desc, "setUsage:", .{@as(objc.NSUInteger, 1)}); // shader read
+-            t.uploads.items[slot] = objc.msg(?objc.Object, device, "newTextureWithDescriptor:", .{desc});
+-            t.sizes.items[slot] = .{ tex.width, tex.height };
++            const next = objc.msg(?objc.Object, device, "newTextureWithDescriptor:", .{desc}) orelse return null;
++            if (item.*) |old| objc.release(old.texture);
++            item.* = .{ .texture = next, .width = tex.width, .height = tex.height, .frame = t.frame };
+         }
+-        const o = t.uploads.items[slot] orelse return null;
++        item.*.?.frame = t.frame;
++        const o = item.*.?.texture;
+         const stride = if (tex.stride > 0) tex.stride else @as(usize, tex.width) * 4;
+         objc.msg(void, o, "replaceRegion:mipmapLevel:withBytes:bytesPerRow:", .{
+             Region{ .x = 0, .y = 0, .z = 0, .w = tex.width, .h = tex.height, .d = 1 }, @as(objc.NSUInteger, 0), @as(*const anyopaque, tex.bgra.ptr), @as(objc.NSUInteger, stride),
+diff --git a/src/ui/tests_encode_into.zig b/src/ui/tests_encode_into.zig
+index cf832e3..412aa83 100644
+--- a/src/ui/tests_encode_into.zig
++++ b/src/ui/tests_encode_into.zig
+@@ -148,3 +148,168 @@ test "encodeInto refuses a target it can't draw and a ring the app never let go"
+     defer gpa.free(got);
+     try testing.expectEqualSlices(u8, shown.bytes, got);
+ }
++
++test "Cutrans: each deferred Metal command samples its own BGRA upload" {
++    if (text.portable) return error.SkipZigTest;
++    const pool = objc.Pool.push();
++    defer pool.pop();
++    const queue = objc.msg(objc.Object, @as(objc.Object, @ptrCast(ui.metalDevice().?)), "newCommandQueue", .{});
++    defer objc.release(queue);
++    const Swatch = struct {
++        pixel: [4]u8 = .{ 0, 0, 0, 255 },
++
++        fn view(s: *@This(), c: *ui.Context) void {
++            ui.texture(c, .{ .width = .{ .px = 16 }, .height = .{ .px = 16 } }, .{ .width = 1, .height = 1, .bgra = &s.pixel }, .{ 0, 0, 1, 1 }, 1);
++        }
++    };
++    var swatch: Swatch = .{};
++    var t: ui.Tester = undefined;
++    try t.init(testing.allocator, .init(&swatch, Swatch.view), .{ .width = 16, .height = 16, .scale = 1 });
++    defer t.deinit();
++    t.settle(0.1);
++    const colors = [_][4]u8{ .{ 0, 0, 255, 255 }, .{ 0, 255, 0, 255 }, .{ 255, 0, 0, 255 } };
++    var targets: [colors.len]objc.Object = undefined;
++    for (&targets) |*target| target.* = newTexture(80, 16, 16);
++    defer for (targets) |target| objc.release(target);
++    const center = (8 * 16 + 8) * 4;
++    // Round two reuses finished uploads and takes a synchronous snapshot
++    // while all three application commands still await submission.
++    for (0..2) |round| {
++        var commands: [colors.len]objc.Object = undefined;
++        {
++            var encoded: usize = 0;
++            // Even a failed assertion must let the renderer drain.
++            defer for (commands[0..encoded]) |cmd| objc.msg(void, cmd, "commit", .{});
++            for (&commands, targets, 0..) |*cmd, target, i| {
++                swatch.pixel = colors[(i + round) % colors.len];
++                t.frame();
++                cmd.* = objc.msg(objc.Object, queue, "commandBuffer", .{});
++                try testing.expect(t.encodeInto(@ptrCast(cmd.*), @ptrCast(target)));
++                encoded += 1;
++            }
++            if (round == 1) {
++                swatch.pixel = .{ 255, 255, 255, 255 };
++                t.frame();
++                const snapshot = try t.render(testing.allocator);
++                defer snapshot.deinit(testing.allocator);
++                try testing.expectEqual(swatch.pixel, snapshot.bytes[center..][0..4].*);
++            }
++        }
++        for (commands, targets, 0..) |cmd, target, i| {
++            objc.msg(void, cmd, "waitUntilCompleted", .{});
++            try testing.expectEqual(@as(objc.NSUInteger, 4), objc.msg(objc.NSUInteger, cmd, "status", .{}));
++            const pixels = try bytesOf(testing.allocator, target, 16, 16);
++            defer testing.allocator.free(pixels);
++            try testing.expectEqual(colors[(i + round) % colors.len], pixels[center..][0..4].*);
++        }
++    }
++}
++
++fn uploadBytes(device: objc.Object, phase: []const u8, batches: usize) !usize {
++    const live = @import("metal_texture.zig").test_live_uploads.load(.acquire);
++    try testing.expectEqual(batches, live);
++    var vm: std.c.task_vm_info_data_t = undefined;
++    var count = std.c.TASK.VM.INFO_COUNT;
++    if (std.c.task_info(std.c.mach_task_self(), std.c.TASK.VM.INFO, @ptrCast(&vm), &count) != 0)
++        return error.TaskInfoFailed;
++    const allocated = objc.msg(objc.NSUInteger, device, "currentAllocatedSize", .{});
++    std.debug.print("\nUPLOAD {s} {d} {d} {d} {d} {d}\n", .{ phase, live, allocated, vm.resident_size, vm.phys_footprint, vm.ledger_phys_footprint_peak });
++    return allocated;
++}
++
++test "Cutrans: 4K uploads return to one warm set and retire when the canvas closes" {
++    if (text.portable or @import("builtin").os.tag != .macos) return error.SkipZigTest;
++    const pool = objc.Pool.push();
++    defer pool.pop();
++    const device: objc.Object = @ptrCast(ui.metalDevice().?);
++    const queue = objc.msg(objc.Object, device, "newCommandQueue", .{});
++    defer objc.release(queue);
++    const Picture = struct {
++        pixels: [][4]u8,
++        visible: bool = false,
++
++        fn view(s: *@This(), c: *ui.Context) void {
++            if (s.visible) ui.texture(c, .{ .width = .{ .px = 16 }, .height = .{ .px = 16 } }, .{
++                .width = 3840,
++                .height = 2160,
++                .bgra = std.mem.sliceAsBytes(s.pixels),
++            }, .{ 0, 0, 1, 1 }, 1);
++        }
++
++        fn show(s: *@This(), t: *ui.Tester, color: ?[4]u8) !void {
++            s.visible = color != null;
++            if (color) |pixel| @memset(s.pixels, pixel);
++            t.frame();
++            const p = try t.render(testing.allocator);
++            defer p.deinit(testing.allocator);
++            if (color) |pixel| try testing.expectEqual(pixel, p.bytes[(8 * 16 + 8) * 4 ..][0..4].*);
++        }
++    };
++    var s: Picture = .{ .pixels = try testing.allocator.alloc([4]u8, 3840 * 2160) };
++    defer testing.allocator.free(s.pixels);
++    @memset(s.pixels, .{ 0, 0, 0, 255 });
++    var t: ui.Tester = undefined;
++    try t.init(testing.allocator, .init(&s, Picture.view), .{ .width = 16, .height = 16, .scale = 1 });
++    defer t.deinit();
++    const colors = [_][4]u8{ .{ 0, 0, 255, 255 }, .{ 0, 255, 0, 255 }, .{ 255, 0, 0, 255 } };
++    var targets: [colors.len]objc.Object = undefined;
++    for (&targets) |*target| target.* = newTexture(80, 16, 16);
++    defer for (targets) |target| objc.release(target);
++    try s.show(&t, null);
++    const baseline = try uploadBytes(device, "empty", 0);
++    const frame_bytes = s.pixels.len * 4;
++    // Compare a normal drain and a canvas closed before any of the commands
++    // are committed. Neither order may release a texture the GPU still needs.
++    for (0..2) |round| {
++        var commands: [colors.len]objc.Object = undefined;
++        {
++            const submitted = objc.Pool.push();
++            defer submitted.pop();
++            {
++                var n: usize = 0;
++                defer for (commands[0..n]) |cmd| objc.msg(void, cmd, "commit", .{});
++                s.visible = true;
++                for (&commands, targets, colors) |*cmd, target, color| {
++                    @memset(s.pixels, color);
++                    t.frame();
++                    cmd.* = objc.msg(objc.Object, queue, "commandBuffer", .{});
++                    try testing.expect(t.encodeInto(@ptrCast(cmd.*), @ptrCast(target)));
++                    n += 1;
++                }
++                const pending = try uploadBytes(device, "pending", 3);
++                try testing.expect(pending >= baseline + 3 * frame_bytes);
++                try s.show(&t, .{ 255, 255, 255, 255 });
++                const peak = try uploadBytes(device, "snapshot", 4);
++                try testing.expect(peak >= baseline + 4 * frame_bytes);
++                if (round == 1) {
++                    try s.show(&t, null);
++                    try testing.expect(t.renderer.frame_textures.uploads == null);
++                    _ = try uploadBytes(device, "detached", 3);
++                }
++            }
++            for (commands, targets, colors) |cmd, target, color| {
++                objc.msg(void, cmd, "waitUntilCompleted", .{});
++                try testing.expectEqual(@as(objc.NSUInteger, 4), objc.msg(objc.NSUInteger, cmd, "status", .{}));
++                const pixels = try bytesOf(testing.allocator, target, 16, 16);
++                defer testing.allocator.free(pixels);
++                try testing.expectEqual(color, pixels[(8 * 16 + 8) * 4 ..][0..4].*);
++            }
++        }
++        // Device accounting can lag the completion handlers. Take the app
++        // ownership sample now, and GPU bytes after the next queue boundary.
++        _ = try uploadBytes(device, "completed", if (round == 0) 1 else 0);
++        const fence = objc.msg(objc.Object, queue, "commandBuffer", .{});
++        objc.msg(void, fence, "commit", .{});
++        objc.msg(void, fence, "waitUntilCompleted", .{});
++        if (round == 0) {
++            const drained = try uploadBytes(device, "drained", 1);
++            try testing.expect(drained >= baseline + frame_bytes and drained < baseline + 2 * frame_bytes);
++            const hot = t.renderer.frame_textures.uploads.?.ready.load(.acquire).?.slots.items[0].?.texture;
++            try s.show(&t, colors[0]);
++            try testing.expectEqual(hot, t.renderer.frame_textures.get(0).?);
++            try s.show(&t, null);
++        }
++        try testing.expect(t.renderer.frame_textures.uploads == null);
++        _ = try uploadBytes(device, "retired", 0);
++    }
++}
+diff --git a/src/ui/tests_layout.zig b/src/ui/tests_layout.zig
+index 5ecc7ee..47ac51d 100644
+--- a/src/ui/tests_layout.zig
++++ b/src/ui/tests_layout.zig
+@@ -101,6 +101,43 @@ test "wrapping row arranges each line on the first frame and after resize" {
+     try std.testing.expectEqual(first.y + 24, tester.findText("After").?.y);
+ }
+ 
++test "Cutrans virtual list covers the first taller frame at both ends" {
++    const testing = std.testing;
++    const Big = struct {
++        fn view(_: *@This(), c: *ui.Context) void {
++            var rows = ui.list(c, .{ .count = 100_000, .row_height = 28, .gap = 2 });
++            while (rows.next()) |i| {
++                ui.row(c, .{ .height = .{ .px = 28 }, .align_items = .center });
++                defer ui.end(c);
++                ui.textf(c, .{}, "Row {d}", .{i});
++            }
++            rows.end();
++        }
++    };
++    var s: Big = .{};
++    var t: ui.Tester = undefined;
++    try t.init(testing.allocator, .init(&s, Big.view), .{ .width = 400, .height = 300 });
++    defer t.deinit();
++    try testing.expect(!t.hasText("Row 29"));
++    t.resize(400, 900);
++    const bottom = t.findText("Row 29") orelse return error.RowNotBuilt;
++    try testing.expect(bottom.y >= 870 and bottom.y + bottom.h <= 900);
++    try testing.expect(t.ctx.nodes.items.len < 90);
++
++    t.resize(400, 300);
++    t.frame();
++    try testing.expect(t.ctx.nodes.items.len < 60);
++    t.scroll(100, 100, -1e9);
++    try testing.expect(!t.hasText("Row 99970"));
++    t.resize(400, 900);
++    const top = t.findText("Row 99970") orelse return error.RowNotBuilt;
++    try testing.expect(top.y >= 0 and top.y + top.h <= 32);
++    try testing.expect(t.hasText("Row 99999"));
++    try testing.expect(t.ctx.nodes.items.len < 90);
++    t.frame();
++    try testing.expect(!t.ctx.animating);
++}
++
+ test "wrapping row isolates fill and oversized children without changing tab order" {
+     const Fixture = struct {
+         focused: ?usize = null,
+diff --git a/src/ui/tests_motion.zig b/src/ui/tests_motion.zig
+index 95d6b62..41e9c5d 100644
+--- a/src/ui/tests_motion.zig
++++ b/src/ui/tests_motion.zig
+@@ -344,3 +344,43 @@ test "press target animates on press and release without .clicked() or extra fra
+ test "press target animates on press and release alongside .clicked()" {
+     try expectPressAnimates(true);
+ }
++
++test "Cutrans hover easing spends dt once per frame even if a rebuild changes its target" {
++    const Sample = struct {
++        goal: f32 = 0,
++        passes: usize = 0,
++        limit: usize = 1,
++        x: f32 = 0,
++        y: f32 = 0,
++
++        fn view(s: *@This(), c: *ui.Context) void {
++            s.passes += 1;
++            s.x = c.animate(10, 20, s.goal, 30);
++            s.y = c.animate(11, 20, if (s.passes == s.limit) s.goal else 0, 30);
++            if (s.passes < s.limit) c.changed = true;
++        }
++    };
++    var vals: [4]f32 = undefined;
++    var late: [4]f32 = undefined;
++    for (0..4) |i| {
++        var s: Sample = .{};
++        var t: ui.Tester = undefined;
++        try t.init(testing.allocator, .init(&s, Sample.view), .{ .width = 80, .height = 60 });
++        defer t.deinit();
++        s.goal = 1;
++        s.passes = 0;
++        s.limit = i + 1;
++        t.frame();
++        try testing.expectEqual(i + 1, s.passes);
++        vals[i] = s.x;
++        late[i] = s.y;
++        t.frame();
++        try testing.expect(s.x > vals[i]);
++    }
++    std.debug.print("hover passes 1-4 = {any}, late target = {any}\n", .{ vals, late });
++    try testing.expectApproxEqAbs(@as(f32, 1 - @exp(-0.5)), vals[0], 0.0001);
++    for (vals, late) |x, y| {
++        try testing.expectEqual(vals[0], x);
++        try testing.expectEqual(x, y);
++    }
++}
+diff --git a/src/ui/textedit.zig b/src/ui/textedit.zig
+index 80e5f7e..8d35c36 100644
+--- a/src/ui/textedit.zig
++++ b/src/ui/textedit.zig
+@@ -145,6 +145,24 @@ pub fn caretVisible(c: *Context) bool {
+     return caretShown(c, e, true, c.caret_moved_at == c.time, false);
+ }
+ 
++/// Call before building a new field, only when this ID will not return.
++/// A clipped or temporarily hidden field still owns its history.
++pub fn retireField(buffer: *tf.TextBuffer, c: *Context) void {
++    const id = buffer.last_id;
++    if (id == 0) return;
++    if (c.edits.getPtr(id)) |edit| edit.undo.deinit(c.gpa);
++    _ = c.edits.remove(id);
++    _ = c.scroll.remove(id);
++    _ = c.scroll_max.remove(id);
++    _ = c.overscroll.remove(id);
++    _ = c.scrollbars.remove(id);
++    if (c.scrollbar_drag) |d| {
++        if (d.id == id) c.scrollbar_drag = null;
++    }
++    if (c.focus == id) c.focus = 0;
++    buffer.last_id = 0;
++}
++
+ pub fn rehome(c: *Context, buffer: *tf.TextBuffer, id: u64) void {
+     if (buffer.last_id != 0 and buffer.last_id != id and c.focus == buffer.last_id) {
+         c.focus = id;
+diff --git a/src/ui/textfield.zig b/src/ui/textfield.zig
+index 8beff9d..75a9908 100644
+--- a/src/ui/textfield.zig
++++ b/src/ui/textfield.zig
+@@ -30,6 +30,8 @@ pub const TextBuffer = struct {
+     /// Asked to take the keyboard (`focus`): its field does, next frame.
+     want_focus: bool = false,
+     const gpa = std.heap.c_allocator;
++    /// Release the retired field's UI state in its own context. Keeps the draft bytes.
++    pub const retireField = @import("textedit.zig").retireField;
+ 
+     pub fn deinit(b: *TextBuffer) void {
+         b.buf.deinit(gpa);
+diff --git a/src/ui/types.zig b/src/ui/types.zig
+index 1efd67f..679fdc8 100644
+--- a/src/ui/types.zig
++++ b/src/ui/types.zig
+@@ -24,6 +24,22 @@ pub const Rect = struct {
+         return p.x >= r.x and p.y >= r.y and p.x < r.x + r.w and p.y < r.y + r.h;
+     }
+ 
++    /// The renderer samples the origin and extent independently. Preserve
++    /// that convention when mapping points to a displayed texture.
++    pub fn devicePixels(r: Rect, scale: f32) Rect {
++        return .{
++            .x = @round(r.x * scale),
++            .y = @round(r.y * scale),
++            .w = @round(r.w * scale),
++            .h = @round(r.h * scale),
++        };
++    }
++
++    pub fn snapped(r: Rect, scale: f32) Rect {
++        const p = r.devicePixels(scale);
++        return .{ .x = p.x / scale, .y = p.y / scale, .w = p.w / scale, .h = p.h / scale };
++    }
++
+     pub fn inset(r: Rect, e: Edges) Rect {
+         return .{ .x = r.x + e.left, .y = r.y + e.top, .w = @max(0, r.w - e.left - e.right), .h = @max(0, r.h - e.top - e.bottom) };
+     }
+diff --git a/src/ui/paint.zig b/src/ui/paint.zig
+index 44ce6f6..5c87998 100644
+--- a/src/ui/paint.zig
++++ b/src/ui/paint.zig
+@@ -155,11 +155,8 @@ fn paintNode(c: *Context, out: *std.ArrayList(metal.Instance), index: u32, clip_
+             const prev = c.prev_rects.get(n.id) orelse break :blk false;
+             break :blk @abs(r.x - prev.x) > 0.01 or @abs(r.y - prev.y) > 0.01 or @abs(r.w - prev.w) > 0.01 or @abs(r.h - prev.h) > 0.01;
+         };
+-        const sx0 = if (moving) r.x else snap(r.x, c.scale);
+-        const sy0 = if (moving) r.y else snap(r.y, c.scale);
+-        const sw = if (moving) r.w else snap(r.w, c.scale);
+-        const sh_h = if (moving) r.h else snap(r.h, c.scale);
+-        const rect4: [4]f32 = .{ sx0, sy0, sw, sh_h };
++        const drawn = if (moving) r else r.snapped(c.scale);
++        const rect4: [4]f32 = .{ drawn.x, drawn.y, drawn.w, drawn.h };
+         if (st.shadow) |sh| paintShadow(c, out, sh, r, rad, opacity, clip4);
+         for (st.shadows) |sh| paintShadow(c, out, sh, r, rad, opacity, clip4);
+         // Glass takes the background's place.
+diff --git a/src/ui/shader.metal b/src/ui/shader.metal
+index 0e5f721..9f2da7d 100644
+--- a/src/ui/shader.metal
++++ b/src/ui/shader.metal
+@@ -436,6 +436,14 @@ static float4 shade(VOut in, Instance i, texture2d<float> atlas, texture2d<float
+         // An app's mipmapped texture shown smaller than it is reads its mips.
+         constexpr sampler s(filter::linear, mip_filter::linear, address::clamp_to_edge);
+         float coverage = 1.0 - smoothstep(-aa, aa, d);
++        if (r == 0.0) {
++            // At a square corner fwidth(max(dx,dy)) can sum both outside
++            // neighbours. Measure each edge separately so an aligned texel
++            // is fully covered, even when both neighbours are off the quad.
++            float2 edge_aa = max(fwidth(in.local), float2(0.0001)) * 0.5;
++            float2 axes = 1.0 - smoothstep(-edge_aa, edge_aa, abs(p) - half_size);
++            coverage = axes.x * axes.y;
++        }
+         return frame.sample(s, in.uv) * (coverage * i.color.a);
+     }
+ 
+diff --git a/src/ui/tests_texture.zig b/src/ui/tests_texture.zig
+index 1de2e5d..02fd738 100644
+--- a/src/ui/tests_texture.zig
++++ b/src/ui/tests_texture.zig
+@@ -184,3 +184,33 @@ test "an app's texture shown smaller than it is is sampled from its mips, when i
+     // A texture of one level is sampled as before: its stripes alias.
+     try testing.expect(stats[1][1] > 20);
+ }
++
++test "Cutrans opaque plain textures retain every edge texel at both pixel parities" {
++    if (text.portable) return error.SkipZigTest;
++    const Plane = struct {
++        x: usize,
++        y: usize,
++        fn view(self: *@This(), c: *ui.Context) void {
++            const root = ui.div(c).sizeFull().bg(.white);
++            defer root.end();
++            const holder = ui.div(c).absolute().offset(@as(f32, @floatFromInt(self.x)) / 2, @as(f32, @floatFromInt(self.y)) / 2).size(32.5, 24.5);
++            defer holder.end();
++            ui.texture(c, .{ .width = .fill, .height = .fill }, .{ .width = 1, .height = 1, .bgra = &.{ 58, 42, 33, 255 } }, .{ 0, 0, 1, 1 }, 1);
++        }
++    };
++    var plane = Plane{ .x = 4, .y = 5 };
++    var t: ui.Tester = undefined;
++    try t.init(testing.allocator, .init(&plane, Plane.view), .{ .width = 45, .height = 36, .scale = 2 });
++    defer t.deinit();
++    for ([_]usize{ 4, 5 }) |x| for ([_]usize{ 5, 4 }) |y| {
++        plane.x = x;
++        plane.y = y;
++        t.settle(0.05);
++        const image = try t.render(testing.allocator);
++        defer image.deinit(testing.allocator);
++        for (y..y + 49) |row| for (x..x + 65) |col| {
++            const offset = (row * image.width + col) * 4;
++            try testing.expectEqualSlices(u8, &.{ 58, 42, 33, 255 }, image.bytes[offset..][0..4]);
++        };
++    };
++}

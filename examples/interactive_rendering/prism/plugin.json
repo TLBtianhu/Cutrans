@@ -1,0 +1,24 @@
+{
+  "abi": 46, "name": "optics.prism", "title": "三棱镜", "icon": "shape",
+  "description": "拖动顶角，观察三束光在玻璃中的折射和全反射。为便于观察，已夸大不同波长间的折射率差。",
+  "formats": {"optics.plate": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "optics.plate",
+  "schema": {"type": "object", "fields": {
+    "x": {"title": "顶点横坐标", "type": "integer", "min": 150, "max": 330, "default": 240, "unit": "px"},
+    "y": {"title": "顶点纵坐标", "type": "integer", "min": 15, "max": 120, "default": 50, "unit": "px"}
+  }},
+  "editors": {"tip": {
+    "target": "optics.prism", "title": "拖动顶角", "pointer": true, "as": "image",
+    "schema": {"type": "object", "fields": {
+      "ruler": {"title": "标尺", "type": "boolean", "default": true}
+    }}
+  }},
+  "ui": {"kind": "column", "children": [
+    {"kind": "canvas", "editor": "optics.prism/tip", "height": 300},
+    {"kind": "field", "path": "/x", "control": "slider"},
+    {"kind": "field", "path": "/y", "control": "slider"}
+  ]}
+}

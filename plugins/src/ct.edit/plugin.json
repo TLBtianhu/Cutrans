@@ -1,0 +1,926 @@
+{
+  "abi": 46,
+  "name": "ct.edit",
+  "title": "多轨剪辑",
+  "description": "按时间叠加画面、声音与视频，支持关键帧、转场和有声 MOV 导出。",
+  "icon": "cut",
+  "requires": [
+    "ct.media",
+    "ct.curve"
+  ],
+  "frameworks": [
+    "CoreFoundation",
+    "CoreGraphics",
+    "ImageIO"
+  ],
+  "projection": "ct.av",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "duration": {
+        "type": "number",
+        "title": "时间线长度",
+        "min": 0.01,
+        "max": 86400,
+        "default": 10,
+        "unit": "s",
+        "display": {
+          "decimals": 3,
+          "sensitivity": 0.01
+        }
+      },
+      "tracks": {
+        "type": "array",
+        "identity": true,
+        "label": "name",
+        "title": "轨道 · 后轨在上",
+        "maxItems": 32,
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "轨名"
+            },
+            "muted": {
+              "type": "boolean",
+              "title": "停用整轨"
+            },
+            "gain": {
+              "type": "number",
+              "title": "轨道增益",
+              "min": 0,
+              "max": 8,
+              "default": 1,
+              "unit": "×",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "clips": {
+              "type": "array",
+              "identity": true,
+              "label": "name",
+              "title": "片段",
+              "maxItems": 1024,
+              "items": {
+                "type": "object",
+                "fields": {
+                  "name": {
+                    "type": "string",
+                    "title": "片段名",
+                    "description": "留空时，时间线显示来源类型和片段序号。"
+                  },
+                  "source": {
+                    "type": "ref",
+                    "locate": "custom",
+                    "title": "来源",
+                    "format": [
+                      "ct.image",
+                      "ct.video",
+                      "ct.audio",
+                      "ct.av"
+                    ]
+                  },
+                  "start": {
+                    "type": "number",
+                    "title": "时间线起点",
+                    "min": 0,
+                    "max": 86400,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "duration": {
+                    "type": "number",
+                    "title": "片长",
+                    "min": 1e-05,
+                    "max": 86400,
+                    "default": 1,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "in": {
+                    "type": "number",
+                    "title": "素材入点",
+                    "min": 0,
+                    "max": 604800,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "speed": {
+                    "type": "number",
+                    "title": "播放速度",
+                    "min": 0.125,
+                    "max": 4,
+                    "default": 1,
+                    "unit": "×",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "gain": {
+                    "type": "number",
+                    "title": "片段增益",
+                    "min": 0,
+                    "max": 8,
+                    "default": 1,
+                    "unit": "×",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "title": "不透明度",
+                    "min": 0,
+                    "max": 1,
+                    "default": 1,
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "x": {
+                    "type": "number",
+                    "title": "水平偏移（画宽）",
+                    "min": -2,
+                    "max": 2,
+                    "display": {
+                      "decimals": 2,
+                      "plus": true,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "y": {
+                    "type": "number",
+                    "title": "垂直偏移（画高）",
+                    "min": -2,
+                    "max": 2,
+                    "display": {
+                      "decimals": 2,
+                      "plus": true,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "scale": {
+                    "type": "number",
+                    "title": "居中缩放",
+                    "min": 0.01,
+                    "max": 4,
+                    "default": 1,
+                    "unit": "×",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "angle": {
+                    "type": "number",
+                    "title": "旋转",
+                    "min": -36000,
+                    "max": 36000,
+                    "unit": "°",
+                    "display": {
+                      "decimals": 1,
+                      "sensitivity": 0.25,
+                      "plus": true
+                    }
+                  },
+                  "enter": {
+                    "type": "string",
+                    "title": "入场",
+                    "enum": [
+                      "none",
+                      "fade",
+                      "wipe",
+                      "slide",
+                      "zoom",
+                      "spin",
+                      "iris",
+                      "blinds",
+                      "flash"
+                    ],
+                    "labels": {
+                      "none": "无",
+                      "fade": "淡化",
+                      "wipe": "划像",
+                      "slide": "滑动",
+                      "zoom": "推近",
+                      "spin": "旋转",
+                      "iris": "圆形",
+                      "blinds": "百叶窗",
+                      "flash": "闪白"
+                    },
+                    "default": "none",
+                    "description": "盖在下面轨道的画面上出现。两段在上下两轨重叠，就是转场。"
+                  },
+                  "enterTime": {
+                    "type": "number",
+                    "title": "入场时长",
+                    "min": 0.01,
+                    "max": 60,
+                    "default": 0.5,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "leave": {
+                    "type": "string",
+                    "title": "出场",
+                    "enum": [
+                      "none",
+                      "fade",
+                      "wipe",
+                      "slide",
+                      "zoom",
+                      "spin",
+                      "iris",
+                      "blinds",
+                      "flash"
+                    ],
+                    "labels": {
+                      "none": "无",
+                      "fade": "淡化",
+                      "wipe": "划像",
+                      "slide": "滑动",
+                      "zoom": "推近",
+                      "spin": "旋转",
+                      "iris": "圆形",
+                      "blinds": "百叶窗",
+                      "flash": "闪白"
+                    },
+                    "default": "none",
+                    "description": "片段结束前离开画面。"
+                  },
+                  "leaveTime": {
+                    "type": "number",
+                    "title": "出场时长",
+                    "min": 0.01,
+                    "max": 60,
+                    "default": 0.5,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "way": {
+                    "type": "number",
+                    "title": "方向",
+                    "min": -360,
+                    "max": 360,
+                    "unit": "°",
+                    "display": {
+                      "decimals": 0,
+                      "sensitivity": 1
+                    },
+                    "description": "0° 从左向右，90° 从上向下。"
+                  },
+                  "soft": {
+                    "type": "number",
+                    "title": "边缘柔化",
+                    "min": 0,
+                    "max": 1,
+                    "default": 0.1,
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "soundIn": {
+                    "type": "number",
+                    "title": "声音淡入",
+                    "min": 0,
+                    "max": 60,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "soundOut": {
+                    "type": "number",
+                    "title": "声音淡出",
+                    "min": 0,
+                    "max": 60,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "keys": {
+                    "type": "array",
+                    "identity": true,
+                    "title": "运动关键帧 · 时间递增",
+                    "maxItems": 1024,
+                    "summary": [
+                      "t",
+                      "x",
+                      "y"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "fields": {
+                        "t": {
+                          "type": "number",
+                          "title": "片段内时间",
+                          "min": -86400,
+                          "max": 86400,
+                          "unit": "s",
+                          "display": {
+                            "decimals": 3,
+                            "sensitivity": 0.01
+                          }
+                        },
+                        "x": {
+                          "type": "number",
+                          "title": "横移（画宽）",
+                          "min": -8,
+                          "max": 8,
+                          "display": {
+                            "decimals": 3,
+                            "sensitivity": 0.002,
+                            "plus": true
+                          }
+                        },
+                        "y": {
+                          "type": "number",
+                          "title": "纵移（画高）",
+                          "min": -8,
+                          "max": 8,
+                          "display": {
+                            "decimals": 3,
+                            "sensitivity": 0.002,
+                            "plus": true
+                          }
+                        },
+                        "scale": {
+                          "type": "number",
+                          "title": "缩放倍率",
+                          "min": 0,
+                          "max": 64,
+                          "default": 1,
+                          "unit": "×",
+                          "display": {
+                            "decimals": 2,
+                            "sensitivity": 0.01
+                          }
+                        },
+                        "angle": {
+                          "type": "number",
+                          "title": "附加旋转",
+                          "min": -36000,
+                          "max": 36000,
+                          "unit": "°",
+                          "display": {
+                            "decimals": 1,
+                            "sensitivity": 0.25,
+                            "plus": true
+                          }
+                        },
+                        "opacity": {
+                          "type": "number",
+                          "title": "不透明度倍率",
+                          "min": 0,
+                          "max": 1,
+                          "default": 1,
+                          "unit": "×",
+                          "display": {
+                            "decimals": 2,
+                            "sensitivity": 0.005
+                          }
+                        },
+                        "ease": {
+                          "type": "string",
+                          "title": "插值方式",
+                          "enum": [
+                            "hold",
+                            "linear",
+                            "in",
+                            "out",
+                            "smooth"
+                          ],
+                          "labels": {
+                            "hold": "保持",
+                            "linear": "匀速",
+                            "in": "缓入",
+                            "out": "缓出",
+                            "smooth": "平滑"
+                          },
+                          "default": "smooth"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "movie": {
+        "type": "asset",
+        "title": "上次导出的影片"
+      }
+    }
+  },
+  "actions": {
+    "split": {
+      "title": "按秒分割",
+      "args": {
+        "type": "object",
+        "fields": {
+          "track": {
+            "type": "local",
+            "target": "/tracks",
+            "required": true,
+            "title": "轨道"
+          },
+          "clip": {
+            "type": "local",
+            "target": "/tracks/{track}/clips",
+            "required": true,
+            "title": "片段"
+          },
+          "at": {
+            "type": "number",
+            "title": "时间线位置",
+            "min": 0,
+            "max": 86400,
+            "default": 0.5,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      }
+    },
+    "key": {
+      "title": "在当前时间加关键帧",
+      "description": "记下片段此刻的位置、大小、角度和透明度。已有同一时刻的关键帧时不变。",
+      "args": {
+        "type": "object",
+        "fields": {
+          "track": {
+            "type": "local",
+            "target": "/tracks",
+            "required": true,
+            "title": "轨道"
+          },
+          "clip": {
+            "type": "local",
+            "target": "/tracks/{track}/clips",
+            "required": true,
+            "title": "片段"
+          }
+        }
+      }
+    },
+    "toggle": {
+      "title": "停用或恢复整轨",
+      "args": {
+        "type": "object",
+        "fields": {
+          "track": {
+            "type": "local",
+            "target": "/tracks",
+            "required": true,
+            "title": "轨道"
+          }
+        }
+      }
+    },
+    "export": {
+      "title": "导出有声 MOV",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {
+          "width": {
+            "type": "integer",
+            "title": "宽度",
+            "min": 16,
+            "max": 4096,
+            "default": 640,
+            "unit": "px"
+          },
+          "height": {
+            "type": "integer",
+            "title": "高度",
+            "min": 16,
+            "max": 4096,
+            "default": 360,
+            "unit": "px"
+          },
+          "fps": {
+            "type": "integer",
+            "title": "帧率",
+            "min": 1,
+            "max": 120,
+            "default": 30,
+            "unit": "fps"
+          },
+          "title": {
+            "type": "string",
+            "title": "素材名称",
+            "default": "多轨剪辑.mov"
+          }
+        }
+      }
+    },
+    "alignBeat": {
+      "title": "移动片段对齐节拍",
+      "description": "按本次填写的速度、拍号和首拍位置移动整个片段，独立于画面上的节拍尺。保留片长、素材入点、转场和关键帧。",
+      "args": {
+        "type": "object",
+        "fields": {
+          "track": {
+            "type": "local",
+            "target": "/tracks",
+            "required": true,
+            "title": "轨道"
+          },
+          "clip": {
+            "type": "local",
+            "target": "/tracks/{track}/clips",
+            "required": true,
+            "title": "片段"
+          },
+          "snapPoint": {
+            "type": "string",
+            "title": "对齐位置",
+            "enum": [
+              "start",
+              "end",
+              "enterEnd",
+              "leaveStart",
+              "soundInEnd",
+              "soundOutStart"
+            ],
+            "labels": {
+              "start": "片头",
+              "end": "片尾",
+              "enterEnd": "入场结束",
+              "leaveStart": "出场开始",
+              "soundInEnd": "淡入结束",
+              "soundOutStart": "淡出开始"
+            },
+            "default": "start",
+            "description": "移动整个片段。转场和声音淡变须已启用，时长不超过片长。"
+          },
+          "bar": {
+            "type": "integer",
+            "title": "第几小节",
+            "min": -1200000,
+            "max": 1200000,
+            "default": 1
+          },
+          "beat": {
+            "type": "number",
+            "title": "小节内第几拍",
+            "min": 1,
+            "max": 33,
+            "default": 1,
+            "description": "从 1 开始。2.5 表示第 2 拍与第 3 拍正中。",
+            "display": {
+              "decimals": 4,
+              "sensitivity": 0.01
+            }
+          },
+          "bpm": {
+            "type": "number",
+            "title": "速度",
+            "min": 20,
+            "max": 400,
+            "default": 120,
+            "unit": "BPM",
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.1
+            }
+          },
+          "origin": {
+            "type": "number",
+            "title": "首拍位置",
+            "min": -86400,
+            "max": 86400,
+            "default": 0,
+            "unit": "s",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.001
+            }
+          },
+          "beatsPerBar": {
+            "type": "integer",
+            "title": "每小节拍数",
+            "min": 1,
+            "max": 32,
+            "default": 4
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/duration"
+      },
+      {
+        "kind": "canvas",
+        "slot": "timeline",
+        "height": 134
+      },
+      {
+        "kind": "group",
+        "title": "轨道属性",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/tracks"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/name"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/gain"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/muted",
+                "control": "toggle"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "片段剪辑",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/tracks/@/clips"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/name"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/source"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/start"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/duration"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/in"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/speed"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/gain",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/opacity",
+            "control": "slider"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/x"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/y"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/scale"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/angle"
+              }
+            ]
+          },
+          {
+            "kind": "action",
+            "name": "split"
+          },
+          {
+            "kind": "action",
+            "name": "alignBeat"
+          },
+          {
+            "kind": "action",
+            "name": "toggle"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "入场与出场",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/enter",
+            "control": "menu"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/enterTime",
+            "when": {
+              "path": "/tracks/@/clips/@/enter",
+              "is": [
+                "fade",
+                "wipe",
+                "slide",
+                "zoom",
+                "spin",
+                "iris",
+                "blinds",
+                "flash"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/leave",
+            "control": "menu"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/leaveTime",
+            "when": {
+              "path": "/tracks/@/clips/@/leave",
+              "is": [
+                "fade",
+                "wipe",
+                "slide",
+                "zoom",
+                "spin",
+                "iris",
+                "blinds",
+                "flash"
+              ]
+            }
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/way"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/soft"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/soundIn"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/soundOut"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "运动关键帧",
+        "children": [
+          {
+            "kind": "action",
+            "name": "key"
+          },
+          {
+            "kind": "list",
+            "path": "/tracks/@/clips/@/keys"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/keys/@/t"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/keys/@/x"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/keys/@/y"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/keys/@/scale"
+              },
+              {
+                "kind": "field",
+                "path": "/tracks/@/clips/@/keys/@/angle"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/keys/@/opacity",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/tracks/@/clips/@/keys/@/ease",
+            "control": "menu"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "导出",
+        "children": [
+          {
+            "kind": "action",
+            "name": "export"
+          },
+          {
+            "kind": "field",
+            "path": "/movie"
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  },
+  "link": [
+    "ct.curve"
+  ]
+}

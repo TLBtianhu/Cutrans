@@ -1,0 +1,13 @@
+{
+  "abi": 46, "name": "scope.wave", "title": "脉冲波形",
+  "requires": ["scope.calibration", "ct.timeline"],
+  "editors": {"main": {
+    "target": "scope.calibration", "title": "脉冲波形", "as": "image",
+    "pointer": true, "primary": true,
+    "presentation": {"ruler":"self"},
+    "bindings": {"range":{"type":"ct.timeline/range", "instance":"timeline"}},
+    "schema":{"type":"object","fields":{
+      "guides":{"type":"boolean","title":"辅助线","default":true}
+    }}
+  }}
+}

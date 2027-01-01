@@ -1,0 +1,692 @@
+{
+  "abi": 46,
+  "name": "ct.rig",
+  "title": "控制木偶",
+  "description": "把图层变成有关节、有上下级的部件，用少量控制量带动。控制量可以打关键帧、自动眨眼和呼吸，或者跟着声音张嘴。结果仍是分层图像。",
+  "icon": "figure",
+  "requires": [
+    "ct.layers",
+    "ct.media",
+    "ct.curve"
+  ],
+  "link": [
+    "ct.layers",
+    "ct.curve"
+  ],
+  "projection": "ct.layers",
+  "publish": {
+    "layers": {
+      "path": "/parts"
+    }
+  },
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "ref",
+        "locate": "custom",
+        "format": "ct.layers",
+        "title": "分层图像"
+      },
+      "parts": {
+        "type": "array",
+        "identity": true,
+        "title": "部件 · 从下往上",
+        "maxItems": 128,
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "部件名",
+              "default": "部件"
+            },
+            "layer": {
+              "type": "member",
+              "source": "/source",
+              "collection": "layers",
+              "title": "图层",
+              "description": "留空就只当关节，用来带动别的部件。"
+            },
+            "parent": {
+              "type": "local",
+              "target": "/parts",
+              "title": "上级",
+              "description": "跟着上级一起动。"
+            },
+            "px": {
+              "type": "number",
+              "title": "关节横向",
+              "min": -1,
+              "max": 2,
+              "default": 0.5,
+              "display": {
+                "decimals": 4,
+                "sensitivity": 0.001
+              },
+              "description": "绕这一点转动。相对画面宽度。"
+            },
+            "py": {
+              "type": "number",
+              "title": "关节纵向",
+              "min": -1,
+              "max": 2,
+              "default": 0.5,
+              "display": {
+                "decimals": 4,
+                "sensitivity": 0.001
+              },
+              "description": "相对画面高度。"
+            },
+            "lag": {
+              "type": "number",
+              "title": "跟随延迟",
+              "min": 0,
+              "max": 1,
+              "unit": "s",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.002
+              },
+              "description": "头发、衣摆晚一点动，会显得软。"
+            },
+            "hidden": {
+              "type": "boolean",
+              "title": "作品隐藏",
+              "description": "关闭此部件的作品输出，下游合成和导出都会改变。仅临时查看请用编辑器的「本视图隐藏」。"
+            }
+          }
+        },
+        "label": "name"
+      },
+      "controls": {
+        "type": "array",
+        "identity": true,
+        "title": "控制量",
+        "maxItems": 64,
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "名称",
+              "default": "控制量"
+            },
+            "value": {
+              "type": "number",
+              "title": "平时的值",
+              "min": -1,
+              "max": 1,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "auto": {
+              "type": "string",
+              "title": "自动",
+              "enum": [
+                "none",
+                "breathe",
+                "blink",
+                "sound"
+              ],
+              "labels": {
+                "none": "无",
+                "breathe": "呼吸",
+                "blink": "眨眼",
+                "sound": "跟着声音"
+              },
+              "default": "none"
+            },
+            "every": {
+              "type": "number",
+              "title": "间隔",
+              "min": 0.2,
+              "max": 60,
+              "default": 4,
+              "unit": "s",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.02
+              }
+            },
+            "depth": {
+              "type": "number",
+              "title": "幅度",
+              "min": -1,
+              "max": 1,
+              "default": 1,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "source": {
+              "type": "ref",
+              "locate": "custom",
+              "format": "ct.audio",
+              "title": "声音",
+              "description": "最好是干净的人声。"
+            },
+            "keys": {
+              "type": "array",
+              "identity": true,
+              "title": "关键帧",
+              "maxItems": 4096,
+              "items": {
+                "type": "object",
+                "fields": {
+                  "t": {
+                    "type": "number",
+                    "title": "时间",
+                    "min": 0,
+                    "max": 86400,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "value": {
+                    "type": "number",
+                    "title": "值",
+                    "min": -1,
+                    "max": 1,
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "ease": {
+                    "type": "string",
+                    "title": "插值方式",
+                    "enum": [
+                      "hold",
+                      "linear",
+                      "in",
+                      "out",
+                      "smooth"
+                    ],
+                    "labels": {
+                      "hold": "保持",
+                      "linear": "匀速",
+                      "in": "缓入",
+                      "out": "缓出",
+                      "smooth": "平滑"
+                    },
+                    "default": "smooth"
+                  }
+                }
+              },
+              "summary": [
+                "t",
+                "value"
+              ]
+            }
+          }
+        },
+        "label": "name"
+      },
+      "poses": {
+        "type": "array",
+        "identity": true,
+        "title": "姿势 · 控制量为 1 时的样子",
+        "maxItems": 1024,
+        "items": {
+          "type": "object",
+          "fields": {
+            "control": {
+              "type": "local",
+              "target": "/controls",
+              "title": "控制量",
+              "required": true
+            },
+            "part": {
+              "type": "local",
+              "target": "/parts",
+              "title": "部件",
+              "required": true
+            },
+            "side": {
+              "type": "string",
+              "title": "哪一边",
+              "enum": [
+                "both",
+                "plus",
+                "minus"
+              ],
+              "labels": {
+                "both": "两边",
+                "plus": "只在大于零",
+                "minus": "只在小于零"
+              },
+              "default": "both"
+            },
+            "x": {
+              "type": "number",
+              "title": "横移（画宽）",
+              "min": -2,
+              "max": 2,
+              "display": {
+                "decimals": 4,
+                "sensitivity": 0.001
+              }
+            },
+            "y": {
+              "type": "number",
+              "title": "纵移（画高）",
+              "min": -2,
+              "max": 2,
+              "display": {
+                "decimals": 4,
+                "sensitivity": 0.001
+              }
+            },
+            "angle": {
+              "type": "number",
+              "title": "旋转",
+              "min": -360,
+              "max": 360,
+              "unit": "°",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.25
+              }
+            },
+            "sx": {
+              "type": "number",
+              "title": "横向缩放",
+              "min": 0,
+              "max": 8,
+              "default": 1,
+              "unit": "×",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "sy": {
+              "type": "number",
+              "title": "纵向缩放",
+              "min": 0,
+              "max": 8,
+              "default": 1,
+              "unit": "×",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "opacity": {
+              "type": "number",
+              "title": "不透明度",
+              "min": 0,
+              "max": 1,
+              "default": 1,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            }
+          }
+        },
+        "summary": [
+          "angle",
+          "x",
+          "y"
+        ]
+      },
+      "swaps": {
+        "type": "array",
+        "identity": true,
+        "title": "换图 · 在这个范围里才显示",
+        "maxItems": 1024,
+        "items": {
+          "type": "object",
+          "fields": {
+            "control": {
+              "type": "local",
+              "target": "/controls",
+              "title": "控制量",
+              "required": true
+            },
+            "part": {
+              "type": "local",
+              "target": "/parts",
+              "title": "部件",
+              "required": true
+            },
+            "from": {
+              "type": "number",
+              "title": "从",
+              "min": -2,
+              "max": 2,
+              "default": -2,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "to": {
+              "type": "number",
+              "title": "到",
+              "min": -2,
+              "max": 2,
+              "default": 2,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            }
+          }
+        },
+        "summary": [
+          "from",
+          "to"
+        ]
+      }
+    }
+  },
+  "actions": {
+    "parts": {
+      "title": "从图层建部件",
+      "description": "给每个还没用上的图层加一个部件。",
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    },
+    "controls": {
+      "title": "加常用控制量",
+      "description": "转头、点头、呼吸、眨眼、张嘴。再给它们摆姿势。",
+      "args": {
+        "type": "object",
+        "fields": {}
+      }
+    },
+    "key": {
+      "title": "在当前时间加关键帧",
+      "args": {
+        "type": "object",
+        "fields": {
+          "control": {
+            "type": "local",
+            "target": "/controls",
+            "title": "控制量",
+            "required": true
+          },
+          "value": {
+            "type": "number",
+            "title": "值",
+            "min": -1,
+            "max": 1,
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.01
+            }
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/source"
+      },
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 250
+      },
+      {
+        "kind": "row",
+        "children": [
+          {
+            "kind": "action",
+            "name": "parts"
+          },
+          {
+            "kind": "action",
+            "name": "controls"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "部件",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/parts"
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/name"
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/layer"
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/parent"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/parts/@/px"
+              },
+              {
+                "kind": "field",
+                "path": "/parts/@/py"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/parts/@/lag"
+              },
+              {
+                "kind": "field",
+                "path": "/parts/@/hidden"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "控制量",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/controls"
+          },
+          {
+            "kind": "field",
+            "path": "/controls/@/name"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/controls/@/value"
+              },
+              {
+                "kind": "field",
+                "path": "/controls/@/depth"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/controls/@/auto",
+            "control": "segments"
+          },
+          {
+            "kind": "field",
+            "path": "/controls/@/every",
+            "when": {
+              "path": "/controls/@/auto",
+              "is": [
+                "breathe",
+                "blink"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/controls/@/source",
+            "when": {
+              "path": "/controls/@/auto",
+              "is": [
+                "sound"
+              ]
+            }
+          },
+          {
+            "kind": "action",
+            "name": "key"
+          },
+          {
+            "kind": "list",
+            "path": "/controls/@/keys"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/controls/@/keys/@/t"
+              },
+              {
+                "kind": "field",
+                "path": "/controls/@/keys/@/value"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/controls/@/keys/@/ease",
+            "control": "menu"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "姿势",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/poses"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/poses/@/control"
+              },
+              {
+                "kind": "field",
+                "path": "/poses/@/part"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/poses/@/side",
+            "control": "menu"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/poses/@/x"
+              },
+              {
+                "kind": "field",
+                "path": "/poses/@/y"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/poses/@/angle"
+              },
+              {
+                "kind": "field",
+                "path": "/poses/@/opacity"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/poses/@/sx"
+              },
+              {
+                "kind": "field",
+                "path": "/poses/@/sy"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "换图",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/swaps"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/swaps/@/control"
+              },
+              {
+                "kind": "field",
+                "path": "/swaps/@/part"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/swaps/@/from"
+              },
+              {
+                "kind": "field",
+                "path": "/swaps/@/to"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

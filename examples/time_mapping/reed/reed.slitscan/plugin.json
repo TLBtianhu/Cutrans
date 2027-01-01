@@ -1,0 +1,13 @@
+{
+  "abi": 46, "name": "reed.slitscan", "title": "终点线时序拼图", "icon": "film",
+  "description": "从相邻时刻截取同一条竖带，从左到右排开。适合比较跑道越线、传送带检测等固定机位录像。",
+  "requires": ["ct.media"], "projection": "ct.video",
+  "schema": {
+    "type": "object", "fields": {
+      "source": {"type": "ref", "title": "固定机位", "format": "ct.video", "required": true, "locate": "custom"},
+      "gate": {"type": "number", "title": "判读线位置", "unit": "%", "min": 0, "max": 100, "default": 50},
+      "step": {"type": "number", "title": "取样间隔", "unit": "ms", "min": 0.1, "max": 60000, "default": 125},
+      "bands": {"type": "integer", "title": "时刻数", "min": 2, "max": 16, "default": 5}
+    }
+  }
+}

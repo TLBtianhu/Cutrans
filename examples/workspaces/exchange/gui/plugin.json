@@ -1,0 +1,7 @@
+{
+  "abi": 46,
+  "name": "ridge.desk",
+  "title": "山房 · 校样台",
+  "services": ["gui"],
+  "uses": ["schema", "canvas"]
+}

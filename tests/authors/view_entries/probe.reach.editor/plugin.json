@@ -1,0 +1,33 @@
+{
+  "abi": 46,
+  "name": "probe.reach.editor",
+  "title": "河段地图",
+  "requires": ["probe.reach"],
+  "viewTypes": {
+    "range": {
+      "type": "object",
+      "fields": {
+        "start": {"type": "number", "default": 0},
+        "length": {"type": "number", "min": 1, "default": 100}
+      }
+    }
+  },
+  "editors": {
+    "map": {
+      "target": "probe.reach",
+      "title": "地图",
+      "as": "image",
+      "focus": "mark",
+      "schema": {
+        "type": "object",
+        "fields": {
+          "mark": {"type": "local", "target": "/marks"},
+          "lines": {"type": "boolean", "default": false}
+        }
+      },
+      "bindings": {
+        "extent": {"type": "probe.reach.editor/range", "instance": "detail"}
+      }
+    }
+  }
+}

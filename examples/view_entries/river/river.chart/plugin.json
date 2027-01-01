@@ -1,0 +1,30 @@
+{
+  "abi":46, "name":"river.chart", "title":"河道测绘",
+  "requires":["river.gauge","river.extent"],
+  "editors":{
+    "map":{
+      "target":"river.gauge","title":"测站地图","as":"image","primary":true,"pointer":true,
+      "bindings":{"bounds":{"type":"river.extent/bounds","instance":"reach"}},
+      "schema":{"type":"object","fields":{
+        "tool":{"type":"string","title":"工具","enum":["布点","平移"],"default":"布点"},
+        "grid":{"type":"boolean","title":"方格","default":true}
+      }}
+    },
+    "banks":{
+      "target":"river.gauge","title":"河岸线","as":"image","pointer":true,
+      "bindings":{"bounds":{"type":"river.extent/bounds","instance":"reach"}},
+      "schema":{"type":"object","fields":{
+        "tool":{"type":"string","title":"工具","enum":["布点","平移"],"default":"平移"},
+        "grid":{"type":"boolean","title":"方格","default":false}
+      }}
+    },
+    "overview":{
+      "target":"river.gauge","title":"河道总览","as":"image","pointer":true,
+      "bindings":{"bounds":{"type":"river.extent/bounds","instance":"basin"}},
+      "schema":{"type":"object","fields":{
+        "tool":{"type":"string","title":"工具","enum":["布点","平移"],"default":"平移"},
+        "grid":{"type":"boolean","title":"方格","default":true}
+      }}
+    }
+  }
+}

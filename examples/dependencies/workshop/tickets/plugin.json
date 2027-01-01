@@ -1,0 +1,14 @@
+{
+  "abi":46,
+  "name":"vistas.tickets",
+  "title":"班额票格",
+  "requires":["vistas.day"],
+  "frameworks":["CoreGraphics","CoreText","CoreFoundation"],
+  "editors":{"desk":{
+    "target":"vistas.day","slot":"capacity","title":"调整名额",
+    "as":"image","primary":true,"pointer":true,"embeddedOnly":true,
+    "schema":{"type":"object","fields":{
+      "afternoon":{"type":"boolean","title":"查看下午班","default":false}
+    }}
+  }}
+}

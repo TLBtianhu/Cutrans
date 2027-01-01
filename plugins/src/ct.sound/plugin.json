@@ -1,0 +1,10 @@
+{
+  "abi": 46,
+  "name": "ct.sound",
+  "title": "声音处理函数",
+  "description": "均衡、动态、混响、调制和修复算法，供各个效果器调用。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor"
+  ]
+}

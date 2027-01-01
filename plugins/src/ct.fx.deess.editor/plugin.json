@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.deess.editor",
+  "title": "齿音消除编辑器",
+  "description": "在齿音消除中显示输入与输出。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.deess"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.deess",
+      "slot": "processor",
+      "title": "输入与输出",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": false,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

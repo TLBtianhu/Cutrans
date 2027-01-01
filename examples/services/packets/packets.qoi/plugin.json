@@ -1,0 +1,14 @@
+{
+  "abi": 46,
+  "name": "packets.qoi",
+  "title": "QOI 图像",
+  "icon": "image",
+  "requires": ["ct.media"],
+  "projection": "ct.image",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {"type": "asset", "title": "QOI 原件", "required": true}
+    }
+  }
+}

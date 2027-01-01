@@ -1,0 +1,44 @@
+{
+  "abi": 46,
+  "name": "z.tide",
+  "title": "海上落日",
+  "description": "拖动天空中的太阳，或拖动海面水平取景。",
+  "formats": {"z.seascape": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "z.seascape",
+  "schema": {"type": "object", "fields": {
+    "east": {"type": "number", "title": "横向位置", "min": 0, "max": 100, "default": 38, "unit": "%", "display": {"decimals": 1}},
+    "down": {"type": "number", "title": "距画面顶端", "min": 0, "max": 68, "default": 41, "unit": "%", "display": {"decimals": 1}},
+    "size": {"type": "number", "title": "太阳半径", "min": 3, "max": 28, "default": 15, "unit": "%", "display": {"decimals": 1}},
+    "light": {"type": "string", "title": "色调", "enum": ["薄暮", "破晓"], "default": "薄暮"}
+  }},
+  "editors": {
+    "wide": {"target": "z.tide", "title": "全景", "as": "image", "pointer": true, "primary": true,
+      "schema": {"type": "object", "fields": {
+        "pan": {"type": "number", "title": "水平取景", "min": -30, "max": 30, "default": 0, "unit": "%"},
+        "zoom": {"type": "number", "title": "放大", "min": 1, "max": 2, "default": 1, "unit": "×"},
+        "guides": {"type": "boolean", "title": "三分线", "default": false}
+      }}
+    },
+    "detail": {"target": "z.tide", "title": "近景", "as": "image", "pointer": true,
+      "schema": {"type": "object", "fields": {
+        "pan": {"type": "number", "title": "水平取景", "min": -30, "max": 30, "default": -10, "unit": "%"},
+        "zoom": {"type": "number", "title": "放大", "min": 1, "max": 2, "default": 1.6, "unit": "×"},
+        "guides": {"type": "boolean", "title": "三分线", "default": true}
+      }}
+    }
+  },
+  "ui": {"kind": "column", "children": [
+    {"kind": "group", "title": "拖动天空调整太阳，拖动海面取景", "children": [
+      {"kind": "canvas", "editor": "z.tide/wide", "height": 132},
+      {"kind": "field", "path": "/size", "control": "slider"},
+      {"kind": "field", "path": "/light", "control": "segments"}
+    ]},
+    {"kind": "group", "title": "位置微调", "children": [
+      {"kind": "field", "path": "/east", "control": "number"},
+      {"kind": "field", "path": "/down", "control": "number"}
+    ]}
+  ]}
+}

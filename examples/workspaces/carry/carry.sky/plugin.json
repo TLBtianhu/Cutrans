@@ -1,0 +1,15 @@
+{
+  "abi": 46,
+  "name": "carry.sky",
+  "title": "江上天光",
+  "formats": {"carry.image": {"present": "image", "request": {"type": "object", "fields": {
+    "t": {"type":"number","default":0,"unit":"s"},
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "carry.image",
+  "schema": {"type":"object", "fields":{
+    "night":{"type":"boolean","title":"入夜","default":false},
+    "position":{"type":"number","title":"日月横坐标","min":0.08,"max":0.92,"default":0.32}
+  }}
+}

@@ -1,0 +1,7 @@
+{
+  "abi": 46,
+  "name": "ct.wavefx.eq",
+  "title": "三段均衡函数",
+  "description": "生成线性相位均衡器系数，对单声道或交错多声道数据逐样本滤波。",
+  "icon": "effect"
+}

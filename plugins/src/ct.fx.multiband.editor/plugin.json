@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.multiband.editor",
+  "title": "多段压缩编辑器",
+  "description": "在多段压缩中显示输入与输出。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.multiband"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.multiband",
+      "slot": "processor",
+      "title": "输入与输出",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": false,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

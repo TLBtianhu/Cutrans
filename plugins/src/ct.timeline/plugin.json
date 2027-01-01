@@ -1,0 +1,32 @@
+{
+  "abi": 46,
+  "name": "ct.timeline",
+  "title": "时间取景",
+  "description": "供标尺、波形和编辑器共同引用的可见区间。起点和跨度均按内容秒数表示。",
+  "viewTypes": {
+    "range": {
+      "type": "object",
+      "title": "取景",
+      "fields": {
+        "first": {
+          "type": "number",
+          "title": "可见起点",
+          "unit": "s",
+          "default": 0,
+          "min": -1000000000,
+          "max": 1000000000,
+          "display": {"decimals": 3, "sensitivity": 0.01}
+        },
+        "span": {
+          "type": "number",
+          "title": "可见时长",
+          "unit": "s",
+          "default": 10,
+          "min": 0.001,
+          "max": 1000000,
+          "display": {"decimals": 3, "sensitivity": 0.01}
+        }
+      }
+    }
+  }
+}

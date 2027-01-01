@@ -1,0 +1,170 @@
+{
+  "abi": 46,
+  "name": "ct.fx.doubler",
+  "title": "叠唱",
+  "description": "复制两份略微走音的声音放在两边。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "left": {
+        "type": "number",
+        "title": "左声道音高",
+        "min": -1200,
+        "max": 1200,
+        "default": -7,
+        "unit": "音分",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 1,
+          "plus": true
+        }
+      },
+      "right": {
+        "type": "number",
+        "title": "右声道音高",
+        "min": -1200,
+        "max": 1200,
+        "default": 8,
+        "unit": "音分",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 1,
+          "plus": true
+        }
+      },
+      "delay": {
+        "type": "number",
+        "title": "延迟",
+        "min": 0,
+        "max": 80,
+        "default": 10,
+        "unit": "ms",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.267
+        }
+      },
+      "offset": {
+        "type": "number",
+        "title": "右声道错开",
+        "min": 0,
+        "max": 45,
+        "default": 8,
+        "unit": "ms",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.15
+        }
+      },
+      "grain": {
+        "type": "number",
+        "title": "颗粒长度",
+        "min": 12,
+        "max": 95,
+        "default": 44,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "width": {
+        "type": "number",
+        "title": "宽度",
+        "min": 0,
+        "max": 200,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.667
+        }
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 25,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "叠唱",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/left"
+          },
+          {
+            "kind": "field",
+            "path": "/right"
+          },
+          {
+            "kind": "field",
+            "path": "/delay"
+          },
+          {
+            "kind": "field",
+            "path": "/offset"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/width"
+          },
+          {
+            "kind": "field",
+            "path": "/grain"
+          },
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

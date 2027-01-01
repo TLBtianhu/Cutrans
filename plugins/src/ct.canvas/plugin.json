@@ -1,0 +1,366 @@
+{
+  "abi": 46,
+  "name": "ct.canvas",
+  "title": "分层画布",
+  "description": "按笔画编辑，图层从下往上叠加。木偶按图层键绑定。",
+  "icon": "brush",
+  "requires": [
+    "ct.layers",
+    "ct.media"
+  ],
+  "link": [
+    "ct.layers"
+  ],
+  "projection": "ct.layers",
+  "presentation": {"transport": false},
+  "publish": {
+    "layers": {
+      "path": "/layers"
+    }
+  },
+  "schema": {
+    "type": "object",
+    "fields": {
+      "layers": {
+        "type": "array",
+        "identity": true,
+        "label": "name",
+        "title": "图层 · 从下往上",
+        "maxItems": 256,
+        "default": [
+          {}
+        ],
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "图层名",
+              "default": "原画"
+            },
+            "visible": {
+              "type": "boolean",
+              "title": "作品输出",
+              "description": "关闭后，所有观察者、引用和导出都看不到这一层，依赖它裁剪的图层也会变透明。临时对照请用编辑器的「本视图隐藏」。",
+              "default": true
+            },
+            "locked": {
+              "type": "boolean",
+              "title": "锁定手绘"
+            },
+            "clip": {
+              "type": "boolean",
+              "title": "用下层裁剪",
+              "description": "用紧邻下层的透明度裁剪这一层"
+            },
+            "opacity": {
+              "type": "number",
+              "default": 1,
+              "min": 0,
+              "max": 1,
+              "title": "不透明度",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.005
+              }
+            },
+            "blend": {
+              "type": "string",
+              "title": "混合模式",
+              "default": "normal",
+              "enum": [
+                "normal",
+                "multiply",
+                "screen",
+                "overlay",
+                "darken",
+                "lighten",
+                "difference",
+                "exclusion",
+                "add",
+                "subtract",
+                "hardLight",
+                "softLight"
+              ],
+              "labels": {
+                "normal": "正常",
+                "multiply": "正片叠底",
+                "screen": "滤色",
+                "overlay": "叠加",
+                "darken": "变暗",
+                "lighten": "变亮",
+                "difference": "差值",
+                "exclusion": "排除",
+                "add": "线性减淡",
+                "subtract": "减去",
+                "hardLight": "强光",
+                "softLight": "柔光"
+              }
+            },
+            "x": {
+              "type": "number",
+              "min": -2,
+              "max": 2,
+              "title": "水平位移 / 宽",
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              }
+            },
+            "y": {
+              "type": "number",
+              "min": -2,
+              "max": 2,
+              "title": "垂直位移 / 高",
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              }
+            },
+            "image": {
+              "type": "ref",
+              "locate": "custom",
+              "format": "ct.image",
+              "title": "可选底图"
+            },
+            "strokes": {
+              "type": "array",
+              "identity": true,
+              "label": "color",
+              "title": "笔画",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "mode": {
+                    "type": "string",
+                    "title": "笔触类型",
+                    "enum": [
+                      "paint",
+                      "erase",
+                      "fill"
+                    ],
+                    "labels": {
+                      "paint": "画笔",
+                      "erase": "橡皮",
+                      "fill": "填充"
+                    },
+                    "default": "paint"
+                  },
+                  "color": {
+                    "type": "string",
+                    "title": "颜色",
+                    "default": "#146D85",
+                    "description": "按 #RRGGBB 填写，如 #146D85。",
+                    "display": {
+                      "style": "color"
+                    }
+                  },
+                  "size": {
+                    "type": "number",
+                    "title": "直径 / 短边",
+                    "min": 0.0001,
+                    "max": 2,
+                    "default": 0.06,
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "title": "不透明度",
+                    "min": 0,
+                    "max": 1,
+                    "default": 1,
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "points": {
+                    "type": "array",
+                    "title": "采样点",
+                    "items": {
+                      "type": "object",
+                      "fields": {
+                        "x": {
+                          "type": "number",
+                          "min": -4,
+                          "max": 4,
+                          "title": "水平位移 / 宽",
+                          "display": {
+                            "decimals": 2,
+                            "plus": true,
+                            "sensitivity": 0.005
+                          }
+                        },
+                        "y": {
+                          "type": "number",
+                          "min": -4,
+                          "max": 4,
+                          "title": "垂直位移 / 高",
+                          "display": {
+                            "decimals": 2,
+                            "plus": true,
+                            "sensitivity": 0.005
+                          }
+                        },
+                        "pressure": {
+                          "type": "number",
+                          "title": "笔压",
+                          "min": 0,
+                          "max": 1,
+                          "default": 1,
+                          "display": {
+                            "decimals": 2,
+                            "sensitivity": 0.005
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "actions": {
+    "addLayer": {
+      "title": "新建顶层",
+      "args": {
+        "type": "object",
+        "fields": {
+          "name": {
+            "type": "string",
+            "default": "新图层",
+            "title": "名称"
+          }
+        }
+      }
+    }
+  },
+  "player": {
+    "for": "ct.layers",
+    "as": "image"
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 212
+      },
+      {
+        "kind": "list",
+        "path": "/layers"
+      },
+      {
+        "kind": "action",
+        "name": "addLayer"
+      },
+      {
+        "kind": "group",
+        "title": "图层属性",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/layers/@/name"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/layers/@/visible",
+                "control": "toggle"
+              },
+              {
+                "kind": "field",
+                "path": "/layers/@/locked",
+                "control": "toggle"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/layers/@/opacity",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/layers/@/blend",
+            "control": "menu"
+          },
+          {
+            "kind": "field",
+            "path": "/layers/@/clip",
+            "control": "toggle"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "底图与位移",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/layers/@/image"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/layers/@/x"
+              },
+              {
+                "kind": "field",
+                "path": "/layers/@/y"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "笔画记录",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/layers/@/strokes"
+          },
+          {
+            "kind": "field",
+            "path": "/layers/@/strokes/@/mode",
+            "control": "menu"
+          },
+          {
+            "kind": "field",
+            "path": "/layers/@/strokes/@/color"
+          },
+          {
+            "kind": "field",
+            "path": "/layers/@/strokes/@/size"
+          },
+          {
+            "kind": "field",
+            "path": "/layers/@/strokes/@/opacity",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/layers/@/strokes/@/points"
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "abi": 46,
+  "name": "loom.swatch",
+  "title": "织片试色",
+  "icon": "brush",
+  "description": "织样按格重复。点格子反转针位，拖动连续填入或擦除。所有用到这张织样的布片一同更新。",
+  "requires": ["loom.tile"],
+  "formats": {"loom.cloth": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "loom.cloth",
+  "schema": {"type":"object", "fields":{
+    "pattern": {"type":"ref", "format":"loom.weave", "title":"织样", "required":true, "locate":"origin"},
+    "repeat": {"type":"integer", "min":1, "max":9, "default":3, "title":"短边重复"},
+    "dye": {"type":"string", "enum":["indigo","brick","pine"], "default":"indigo", "title":"底色",
+            "labels":{"indigo":"靛蓝","brick":"赭红","pine":"松绿"}}
+  }},
+  "ui": {"kind":"column", "children":[
+    {"kind":"field", "path":"/pattern"},
+    {"kind":"canvas", "slot":"loom.pattern", "path":"/pattern", "height":224},
+    {"kind":"field", "path":"/dye", "control":"segments"},
+    {"kind":"field", "path":"/repeat", "control":"slider"}
+  ]}
+}

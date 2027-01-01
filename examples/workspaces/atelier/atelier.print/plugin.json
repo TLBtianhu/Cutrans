@@ -1,0 +1,42 @@
+{
+  "abi": 46,
+  "name": "atelier.print",
+  "title": "套色花版",
+  "icon": "brush",
+  "formats": {"atelier.paper": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "atelier.paper",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "tiles": {
+        "title": "从左至右逐行的图案",
+        "type": "array",
+        "minItems": 16, "maxItems": 16,
+        "items": {"type": "integer", "min": 0, "max": 7},
+        "default": [
+          1, 4, 5, 2,
+          5, 3, 6, 4,
+          4, 6, 3, 5,
+          2, 5, 4, 1
+        ]
+      }
+    }
+  },
+  "editors": {
+    "press": {
+      "target": "atelier.print",
+      "title": "排印",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "stamp": {"type": "integer", "title": "图章", "min": 0, "max": 7, "default": 1}
+        }
+      }
+    }
+  }
+}

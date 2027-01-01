@@ -1,0 +1,21 @@
+{
+  "abi": 46,
+  "name": "twin.section",
+  "title": "拱桥立面",
+  "requires": ["twin.bridge", "twin.range"],
+  "editors": {
+    "rise": {
+      "target": "twin.bridge", "title": "立面 · 上下调拱高",
+      "as": "image", "primary": true, "pointer": true,
+      "presentation": {"ruler": "none"},
+      "bindings": {"distance": {"type": "twin.range/extent", "instance": "bridge"}},
+      "schema": {
+        "type": "object",
+        "fields": {
+          "guides": {"type": "boolean", "title": "辅助线", "default": true},
+          "ceiling": {"type": "number", "title": "可见高度", "unit": "m", "min": 12, "max": 24, "default": 12}
+        }
+      }
+    }
+  }
+}

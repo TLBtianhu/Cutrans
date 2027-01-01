@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "grain.growth",
+  "title": "四路纹理对比度",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "seed": {"type":"integer","title":"纹理种子","min":0,"max":255,"default":17}
+    }
+  },
+  "projection": "grain.contrast",
+  "formats": {
+    "grain.contrast": {
+      "present": "value",
+      "request": {
+        "type": "object",
+        "fields": {
+          "count": {"type":"integer","title":"样点数","min":1,"max":4194304,"default":65536},
+          "span": {"type":"integer","title":"平滑窗宽","min":1,"max":8192,"default":9}
+        }
+      }
+    }
+  }
+}

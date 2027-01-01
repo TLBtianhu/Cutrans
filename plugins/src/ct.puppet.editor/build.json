@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "visibility": "../../shared/picture/visibility.zig",
+    "pose": "../../shared/puppet/pose.zig"
+  }
+}

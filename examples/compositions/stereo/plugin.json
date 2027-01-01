@@ -1,0 +1,37 @@
+{
+  "abi": 46,
+  "name": "bench.stereo",
+  "title": "双声道校准源",
+  "description": "按绝对采样帧生成独立的单频测试信号。每轨只送左侧或右侧。",
+  "requires": ["ct.multitrack"],
+  "link": ["ct.multitrack"],
+  "projection": "ct.multitrack",
+  "publish": {"tracks": {"path": "/tracks"}},
+  "player": {"for": "ct.multitrack", "as": "audio"},
+  "schema": {
+    "type": "object",
+    "fields": {
+      "mute": {"type": "boolean", "title": "总静音"},
+      "note": {"type": "string", "title": "测试备注"},
+      "tracks": {
+        "type": "array", "title": "测试轨", "identity": true, "label": "name", "maxItems": 8,
+        "default": [
+          {"name": "左声道", "channel": "左", "frequency": 997, "level": 0.0625},
+          {"name": "右声道", "channel": "右", "frequency": 2519, "level": 0.03125}
+        ],
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string", "title": "轨名", "default": "测试轨"},
+            "channel": {"type": "string", "title": "输出", "enum": ["左", "右"], "default": "左"},
+            "frequency": {"type": "integer", "title": "频率", "unit": "Hz", "min": 20, "max": 16000, "default": 997},
+            "level": {
+              "type": "number", "title": "峰值", "min": 0, "max": 0.125, "default": 0.0625,
+              "display": {"decimals": 5, "sensitivity": 0.001}
+            }
+          }
+        }
+      }
+    }
+  }
+}

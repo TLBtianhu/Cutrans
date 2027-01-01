@@ -1,0 +1,8 @@
+{
+  "abi": 46, "name": "quartz.core", "title": "晶种生长记录", "icon": "number",
+  "formats": {"quartz.radius": {"present": "value", "request": {"type":"object","fields":{"t":{"type":"number","default":0,"unit":"s"}}}}},
+  "projection": "quartz.radius",
+  "schema": {"type": "object", "fields": {
+    "growth": {"type": "number", "title": "生长系数", "min": 0.05, "max": 2, "default": 0.28}
+  }}
+}

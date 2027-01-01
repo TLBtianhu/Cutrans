@@ -1,0 +1,22 @@
+{
+  "abi": 46, "name": "lab.spectrum", "title": "频谱仪",
+  "requires": ["lab.impulse"],
+  "editors": {
+    "logHz": {
+      "target": "lab.impulse", "title": "对数频谱", "as": "image",
+      "primary": true, "pointer": true, "presentation": {"ruler": "self"},
+      "tools": ["mode", "inset", "reverse"],
+      "schema": {
+        "type": "object",
+        "fields": {
+          "mode": {"type": "string", "title": "工具", "enum": ["inspect", "tune"], "labels": {"inspect": "测量", "tune": "调共振"}, "default": "inspect"},
+          "inset": {"type": "number", "title": "留白", "min": 0, "max": 120, "default": 12, "unit": "pt"},
+          "reverse": {"type": "boolean", "title": "反向", "default": false},
+          "low": {"type": "number", "title": "最低频率", "min": 20, "max": 900, "default": 20, "unit": "Hz"},
+          "high": {"type": "number", "title": "最高频率", "min": 1000, "max": 20000, "default": 20000, "unit": "Hz"},
+          "probe": {"type": "number", "title": "测量频率", "min": 20, "max": 20000, "default": 984.375, "unit": "Hz"}
+        }
+      }
+    }
+  }
+}

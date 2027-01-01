@@ -1,0 +1,20 @@
+{
+  "abi": 46, "name": "probe.stations", "title": "测点表",
+  "formats": {
+    "probe.points": {
+      "present": "value", "collections": {"stations": {"title": "测点"}},
+      "request": {"type": "object", "fields": {
+        "keys": {"type": "array", "items": {"type": "string"}},
+        "order": {"type": "boolean"}
+      }}
+    }
+  },
+  "projection": "probe.points", "publish": {"stations": {"path":"/rows"}},
+  "schema": {"type": "object", "fields": {
+    "rows": {"type": "array", "identity": true, "label": "title",
+      "items": {"type": "object", "fields": {
+        "title": {"type": "string"}, "level": {"type": "integer"}
+      }}
+    }
+  }}
+}

@@ -1,0 +1,80 @@
+diff --git a/src/ui/context.zig b/src/ui/context.zig
+--- a/src/ui/context.zig
++++ b/src/ui/context.zig
+@@ -98,7 +98,7 @@
+     /// The scene was the last frame's, shifted: nothing was built or painted.
+     retained: bool = false,
+ };
+-const Anim = struct { value: f32, frame: u64 };
++const Anim = struct { value: f32, origin: f32, frame: u64 };
+ /// A widget's own state (`Context.state`): a few bytes, kept while it's drawn.
+ const Memory = struct { bytes: [48]u8 align(16), frame: u64 };
+ 
+diff --git a/src/ui/context_hooks.zig b/src/ui/context_hooks.zig
+--- a/src/ui/context_hooks.zig
++++ b/src/ui/context_hooks.zig
+@@ -379,13 +379,15 @@
+     const key = h.final();
+     const gop = c.anims.getOrPut(c.gpa, key) catch return target;
+     if (!gop.found_existing) {
+-        gop.value_ptr.* = .{ .value = target, .frame = c.frame };
++        gop.value_ptr.* = .{ .value = target, .origin = target, .frame = c.frame };
+         return target;
+     }
+     const a = gop.value_ptr;
++    // Rebuilds can change the target, but they spend the same frame time.
++    if (a.frame != c.frame) a.origin = a.value;
+     a.frame = c.frame;
+     const k = 1 - @exp(-speed * @min(c.dt, 0.1));
+-    a.value += (target - a.value) * k;
++    a.value = a.origin + (target - a.origin) * k;
+     if (@abs(target - a.value) < 0.002) a.value = target else c.animating = true;
+     return a.value;
+ }
+diff --git a/src/ui/tests_motion.zig b/src/ui/tests_motion.zig
+--- a/src/ui/tests_motion.zig
++++ b/src/ui/tests_motion.zig
+@@ -344,3 +344,43 @@
+ test "press target animates on press and release alongside .clicked()" {
+     try expectPressAnimates(true);
+ }
++
++test "Cutrans hover easing spends dt once per frame even if a rebuild changes its target" {
++    const Sample = struct {
++        goal: f32 = 0,
++        passes: usize = 0,
++        limit: usize = 1,
++        x: f32 = 0,
++        y: f32 = 0,
++
++        fn view(s: *@This(), c: *ui.Context) void {
++            s.passes += 1;
++            s.x = c.animate(10, 20, s.goal, 30);
++            s.y = c.animate(11, 20, if (s.passes == s.limit) s.goal else 0, 30);
++            if (s.passes < s.limit) c.changed = true;
++        }
++    };
++    var vals: [4]f32 = undefined;
++    var late: [4]f32 = undefined;
++    for (0..4) |i| {
++        var s: Sample = .{};
++        var t: ui.Tester = undefined;
++        try t.init(testing.allocator, .init(&s, Sample.view), .{ .width = 80, .height = 60 });
++        defer t.deinit();
++        s.goal = 1;
++        s.passes = 0;
++        s.limit = i + 1;
++        t.frame();
++        try testing.expectEqual(i + 1, s.passes);
++        vals[i] = s.x;
++        late[i] = s.y;
++        t.frame();
++        try testing.expect(s.x > vals[i]);
++    }
++    std.debug.print("hover passes 1-4 = {any}, late target = {any}\n", .{ vals, late });
++    try testing.expectApproxEqAbs(@as(f32, 1 - @exp(-0.5)), vals[0], 0.0001);
++    for (vals, late) |x, y| {
++        try testing.expectEqual(vals[0], x);
++        try testing.expectEqual(x, y);
++    }
++}

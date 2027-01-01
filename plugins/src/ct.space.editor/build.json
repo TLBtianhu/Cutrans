@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "visibility": "../../shared/picture/visibility.zig",
+    "raster": "../../shared/space/raster.zig"
+  }
+}

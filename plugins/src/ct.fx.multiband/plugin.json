@@ -1,0 +1,336 @@
+{
+  "abi": 46,
+  "name": "ct.fx.multiband",
+  "title": "多段压缩",
+  "description": "低、中、高三段分别压缩。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "low": {
+        "type": "number",
+        "title": "低频分界",
+        "min": 40,
+        "max": 900,
+        "default": 180,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "high": {
+        "type": "number",
+        "title": "高频分界",
+        "min": 950,
+        "max": 12000,
+        "default": 3200,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "lo_t": {
+        "type": "number",
+        "title": "低频阈值",
+        "min": -60,
+        "max": 0,
+        "default": -21,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.2
+        }
+      },
+      "lo_r": {
+        "type": "number",
+        "title": "低频压缩比",
+        "min": 1,
+        "max": 20,
+        "default": 2,
+        "unit": ":1",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "lo_g": {
+        "type": "number",
+        "title": "低频增益",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "mid_t": {
+        "type": "number",
+        "title": "中频阈值",
+        "min": -60,
+        "max": 0,
+        "default": -18,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.2
+        }
+      },
+      "mid_r": {
+        "type": "number",
+        "title": "中频压缩比",
+        "min": 1,
+        "max": 20,
+        "default": 2,
+        "unit": ":1",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "mid_g": {
+        "type": "number",
+        "title": "中频增益",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "hi_t": {
+        "type": "number",
+        "title": "高频阈值",
+        "min": -60,
+        "max": 0,
+        "default": -26,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.2
+        }
+      },
+      "hi_r": {
+        "type": "number",
+        "title": "高频压缩比",
+        "min": 1,
+        "max": 20,
+        "default": 2,
+        "unit": ":1",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "hi_g": {
+        "type": "number",
+        "title": "高频增益",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "attack": {
+        "type": "number",
+        "title": "启动",
+        "min": 0.05,
+        "max": 200,
+        "default": 10,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "release": {
+        "type": "number",
+        "title": "恢复",
+        "min": 4,
+        "max": 2400,
+        "default": 110,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "solo": {
+        "type": "string",
+        "title": "单听",
+        "enum": [
+          "Off",
+          "Low",
+          "Mid",
+          "High"
+        ],
+        "default": "Off",
+        "labels": {
+          "Off": "关",
+          "Low": "低频",
+          "Mid": "中置",
+          "High": "高频"
+        }
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 150
+      },
+      {
+        "kind": "group",
+        "title": "低频",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/lo_t"
+          },
+          {
+            "kind": "field",
+            "path": "/lo_r"
+          },
+          {
+            "kind": "field",
+            "path": "/lo_g"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "中频",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/mid_t"
+          },
+          {
+            "kind": "field",
+            "path": "/mid_r"
+          },
+          {
+            "kind": "field",
+            "path": "/mid_g"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "高频",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/hi_t"
+          },
+          {
+            "kind": "field",
+            "path": "/hi_r"
+          },
+          {
+            "kind": "field",
+            "path": "/hi_g"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "分界与速度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/low"
+          },
+          {
+            "kind": "field",
+            "path": "/high"
+          },
+          {
+            "kind": "field",
+            "path": "/attack"
+          },
+          {
+            "kind": "field",
+            "path": "/release"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/solo"
+          },
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

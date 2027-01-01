@@ -1,0 +1,45 @@
+{
+  "abi": 46,
+  "name": "booth.dwell",
+  "title": "字幕停留时间",
+  "icon": "caption",
+  "description": "给指定字幕估算停留时间。未指定时，取列表中第一条星级大于零的字幕。",
+  "formats": {"booth.reading": {"present": "value"}},
+  "projection": "booth.reading",
+  "schema": {"type": "object", "fields": {
+    "cue": {"type": "local", "title": "计算对象", "target": "/cards"},
+    "speed": {"type": "integer", "title": "阅读速度", "unit": "字/秒", "min": 1, "max": 30, "default": 5},
+    "cards": {"type": "array", "title": "字幕", "identity": true, "label": "line",
+      "items": {"type": "object", "fields": {
+        "line": {"type": "string", "title": "文字"},
+        "stars": {"type": "integer", "title": "星级", "min": 0, "max": 3, "default": 1},
+        "mode": {"type": "string", "title": "计时", "enum": ["auto", "fixed"], "default": "auto",
+          "labels": {"auto": "按字数", "fixed": "手动"}},
+        "fixed": {"type": "integer", "title": "指定时长", "min": 0, "default": 2000, "unit": "ms"},
+        "dwell": {"type": "integer", "title": "采用时长", "min": 0, "unit": "ms"}
+      }},
+      "default": [
+        {"$id": "rain", "line": "雨落在屋檐下"},
+        {"$id": "lake", "line": "远处的湖面"},
+        {"$id": "skip", "line": "雨落在屋檐下", "stars": 0}
+      ]
+    }
+  }},
+  "actions": {
+    "measure": {"title": "估算停留时间", "background": true,
+      "args": {"type": "object", "fields": {
+        "delay": {"type": "integer", "title": "模拟耗时", "unit": "ms", "default": 0, "min": 0, "max": 10000}
+      }}}
+  },
+  "ui": {"kind": "column", "children": [
+    {"kind": "field", "path": "/cue"},
+    {"kind": "field", "path": "/speed"},
+    {"kind": "action", "name": "measure", "args": {"delay": 1800}},
+    {"kind": "list", "path": "/cards"},
+    {"kind": "field", "path": "/cards/@/line"},
+    {"kind": "field", "path": "/cards/@/stars"},
+    {"kind": "field", "path": "/cards/@/mode", "control": "segments"},
+    {"kind": "field", "path": "/cards/@/fixed", "when": {"path": "/cards/@/mode", "is": ["fixed"]}},
+    {"kind": "field", "path": "/cards/@/dwell"}
+  ]}
+}

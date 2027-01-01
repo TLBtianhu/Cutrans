@@ -1,0 +1,22 @@
+{
+  "abi":46,
+  "name":"lab.light",
+  "title":"格点亮度",
+  "requires":["lab.table"],
+  "link":["lab.table"],
+  "formats":{
+    "lab.light.grid":{
+      "present":"value",
+      "request":{"type":"object","fields":{
+        "x":{"type":"integer","title":"左端","min":0,"max":2816,"default":1536},
+        "y":{"type":"integer","title":"顶端","min":0,"max":2944,"default":1536},
+        "probe":{"type":"string","enum":["none","verify"],"default":"none"}
+      }}
+    }
+  },
+  "schema":{"type":"object","fields":{
+    "phase":{"type":"integer","title":"环纹相位","min":0,"max":255,"default":23}
+  }},
+  "projection":"lab.light.grid",
+  "player":{"for":"lab.light.grid","as":"image"}
+}

@@ -1,0 +1,28 @@
+{
+  "abi": 46,
+  "name": "loom.tie",
+  "title": "六踏板织机",
+  "formats": {"loom.lifts": {"present": "value"}},
+  "projection": "loom.lifts",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "ties": {
+        "type": "array", "title": "结综矩阵",
+        "minItems": 6, "maxItems": 6,
+        "items": {
+          "type": "array", "minItems": 4, "maxItems": 4,
+          "items": {"type": "boolean"}
+        },
+        "default": [
+          [true, true, false, false],
+          [false, true, true, false],
+          [false, false, true, true],
+          [true, false, false, true],
+          [false, false, true, true],
+          [false, true, true, false]
+        ]
+      }
+    }
+  }
+}

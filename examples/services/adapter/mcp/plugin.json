@@ -1,0 +1,6 @@
+{
+  "abi": 46,
+  "name": "sample.desk.mcp",
+  "title": "同屏助手",
+  "services": ["mcp"]
+}

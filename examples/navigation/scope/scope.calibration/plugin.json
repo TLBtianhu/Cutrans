@@ -1,0 +1,9 @@
+{
+  "abi": 46, "name": "scope.calibration", "title": "校准脉冲",
+  "requires": ["ct.media"], "projection": "ct.audio",
+  "schema": {"type":"object", "fields": {
+    "period": {"title":"周期", "unit":"s", "type":"number", "min":0.005, "max":30, "default":0.625,
+               "display":{"decimals":3, "sensitivity":0.001}},
+    "level": {"title":"峰值", "type":"number", "min":0, "max":1, "default":0.8}
+  }}
+}

@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.equalizer.editor",
+  "title": "参数均衡编辑器",
+  "description": "在参数均衡中显示均衡曲线。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.equalizer"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.equalizer",
+      "slot": "processor",
+      "title": "均衡曲线",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

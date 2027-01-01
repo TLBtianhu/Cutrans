@@ -1,0 +1,1636 @@
+{
+  "abi": 46,
+  "name": "ct.picture",
+  "title": "画面效果",
+  "description": "调色、模糊、泛光、抠像等二十种效果，按列表顺序叠加。声音原样通过。",
+  "icon": "effect",
+  "requires": [
+    "ct.media",
+    "ct.curve"
+  ],
+  "link": [
+    "ct.curve"
+  ],
+  "projection": "ct.av",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "ref",
+        "locate": "identity",
+        "title": "来源画面",
+        "format": [
+          "ct.image",
+          "ct.video",
+          "ct.av"
+        ]
+      },
+      "chain": {
+        "type": "array",
+        "identity": true,
+        "title": "效果 · 从上到下",
+        "label": "effect",
+        "maxItems": 32,
+        "items": {
+          "type": "object",
+          "fields": {
+            "effect": {
+              "type": "string",
+              "title": "效果",
+              "enum": [
+                "grade",
+                "lut",
+                "blur",
+                "sharpen",
+                "glow",
+                "lens",
+                "vignette",
+                "grain",
+                "screen",
+                "pixel",
+                "dots",
+                "key",
+                "matte",
+                "outline",
+                "shadow",
+                "duotone",
+                "shake",
+                "glitch",
+                "mirror",
+                "fill"
+              ],
+              "labels": {
+                "grade": "调色",
+                "lut": "颜色表",
+                "blur": "模糊",
+                "sharpen": "锐化",
+                "glow": "泛光",
+                "lens": "镜头",
+                "vignette": "暗角",
+                "grain": "颗粒",
+                "screen": "荧光屏",
+                "pixel": "像素块",
+                "dots": "网点",
+                "key": "抠像",
+                "matte": "遮罩",
+                "outline": "描边",
+                "shadow": "投影",
+                "duotone": "双色",
+                "shake": "抖动",
+                "glitch": "故障",
+                "mirror": "镜像",
+                "fill": "底色"
+              },
+              "default": "grade"
+            },
+            "off": {
+              "type": "boolean",
+              "title": "停用"
+            },
+            "amount": {
+              "type": "number",
+              "title": "混合",
+              "min": 0,
+              "max": 1,
+              "default": 1,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.005
+              },
+              "description": "0 是原画面，1 是完整效果。"
+            },
+            "grade": {
+              "type": "object",
+              "title": "调色",
+              "fields": {
+                "exposure": {
+                  "type": "number",
+                  "title": "曝光",
+                  "min": -5,
+                  "max": 5,
+                  "unit": "EV",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.02,
+                    "plus": true
+                  }
+                },
+                "contrast": {
+                  "type": "number",
+                  "title": "对比",
+                  "min": 0,
+                  "max": 3,
+                  "default": 1,
+                  "unit": "×",
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "saturation": {
+                  "type": "number",
+                  "title": "饱和",
+                  "min": 0,
+                  "max": 3,
+                  "default": 1,
+                  "unit": "×",
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "warmth": {
+                  "type": "number",
+                  "title": "冷暖",
+                  "min": -1,
+                  "max": 1,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "tint": {
+                  "type": "number",
+                  "title": "绿洋红",
+                  "min": -1,
+                  "max": 1,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "hue": {
+                  "type": "number",
+                  "title": "色相",
+                  "min": -180,
+                  "max": 180,
+                  "unit": "°",
+                  "display": {
+                    "decimals": 0,
+                    "sensitivity": 1,
+                    "plus": true
+                  }
+                },
+                "shadows": {
+                  "type": "number",
+                  "title": "暗部",
+                  "min": -0.5,
+                  "max": 0.5,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.002
+                  }
+                },
+                "highlights": {
+                  "type": "number",
+                  "title": "亮部",
+                  "min": 0.2,
+                  "max": 2,
+                  "default": 1,
+                  "unit": "×",
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "gamma": {
+                  "type": "number",
+                  "title": "中间调",
+                  "min": 0.2,
+                  "max": 4,
+                  "default": 1,
+                  "unit": "×",
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                }
+              }
+            },
+            "lut": {
+              "type": "object",
+              "title": "颜色表",
+              "fields": {
+                "table": {
+                  "type": "asset",
+                  "title": ".cube 文件",
+                  "description": "调色软件导出的三维颜色表。"
+                }
+              }
+            },
+            "blur": {
+              "type": "object",
+              "title": "模糊",
+              "fields": {
+                "style": {
+                  "type": "string",
+                  "title": "方式",
+                  "enum": [
+                    "soft",
+                    "motion",
+                    "zoom"
+                  ],
+                  "labels": {
+                    "soft": "柔和",
+                    "motion": "运动",
+                    "zoom": "放射"
+                  },
+                  "default": "soft"
+                },
+                "size": {
+                  "type": "number",
+                  "title": "大小",
+                  "min": 0,
+                  "max": 20.0,
+                  "default": 1.0,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.05
+                  },
+                  "description": "相对画面高度。"
+                },
+                "way": {
+                  "type": "number",
+                  "title": "方向",
+                  "min": -360,
+                  "max": 360,
+                  "unit": "°",
+                  "display": {
+                    "decimals": 0,
+                    "sensitivity": 1
+                  }
+                },
+                "x": {
+                  "type": "number",
+                  "title": "中心横向",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.5,
+                  "display": {
+                    "decimals": 3,
+                    "sensitivity": 0.002
+                  }
+                },
+                "y": {
+                  "type": "number",
+                  "title": "中心纵向",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.5,
+                  "display": {
+                    "decimals": 3,
+                    "sensitivity": 0.002
+                  }
+                }
+              }
+            },
+            "sharpen": {
+              "type": "object",
+              "title": "锐化",
+              "fields": {
+                "strength": {
+                  "type": "number",
+                  "title": "强度",
+                  "min": 0,
+                  "max": 4,
+                  "default": 0.6,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "size": {
+                  "type": "number",
+                  "title": "半径",
+                  "min": 0,
+                  "max": 2.0,
+                  "default": 0.2,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.005
+                  }
+                }
+              }
+            },
+            "glow": {
+              "type": "object",
+              "title": "泛光",
+              "fields": {
+                "strength": {
+                  "type": "number",
+                  "title": "强度",
+                  "min": 0,
+                  "max": 2,
+                  "default": 0.6,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "threshold": {
+                  "type": "number",
+                  "title": "从多亮开始",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.6,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "size": {
+                  "type": "number",
+                  "title": "大小",
+                  "min": 0,
+                  "max": 20.0,
+                  "default": 3.0,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.05
+                  }
+                },
+                "color": {
+                  "type": "string",
+                  "title": "颜色",
+                  "default": "#ffffff",
+                  "display": {
+                    "style": "color"
+                  }
+                }
+              }
+            },
+            "lens": {
+              "type": "object",
+              "title": "镜头",
+              "fields": {
+                "bulge": {
+                  "type": "number",
+                  "title": "鼓起",
+                  "min": -0.8,
+                  "max": 0.8,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.002
+                  }
+                },
+                "fringe": {
+                  "type": "number",
+                  "title": "色差",
+                  "min": 0,
+                  "max": 5.0,
+                  "default": 0.3,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.005
+                  }
+                },
+                "zoom": {
+                  "type": "number",
+                  "title": "放大",
+                  "min": 0.5,
+                  "max": 3,
+                  "default": 1,
+                  "unit": "×",
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                }
+              }
+            },
+            "vignette": {
+              "type": "object",
+              "title": "暗角",
+              "fields": {
+                "strength": {
+                  "type": "number",
+                  "title": "强度",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.5,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "size": {
+                  "type": "number",
+                  "title": "范围",
+                  "min": 0,
+                  "max": 1.5,
+                  "default": 0.75,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "soft": {
+                  "type": "number",
+                  "title": "柔和",
+                  "min": 0.01,
+                  "max": 1.5,
+                  "default": 0.5,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                }
+              }
+            },
+            "grain": {
+              "type": "object",
+              "title": "颗粒",
+              "fields": {
+                "strength": {
+                  "type": "number",
+                  "title": "强度",
+                  "min": 0,
+                  "max": 0.6,
+                  "default": 0.08,
+                  "display": {
+                    "decimals": 3,
+                    "sensitivity": 0.002
+                  }
+                },
+                "size": {
+                  "type": "number",
+                  "title": "粗细",
+                  "min": 0,
+                  "max": 2.0,
+                  "default": 0.2,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.005
+                  }
+                },
+                "colored": {
+                  "type": "boolean",
+                  "title": "彩色颗粒"
+                }
+              }
+            },
+            "screen": {
+              "type": "object",
+              "title": "荧光屏",
+              "fields": {
+                "strength": {
+                  "type": "number",
+                  "title": "扫描线",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.25,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "lines": {
+                  "type": "integer",
+                  "title": "线数",
+                  "min": 20,
+                  "max": 1080,
+                  "default": 240
+                },
+                "dots": {
+                  "type": "number",
+                  "title": "荧光点",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.15,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                }
+              }
+            },
+            "pixel": {
+              "type": "object",
+              "title": "像素块",
+              "fields": {
+                "size": {
+                  "type": "number",
+                  "title": "块大小",
+                  "min": 0,
+                  "max": 30.0,
+                  "default": 2.0,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.05
+                  }
+                }
+              }
+            },
+            "dots": {
+              "type": "object",
+              "title": "网点",
+              "fields": {
+                "size": {
+                  "type": "number",
+                  "title": "网点大小",
+                  "min": 0,
+                  "max": 10.0,
+                  "default": 1.5,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.05
+                  }
+                },
+                "angle": {
+                  "type": "number",
+                  "title": "角度",
+                  "min": -90,
+                  "max": 90,
+                  "default": 30,
+                  "unit": "°",
+                  "display": {
+                    "decimals": 0,
+                    "sensitivity": 1
+                  }
+                },
+                "paper": {
+                  "type": "string",
+                  "title": "纸色",
+                  "default": "#ffffff",
+                  "display": {
+                    "style": "color"
+                  }
+                }
+              }
+            },
+            "key": {
+              "type": "object",
+              "title": "抠像",
+              "fields": {
+                "color": {
+                  "type": "string",
+                  "title": "去掉的颜色",
+                  "default": "#00ff00",
+                  "display": {
+                    "style": "color"
+                  }
+                },
+                "reach": {
+                  "type": "number",
+                  "title": "范围",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.25,
+                  "display": {
+                    "decimals": 3,
+                    "sensitivity": 0.002
+                  }
+                },
+                "soft": {
+                  "type": "number",
+                  "title": "边缘柔和",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.12,
+                  "display": {
+                    "decimals": 3,
+                    "sensitivity": 0.002
+                  }
+                },
+                "clean": {
+                  "type": "number",
+                  "title": "去溢色",
+                  "min": 0,
+                  "max": 1,
+                  "default": 1,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                }
+              }
+            },
+            "matte": {
+              "type": "object",
+              "title": "遮罩",
+              "fields": {
+                "source": {
+                  "type": "ref",
+                  "locate": "identity",
+                  "title": "遮罩画面",
+                  "format": [
+                    "ct.image",
+                    "ct.video",
+                    "ct.av"
+                  ]
+                },
+                "light": {
+                  "type": "boolean",
+                  "title": "按亮度",
+                  "description": "关闭时用遮罩的透明度。"
+                },
+                "invert": {
+                  "type": "boolean",
+                  "title": "反转"
+                }
+              }
+            },
+            "outline": {
+              "type": "object",
+              "title": "描边",
+              "fields": {
+                "width": {
+                  "type": "number",
+                  "title": "宽度",
+                  "min": 0,
+                  "max": 10.0,
+                  "default": 0.6,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.05
+                  }
+                },
+                "color": {
+                  "type": "string",
+                  "title": "颜色",
+                  "default": "#ffffff",
+                  "display": {
+                    "style": "color"
+                  }
+                }
+              }
+            },
+            "shadow": {
+              "type": "object",
+              "title": "投影",
+              "fields": {
+                "x": {
+                  "type": "number",
+                  "title": "横向",
+                  "min": -30,
+                  "max": 30,
+                  "default": 1,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.1
+                  }
+                },
+                "y": {
+                  "type": "number",
+                  "title": "纵向",
+                  "min": -30,
+                  "max": 30,
+                  "default": 1.5,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.1
+                  }
+                },
+                "size": {
+                  "type": "number",
+                  "title": "柔和",
+                  "min": 0,
+                  "max": 20.0,
+                  "default": 1.0,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.05
+                  }
+                },
+                "color": {
+                  "type": "string",
+                  "title": "颜色",
+                  "default": "#00000099",
+                  "display": {
+                    "style": "color"
+                  }
+                }
+              }
+            },
+            "duotone": {
+              "type": "object",
+              "title": "双色",
+              "fields": {
+                "dark": {
+                  "type": "string",
+                  "title": "暗处",
+                  "default": "#1a1440",
+                  "display": {
+                    "style": "color"
+                  }
+                },
+                "light": {
+                  "type": "string",
+                  "title": "亮处",
+                  "default": "#ffd9bf",
+                  "display": {
+                    "style": "color"
+                  }
+                }
+              }
+            },
+            "shake": {
+              "type": "object",
+              "title": "抖动",
+              "fields": {
+                "strength": {
+                  "type": "number",
+                  "title": "幅度",
+                  "min": 0,
+                  "max": 20.0,
+                  "default": 1.0,
+                  "unit": "%",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.05
+                  }
+                },
+                "speed": {
+                  "type": "number",
+                  "title": "速度",
+                  "min": 0.1,
+                  "max": 30,
+                  "default": 8,
+                  "unit": "Hz",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.05
+                  }
+                },
+                "turn": {
+                  "type": "number",
+                  "title": "转动",
+                  "min": 0,
+                  "max": 3,
+                  "default": 0.5,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                }
+              }
+            },
+            "glitch": {
+              "type": "object",
+              "title": "故障",
+              "fields": {
+                "strength": {
+                  "type": "number",
+                  "title": "强度",
+                  "min": 0,
+                  "max": 1,
+                  "default": 0.5,
+                  "display": {
+                    "decimals": 2,
+                    "sensitivity": 0.01
+                  }
+                },
+                "speed": {
+                  "type": "number",
+                  "title": "速度",
+                  "min": 0.5,
+                  "max": 60,
+                  "default": 10,
+                  "unit": "Hz",
+                  "display": {
+                    "decimals": 1,
+                    "sensitivity": 0.1
+                  }
+                }
+              }
+            },
+            "mirror": {
+              "type": "object",
+              "title": "镜像",
+              "fields": {
+                "style": {
+                  "type": "string",
+                  "title": "方式",
+                  "enum": [
+                    "left",
+                    "right",
+                    "top",
+                    "bottom",
+                    "kaleidoscope"
+                  ],
+                  "labels": {
+                    "left": "左半边",
+                    "right": "右半边",
+                    "top": "上半边",
+                    "bottom": "下半边",
+                    "kaleidoscope": "万花筒"
+                  },
+                  "default": "left"
+                },
+                "slices": {
+                  "type": "integer",
+                  "title": "瓣数",
+                  "min": 2,
+                  "max": 24,
+                  "default": 6
+                },
+                "angle": {
+                  "type": "number",
+                  "title": "角度",
+                  "min": -180,
+                  "max": 180,
+                  "unit": "°",
+                  "display": {
+                    "decimals": 0,
+                    "sensitivity": 1,
+                    "plus": true
+                  }
+                }
+              }
+            },
+            "fill": {
+              "type": "object",
+              "title": "底色",
+              "fields": {
+                "color": {
+                  "type": "string",
+                  "title": "颜色",
+                  "default": "#000000",
+                  "display": {
+                    "style": "color"
+                  }
+                }
+              }
+            },
+            "keys": {
+              "type": "array",
+              "identity": true,
+              "title": "混合关键帧",
+              "maxItems": 1024,
+              "summary": [
+                "t",
+                "amount"
+              ],
+              "items": {
+                "type": "object",
+                "fields": {
+                  "t": {
+                    "type": "number",
+                    "title": "时间",
+                    "min": 0,
+                    "max": 86400,
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "amount": {
+                    "type": "number",
+                    "title": "混合倍率",
+                    "min": 0,
+                    "max": 1,
+                    "default": 1,
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "ease": {
+                    "type": "string",
+                    "title": "插值方式",
+                    "enum": [
+                      "hold",
+                      "linear",
+                      "in",
+                      "out",
+                      "smooth"
+                    ],
+                    "labels": {
+                      "hold": "保持",
+                      "linear": "匀速",
+                      "in": "缓入",
+                      "out": "缓出",
+                      "smooth": "平滑"
+                    },
+                    "default": "smooth"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/source"
+      },
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 200
+      },
+      {
+        "kind": "list",
+        "path": "/chain"
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/effect",
+        "control": "menu"
+      },
+      {
+        "kind": "row",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/chain/@/amount",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/off",
+            "control": "toggle"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "调色",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/grade/exposure",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/grade/contrast",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/grade/saturation",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/grade/warmth",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/grade/tint",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/grade/hue",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/grade/shadows",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/grade/highlights",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/grade/gamma",
+                "control": "knob"
+              }
+            ]
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "grade"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "颜色表",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/chain/@/lut/table"
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "lut"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "模糊",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/chain/@/blur/style",
+            "control": "segments"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/blur/size",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/blur/way",
+            "when": {
+              "path": "/chain/@/blur/style",
+              "is": [
+                "motion"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/blur/x",
+            "when": {
+              "path": "/chain/@/blur/style",
+              "is": [
+                "zoom"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/blur/y",
+            "when": {
+              "path": "/chain/@/blur/style",
+              "is": [
+                "zoom"
+              ]
+            }
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "blur"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "锐化",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/sharpen/strength",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/sharpen/size",
+                "control": "knob"
+              }
+            ]
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "sharpen"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "泛光",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/glow/strength",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/glow/threshold",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/glow/size",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/glow/color"
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "glow"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "镜头",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/lens/bulge",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/lens/fringe",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/lens/zoom",
+                "control": "knob"
+              }
+            ]
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "lens"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "暗角",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/vignette/strength",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/vignette/size",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/vignette/soft",
+                "control": "knob"
+              }
+            ]
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "vignette"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "颗粒",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/grain/strength",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/grain/size",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/grain/colored"
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "grain"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "荧光屏",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/screen/strength",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/screen/lines",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/screen/dots",
+                "control": "knob"
+              }
+            ]
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "screen"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "像素块",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/pixel/size",
+                "control": "knob"
+              }
+            ]
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "pixel"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "网点",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/dots/size",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/dots/angle",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/dots/paper"
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "dots"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "抠像",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/chain/@/key/color"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/key/reach",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/key/soft",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/key/clean",
+                "control": "knob"
+              }
+            ]
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "key"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "遮罩",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/chain/@/matte/source"
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/matte/light"
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/matte/invert"
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "matte"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "描边",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/outline/width",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/outline/color"
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "outline"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "投影",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/shadow/x",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/shadow/y",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/shadow/size",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/shadow/color"
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "shadow"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "双色",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/chain/@/duotone/dark"
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/duotone/light"
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "duotone"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "抖动",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/shake/strength",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/shake/speed",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/shake/turn",
+                "control": "knob"
+              }
+            ]
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "shake"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "故障",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/glitch/strength",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/glitch/speed",
+                "control": "knob"
+              }
+            ]
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "glitch"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "镜像",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/chain/@/mirror/style",
+            "control": "menu"
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/mirror/slices",
+            "when": {
+              "path": "/chain/@/mirror/style",
+              "is": [
+                "kaleidoscope"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/mirror/angle",
+            "when": {
+              "path": "/chain/@/mirror/style",
+              "is": [
+                "kaleidoscope"
+              ]
+            }
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "mirror"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "底色",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/chain/@/fill/color"
+          }
+        ],
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "fill"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "混合随时间变化",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/chain/@/keys"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/chain/@/keys/@/t"
+              },
+              {
+                "kind": "field",
+                "path": "/chain/@/keys/@/amount"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/chain/@/keys/@/ease",
+            "control": "menu"
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

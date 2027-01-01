@@ -1,0 +1,20 @@
+{
+  "abi": 46,
+  "name": "sample.level",
+  "title": "电平测试",
+  "formats": {"sample.level.av": {"present": "av", "request": {"type": "object", "fields": {
+    "t": {"type":"number","default":0,"unit":"s"},
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1},
+    "rate": {"type":"integer","default":48000,"min":1},
+    "frames": {"type":"integer","default":2048,"min":1}
+  }}}},
+  "projection": "sample.level.av",
+  "schema": {"type": "object", "fields": {
+    "level": {"type": "number", "title": "电平", "min": 0, "max": 1, "default": 0.25}
+  }},
+  "editors": {"bar": {
+    "target": "sample.level", "title": "电平尺", "as": "image", "pointer": true,
+    "schema": {"type": "object", "fields": {}}
+  }}
+}

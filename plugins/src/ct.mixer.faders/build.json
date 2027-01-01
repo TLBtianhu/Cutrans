@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "automation": "../../shared/mixer/Automation.zig",
+    "console": "../../shared/mixer/Console.zig"
+  }
+}

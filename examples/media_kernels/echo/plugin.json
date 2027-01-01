@@ -1,0 +1,36 @@
+{
+  "abi":46, "name":"lab.echo", "title":"回声测距", "icon":"sound",
+  "description":"两组四次发射。拖动回波圆点调整距离，在上尺框选时间，单击上尺恢复全程。",
+  "requires":["ct.media"], "projection":"ct.audio",
+  "schema":{"type":"object","fields":{
+    "speed":{"type":"number","title":"声速","unit":"m/s","min":300,"max":380,"default":343},
+    "gain":{"type":"number","title":"反射系数","min":0.05,"max":0.85,"default":0.55},
+    "banks":{"type":"array","title":"测组","identity":true,"label":"name","minItems":2,"maxItems":2,
+      "default":[
+        {"$id":"pier","name":"码头","shots":[{"$id":"a","name":"近端","distance":12.5},{"$id":"b","name":"远端","distance":17}]},
+        {"$id":"dam","name":"堤坝","shots":[{"$id":"a","name":"近端","distance":8.25},{"$id":"c","name":"南端","distance":23}]}
+      ],
+      "items":{"type":"object","fields":{
+        "name":{"type":"string","title":"组名"},
+        "shots":{"type":"array","title":"探头","identity":true,"label":"name","minItems":2,"maxItems":2,
+          "default":[{"name":"近端"},{"name":"远端"}],
+          "items":{"type":"object","fields":{
+            "name":{"type":"string","title":"名称"},
+            "distance":{"type":"number","title":"距离","unit":"m","min":2,"max":55,"default":12}
+          }}
+        }
+      }}
+    }
+  }},
+  "editors":{"scope":{
+    "title":"回波示波器","target":"lab.echo","as":"image","primary":true,"pointer":true,
+    "tools":["shot","span","first","follow"],
+    "schema":{"type":"object","fields":{
+      "bank":{"type":"local","title":"测组","target":"/banks"},
+      "shot":{"type":"local","title":"探头","target":"/banks/{bank}/shots"},
+      "span":{"type":"number","title":"时长","unit":"s","min":0.01,"max":2,"default":2},
+      "first":{"type":"number","title":"起点","unit":"s","min":0,"max":1.99,"default":0},
+      "follow":{"type":"boolean","title":"跟随翻页","default":false}
+    }}
+  }}
+}

@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.echo.editor",
+  "title": "回声编辑器",
+  "description": "在回声中显示混响衰减。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.echo"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.echo",
+      "slot": "processor",
+      "title": "混响衰减",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": false,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

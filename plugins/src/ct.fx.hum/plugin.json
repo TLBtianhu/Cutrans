@@ -1,0 +1,207 @@
+{
+  "abi": 46,
+  "name": "ct.fx.hum",
+  "title": "去电流声",
+  "description": "去掉 50 或 60 Hz 的嗡声和它的谐波。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "base": {
+        "type": "string",
+        "title": "电源频率",
+        "enum": [
+          "50 Hz",
+          "60 Hz"
+        ],
+        "default": "50 Hz"
+      },
+      "tune": {
+        "type": "number",
+        "title": "频率微调",
+        "min": -3,
+        "max": 3,
+        "default": 0,
+        "unit": "Hz",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.02,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "last": {
+        "type": "string",
+        "title": "处理到第几次",
+        "enum": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16"
+        ],
+        "default": "6"
+      },
+      "series": {
+        "type": "string",
+        "title": "谐波",
+        "enum": [
+          "All",
+          "Odd",
+          "Even",
+          "Single"
+        ],
+        "default": "All",
+        "labels": {
+          "All": "全部",
+          "Odd": "奇次",
+          "Even": "偶次",
+          "Single": "仅基频"
+        }
+      },
+      "range": {
+        "type": "number",
+        "title": "深度",
+        "min": 0,
+        "max": 60,
+        "default": 33,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.2
+        }
+      },
+      "bandwidth": {
+        "type": "number",
+        "title": "带宽",
+        "min": 0.35,
+        "max": 10,
+        "default": 2.5,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "channel": {
+        "type": "string",
+        "title": "处理声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Removed"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Removed": "被去掉的"
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "电流声",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/base"
+          },
+          {
+            "kind": "field",
+            "path": "/tune"
+          },
+          {
+            "kind": "field",
+            "path": "/series"
+          },
+          {
+            "kind": "field",
+            "path": "/last"
+          },
+          {
+            "kind": "field",
+            "path": "/range"
+          },
+          {
+            "kind": "field",
+            "path": "/bandwidth"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/channel"
+          },
+          {
+            "kind": "field",
+            "path": "/listen"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "abi": 46,
+  "name": "blind.canvas",
+  "title": "高清取景器",
+  "description": "在示意图上拖动焦点，计算 1920×1080 素材的裁切框。",
+  "formats": {"blind.crop": {"present": "value"}},
+  "projection": "blind.crop",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "x": {"type": "number", "title": "水平焦点", "min": 0, "max": 1, "default": 0.5},
+      "y": {"type": "number", "title": "垂直焦点", "min": 0, "max": 1, "default": 0.5},
+      "zoom": {"type": "integer", "title": "放大倍数", "min": 1, "max": 6, "default": 2, "neutral": 1, "unit": "×"}
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {"kind": "canvas", "editor": "blind.canvas/frame", "height": 180},
+      {"kind": "field", "path": "/zoom", "control": "slider"}
+    ]
+  },
+  "editors": {
+    "frame": {
+      "target": "blind.canvas", "title": "拖动取景焦点", "as": "image", "pointer": true,
+      "schema": {"type": "object", "fields": {
+        "guides": {"type": "boolean", "title": "三分辅助线", "default": true}
+      }}
+    }
+  }
+}

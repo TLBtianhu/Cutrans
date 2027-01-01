@@ -1,0 +1,249 @@
+{
+  "abi": 46,
+  "name": "ct.fx.ducker",
+  "title": "侧链避让",
+  "description": "侧链有声音时自动让出空间，常用于人声盖过音乐。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "threshold": {
+        "type": "number",
+        "title": "阈值",
+        "min": -72,
+        "max": 0,
+        "default": -32,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.24
+        }
+      },
+      "range": {
+        "type": "number",
+        "title": "让出多少",
+        "min": 0,
+        "max": 30,
+        "default": 6,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.1
+        }
+      },
+      "attack": {
+        "type": "number",
+        "title": "启动",
+        "min": 0.05,
+        "max": 200,
+        "default": 8,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "hold": {
+        "type": "number",
+        "title": "保持",
+        "min": 0,
+        "max": 600,
+        "default": 60,
+        "unit": "ms",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 1
+        }
+      },
+      "release": {
+        "type": "number",
+        "title": "恢复",
+        "min": 4,
+        "max": 2400,
+        "default": 240,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "key_hp": {
+        "type": "number",
+        "title": "检测低切",
+        "min": 15,
+        "max": 8000,
+        "default": 80,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "key_lp": {
+        "type": "number",
+        "title": "检测高切",
+        "min": 200,
+        "max": 21000,
+        "default": 17000,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "mode": {
+        "type": "string",
+        "title": "让出范围",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Presence"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Presence": "人声频段"
+        }
+      },
+      "hz": {
+        "type": "number",
+        "title": "人声频率",
+        "min": 80,
+        "max": 12500,
+        "default": 1800,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "q": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 20,
+        "default": 0.7,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Key",
+          "Difference"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Key": "检测信号",
+          "Difference": "被去掉的"
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 150
+      },
+      {
+        "kind": "group",
+        "title": "避让",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/threshold"
+          },
+          {
+            "kind": "field",
+            "path": "/range"
+          },
+          {
+            "kind": "field",
+            "path": "/mode"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "速度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/attack"
+          },
+          {
+            "kind": "field",
+            "path": "/hold"
+          },
+          {
+            "kind": "field",
+            "path": "/release"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "检测",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/key_hp"
+          },
+          {
+            "kind": "field",
+            "path": "/key_lp"
+          },
+          {
+            "kind": "field",
+            "path": "/hz",
+            "when": {
+              "path": "/mode",
+              "is": [
+                "Presence"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/q",
+            "when": {
+              "path": "/mode",
+              "is": [
+                "Presence"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/listen"
+          }
+        ]
+      }
+    ]
+  }
+}

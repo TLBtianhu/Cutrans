@@ -1,0 +1,56 @@
+{
+  "abi": 46,
+  "name": "ct.picture.editor",
+  "title": "画面效果编辑器",
+  "description": "比较处理前后的画面，拖动分界线。",
+  "icon": "effect",
+  "requires": [
+    "ct.picture"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.picture",
+      "title": "前后对比",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "tool": {
+            "type": "string",
+            "title": "工具",
+            "enum": [
+              "compare",
+              "pick"
+            ],
+            "labels": {
+              "compare": "对比",
+              "pick": "吸取抠像色"
+            },
+            "default": "compare"
+          },
+          "effect": {
+            "type": "local",
+            "target": "/chain",
+            "title": "当前效果"
+          },
+          "split": {
+            "type": "number",
+            "title": "分界",
+            "min": 0,
+            "max": 1,
+            "default": 0.5,
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.002
+            }
+          }
+        }
+      },
+      "tools": [
+        "tool"
+      ],
+      "slot": "main"
+    }
+  }
+}

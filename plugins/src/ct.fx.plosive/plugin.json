@@ -1,0 +1,178 @@
+{
+  "abi": 46,
+  "name": "ct.fx.plosive",
+  "title": "去喷麦",
+  "description": "压住 p、b 开头的低频冲击。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "hz": {
+        "type": "number",
+        "title": "低频上限",
+        "min": 70,
+        "max": 210,
+        "default": 135,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.01
+        }
+      },
+      "threshold": {
+        "type": "number",
+        "title": "最低电平",
+        "min": -65,
+        "max": -6,
+        "default": -40,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.197
+        }
+      },
+      "contrast": {
+        "type": "number",
+        "title": "低频过量",
+        "min": -9,
+        "max": 18,
+        "default": 2,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.09,
+          "plus": true
+        }
+      },
+      "range": {
+        "type": "number",
+        "title": "压低多少",
+        "min": 0,
+        "max": 36,
+        "default": 18,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12
+        }
+      },
+      "hold": {
+        "type": "number",
+        "title": "保持",
+        "min": 0,
+        "max": 130,
+        "default": 36,
+        "unit": "ms",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.433
+        }
+      },
+      "release": {
+        "type": "number",
+        "title": "恢复",
+        "min": 6,
+        "max": 220,
+        "default": 32,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.01
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Removed",
+          "Low band"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Removed": "被去掉的",
+          "Low band": "低频段"
+        }
+      },
+      "protect": {
+        "type": "string",
+        "title": "保护",
+        "enum": [
+          "Normal",
+          "Protect"
+        ],
+        "default": "Protect",
+        "labels": {
+          "Normal": "普通",
+          "Protect": "保护长音"
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "喷麦",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/hz"
+          },
+          {
+            "kind": "field",
+            "path": "/threshold"
+          },
+          {
+            "kind": "field",
+            "path": "/contrast"
+          },
+          {
+            "kind": "field",
+            "path": "/range"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "速度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/hold"
+          },
+          {
+            "kind": "field",
+            "path": "/release"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/protect"
+          },
+          {
+            "kind": "field",
+            "path": "/listen"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "abi": 46,
+  "name": "demo.dial",
+  "title": "刻度盘",
+  "requires": [
+    "demo.scale"
+  ],
+  "link": [
+    "demo.scale"
+  ],
+  "formats": {
+    "demo.level": {
+      "present": "value",
+      "request": {
+        "type": "object",
+        "fields": {
+          "unit": {
+            "type": "string",
+            "title": "读数单位",
+            "enum": [
+              "fraction",
+              "percent"
+            ],
+            "default": "fraction"
+          }
+        }
+      }
+    }
+  },
+  "projection": "demo.level",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "amount": {
+        "type": "number",
+        "min": 0,
+        "max": 1,
+        "default": 0.25,
+        "title": "位置"
+      }
+    }
+  },
+  "actions": {
+    "set": {
+      "title": "移动刻度",
+      "args": {
+        "type": "object",
+        "fields": {
+          "value": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          }
+        }
+      }
+    }
+  },
+  "player": {
+    "for": "demo.level",
+    "as": "image"
+  },
+  "editors": {
+    "main": {
+      "target": "demo.dial",
+      "title": "刻度盘",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "guides": {
+            "type": "boolean",
+            "title": "显示中线",
+            "default": true
+          }
+        }
+      }
+    }
+  }
+}

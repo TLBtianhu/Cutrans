@@ -1,0 +1,45 @@
+{
+  "abi": 46,
+  "name": "author.garden",
+  "title": "温室水量",
+  "formats": {"author.water": {"present": "value"}},
+  "projection": "author.water",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "beds": {
+        "type": "array", "identity": true, "label": "name", "title": "花坛",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string", "title": "位置"},
+            "water": {"type": "number", "min": 0, "max": 100, "unit": "%", "title": "水量"},
+            "plants": {
+              "type": "array", "identity": true, "label": "name", "title": "植株",
+              "items": {"type": "object", "fields": {"name": {"type": "string", "title": "品种"}}}
+            }
+          }
+        }
+      },
+      "pots": {
+        "type": "array", "identity": true, "label": "name", "title": "花盆",
+        "items": {"type": "object", "fields": {"name": {"type": "string", "title": "位置"}}}
+      }
+    }
+  },
+  "editors": {
+    "tanks": {
+      "target": "author.garden", "title": "花坛水位", "as": "image", "pointer": true,
+      "focus": "bed",
+      "schema": {
+        "type": "object",
+        "fields": {
+          "bed": {"type": "local", "target": "/beds", "title": "花坛"},
+          "plant": {"type": "local", "target": "/beds/{bed}/plants", "title": "植株"},
+          "pot": {"type": "local", "target": "/pots", "title": "花盆"},
+          "grid": {"type": "boolean", "default": false, "title": "显示水位格线"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "abi": 46,
+  "name": "labx.probe",
+  "title": "声道测试仪",
+  "description": "短正弦测试信号，起止各淡入淡出 5 毫秒。选择左右声道或反相，检查监听路由。",
+  "formats": {"labx.probe.settings": {"present": "value", "request": {"type": "object", "fields": {
+    "t": {"type":"number","default":0,"unit":"s"}
+  }}}},
+  "projection": "labx.probe.settings",
+  "player": {"for": "labx.probe.settings", "as": "audio"},
+  "schema": {
+    "type": "object",
+    "fields": {
+      "channel": {
+        "title": "声道路由", "type": "string",
+        "enum": ["双声道", "仅左", "仅右", "左右反相"], "default": "双声道"
+      },
+      "frequency": {
+        "title": "频率", "type": "integer", "unit": "Hz",
+        "min": 20, "max": 16000, "default": 997, "neutral": 997
+      },
+      "level": {
+        "title": "峰值电平", "type": "number", "unit": "dBFS",
+        "min": -60, "max": -12, "default": -18, "neutral": -18,
+        "display": {"decimals": 1, "sensitivity": 0.5}
+      },
+      "duration": {
+        "title": "时长", "type": "integer", "unit": "ms",
+        "min": 50, "max": 3000, "default": 1300, "neutral": 1300
+      }
+    }
+  }
+}

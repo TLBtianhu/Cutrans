@@ -1,0 +1,20 @@
+{
+  "abi": 46,
+  "name": "author.ruler",
+  "title": "游标尺",
+  "formats": {"author.position": {"present": "value"}},
+  "projection": "author.position",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "position": {"type": "number", "min": 0, "max": 1, "default": 0.25},
+      "note": {"type": "string", "default": "未改的备注"}
+    }
+  },
+  "editors": {
+    "bar": {
+      "target": "author.ruler", "title": "移动游标", "as": "image", "pointer": true,
+      "schema": {"type": "object", "fields": {}}
+    }
+  }
+}

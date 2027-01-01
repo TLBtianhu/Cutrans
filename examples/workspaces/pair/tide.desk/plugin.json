@@ -1,0 +1,4 @@
+{
+  "abi": 46, "name": "tide.desk", "title": "双时取景",
+  "services": ["gui"], "uses": ["canvas"], "requires": ["tide.scene"]
+}

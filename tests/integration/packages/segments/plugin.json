@@ -1,0 +1,19 @@
+{
+  "name": "blind.segments", "title": "七段数码管点亮计数", "abi": 46,
+  "formats": {
+    "blind.segmentCount": {
+      "present": "value",
+      "request": {
+        "type": "object", "fields": {
+          "last": {"type": "integer", "title": "结束编号", "min": 0, "max": 65534, "default": 99}
+        }
+      }
+    }
+  },
+  "projection": "blind.segmentCount",
+  "schema": {
+    "type": "object", "fields": {
+      "first": {"type": "integer", "title": "起始编号", "min": 0, "max": 65534, "default": 0}
+    }
+  }
+}

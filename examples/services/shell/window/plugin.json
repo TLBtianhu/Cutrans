@@ -1,0 +1,7 @@
+{
+  "abi": 46,
+  "name": "tidal.window",
+  "title": "浮光 · 参数台",
+  "services": ["frontend"],
+  "frameworks": ["Foundation", "AppKit"]
+}

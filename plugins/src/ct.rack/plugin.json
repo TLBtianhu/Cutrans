@@ -1,0 +1,304 @@
+{
+  "abi": 46,
+  "name": "ct.rack",
+  "title": "音频效果链",
+  "description": "依次处理音频。上下移动改变先后顺序，旁通保留原参数。每级只读取所选效果的参数。",
+  "icon": "effect",
+  "requires": [
+    "ct.media",
+    "ct.processor",
+    "ct.wavefx.eq",
+    "ct.wavefx.width"
+  ],
+  "link": [
+    "ct.wavefx.eq",
+    "ct.wavefx.width"
+  ],
+  "projection": "ct.audio",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "ref",
+        "locate": "identity",
+        "format": "ct.audio",
+        "title": "音频输入"
+      },
+      "chain": {
+        "type": "array",
+        "identity": true,
+        "label": "effect",
+        "title": "效果顺序",
+        "maxItems": 16,
+        "items": {
+          "type": "object",
+          "fields": {
+            "effect": {
+              "type": "string",
+              "title": "效果",
+              "enum": [
+                "eq",
+                "width",
+                "gain",
+                "clip",
+                "processor"
+              ],
+              "labels": {
+                "eq": "三段均衡",
+                "width": "立体声宽度",
+                "gain": "增益",
+                "clip": "削波",
+                "processor": "外接处理器"
+              },
+              "default": "eq"
+            },
+            "bypass": {
+              "type": "boolean",
+              "title": "旁通"
+            },
+            "processor": {
+              "type": "ref",
+              "locate": "identity",
+              "format": "ct.processor",
+              "title": "外接处理器",
+              "description": "效果选 processor 时使用。旁通保留连接，跳过处理与前瞻。"
+            },
+            "side": {
+              "type": "ref",
+              "locate": "identity",
+              "format": "ct.audio",
+              "title": "处理器侧链",
+              "description": "按外接处理器要求连接独立音频。"
+            },
+            "lowDb": {
+              "type": "number",
+              "title": "低频",
+              "min": -24,
+              "max": 24,
+              "unit": "dB",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "midDb": {
+              "type": "number",
+              "title": "中频",
+              "min": -24,
+              "max": 24,
+              "unit": "dB",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "highDb": {
+              "type": "number",
+              "title": "高频",
+              "min": -24,
+              "max": 24,
+              "unit": "dB",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "width": {
+              "type": "number",
+              "title": "立体声宽度",
+              "min": 0,
+              "max": 2,
+              "default": 1,
+              "unit": "×",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "gainDb": {
+              "type": "number",
+              "title": "增益",
+              "min": -60,
+              "max": 24,
+              "unit": "dB",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "thresholdDb": {
+              "type": "number",
+              "title": "削波阈值",
+              "min": -60,
+              "max": 0,
+              "default": -3,
+              "unit": "dBFS",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.25
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "actions": {
+    "move": {
+      "title": "移动一级效果",
+      "args": {
+        "type": "object",
+        "fields": {
+          "from": {
+            "type": "local",
+            "target": "/chain",
+            "required": true,
+            "title": "移动效果"
+          },
+          "to": {
+            "type": "local",
+            "target": "/chain",
+            "required": true,
+            "title": "移至此效果原位"
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/source"
+      },
+      {
+        "kind": "list",
+        "path": "/chain"
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/effect",
+        "control": "menu"
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/bypass",
+        "control": "toggle"
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/lowDb",
+        "control": "slider",
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "eq"
+          ]
+        }
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/midDb",
+        "control": "slider",
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "eq"
+          ]
+        }
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/highDb",
+        "control": "slider",
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "eq"
+          ]
+        }
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/width",
+        "control": "slider",
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "width"
+          ]
+        }
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/gainDb",
+        "control": "slider",
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "gain"
+          ]
+        }
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/thresholdDb",
+        "control": "slider",
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "clip"
+          ]
+        }
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/processor",
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "processor"
+          ]
+        }
+      },
+      {
+        "kind": "canvas",
+        "path": "/chain/@/processor",
+        "slot": "processor",
+        "height": 190,
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "processor"
+          ]
+        }
+      },
+      {
+        "kind": "field",
+        "path": "/chain/@/side",
+        "when": {
+          "path": "/chain/@/effect",
+          "is": [
+            "processor"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "按序号调整",
+        "collapsed": true,
+        "children": [
+          {
+            "kind": "action",
+            "name": "move"
+          }
+        ]
+      }
+    ]
+  }
+}

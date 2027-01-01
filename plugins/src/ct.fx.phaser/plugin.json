@@ -1,0 +1,169 @@
+{
+  "abi": 46,
+  "name": "ct.fx.phaser",
+  "title": "移相",
+  "description": "旋涡一样扫动的音色。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "speed": {
+        "type": "number",
+        "title": "速度",
+        "min": 0.015,
+        "max": 12,
+        "default": 0.32,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "hz": {
+        "type": "number",
+        "title": "中心频率",
+        "min": 100,
+        "max": 7500,
+        "default": 850,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "depth": {
+        "type": "number",
+        "title": "深度",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "phase": {
+        "type": "number",
+        "title": "左右相位差",
+        "min": 0,
+        "max": 180,
+        "default": 90,
+        "unit": "°",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.6
+        }
+      },
+      "feedback": {
+        "type": "number",
+        "title": "反馈",
+        "min": -93,
+        "max": 93,
+        "default": 10,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.62,
+          "plus": true
+        }
+      },
+      "stages": {
+        "type": "string",
+        "title": "级数",
+        "enum": [
+          "2",
+          "4",
+          "6",
+          "8"
+        ],
+        "default": "6"
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "调制",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/speed"
+          },
+          {
+            "kind": "field",
+            "path": "/hz"
+          },
+          {
+            "kind": "field",
+            "path": "/depth"
+          },
+          {
+            "kind": "field",
+            "path": "/phase"
+          },
+          {
+            "kind": "field",
+            "path": "/feedback"
+          },
+          {
+            "kind": "field",
+            "path": "/stages"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

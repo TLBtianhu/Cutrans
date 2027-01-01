@@ -1,0 +1,26 @@
+{
+  "abi": 46,
+  "name": "prism.layers",
+  "title": "棱镜拼图",
+  "icon": "layers",
+  "requires": ["ct.layers"],
+  "link": ["ct.layers"],
+  "projection": "ct.layers",
+  "player": {"for": "ct.layers", "as": "image"},
+  "publish": {"layers": {"path": "/layers"}},
+  "schema": {"type": "object", "fields": {
+    "layers": {
+      "type": "array", "identity": true, "label": "name", "title": "图层",
+      "items": {"type": "object", "fields": {
+        "name": {"type": "string", "title": "名称", "default": "棱镜"},
+        "facet": {"type": "string", "title": "切面", "enum": ["base", "echo", "negative"],
+          "labels": {"base": "原色", "echo": "同色", "negative": "负片"}, "default": "base"}
+      }},
+      "default": [
+        {"$id":"a", "name":"原色", "facet":"base"},
+        {"$id":"b", "name":"同色", "facet":"echo"},
+        {"$id":"c", "name":"负片", "facet":"negative"}
+      ]
+    }
+  }}
+}

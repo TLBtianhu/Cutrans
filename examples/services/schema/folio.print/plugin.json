@@ -1,0 +1,32 @@
+{
+  "abi": 46,
+  "name": "folio.print",
+  "title": "印量清单",
+  "description": "按文件分别拼页，逐份向上取整，汇总备纸张数。",
+  "icon": "document",
+  "formats": {"folio.tally": {"present": "value"}},
+  "projection": "folio.tally",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "sides": {
+        "type": "string", "title": "印面",
+        "enum": ["single", "duplex"], "default": "duplex",
+        "labels": {"single": "单面", "duplex": "双面"}
+      },
+      "reserve": {"type": "integer", "title": "另备", "unit": "张", "min": 0, "max": 100, "default": 5},
+      "runs": {
+        "type": "array", "identity": true, "title": "印件", "label": "name", "maxItems": 500,
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string", "title": "名称", "default": "未命名印件"},
+            "active": {"type": "boolean", "title": "计入总量", "default": true},
+            "copies": {"type": "integer", "title": "份数", "min": 1, "max": 10000, "default": 1},
+            "pages": {"type": "integer", "title": "每份页数", "min": 1, "max": 5000, "default": 1}
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "abi": 46,
+  "name": "fault.section",
+  "title": "断层测点",
+  "formats": {"fault.height": {"present": "value"}},
+  "projection": "fault.height",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "base": {"type": "ref", "format": "fault.height", "title": "前一测点", "locate": "identity"},
+      "slip": {"type": "number", "title": "垂直位移", "min": -40, "max": 40, "unit": "m", "default": 8},
+      "memo": {"type": "string", "title": "记录", "default": ""}
+    }
+  }
+}

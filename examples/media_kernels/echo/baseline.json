@@ -1,0 +1,50 @@
+{
+  "sources": {
+    "sonar.c": "ccfc3757fbe3975c0b7d2e500aa22cd181c212c4835810b387fd8e37f8e71426",
+    "sonar.h": "02dbbb64c5e4221c7b49a1bd081d3e037f87a6ca406bf49188f7dd614b9fdcad",
+    "cli.c": "b55b0ad71c0745106304fe8f14137871a64d3164c5d5497fd6228cdad97dbcdb",
+    "baseline.py": "5430215aefbb9b92bcb8eac47000b89d0077c47e3763a0349d1839c9c0f2f465"
+  },
+  "input": [
+    12.5,
+    17,
+    8.25,
+    23,
+    343,
+    0.55
+  ],
+  "output": {
+    "rate": 48000,
+    "frames": 96000,
+    "readings": [
+      {
+        "offset": 3499,
+        "metres": 12.501635417,
+        "correlation": 0.550000003
+      },
+      {
+        "offset": 4758,
+        "metres": 16.9999375,
+        "correlation": 0.550000003
+      },
+      {
+        "offset": 2309,
+        "metres": 8.249864583,
+        "correlation": 0.550000003
+      },
+      {
+        "offset": 6437,
+        "metres": 22.998864583,
+        "correlation": 0.550000003
+      }
+    ]
+  },
+  "f32le": "362253adbf0fa5999ed604bbb9e82d4a68fcf9de67fa4c4e7e6a526d6a01c8ec",
+  "startup_plus_101_traces_ms": 11.239125,
+  "trace_median_us": 78.64,
+  "trace_cpu_us": [
+    76.48,
+    78.64,
+    80.22
+  ]
+}

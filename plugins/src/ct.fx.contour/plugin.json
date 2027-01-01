@@ -1,0 +1,652 @@
+{
+  "abi": 46,
+  "name": "ct.fx.contour",
+  "title": "四段动态均衡",
+  "description": "每段都能固定增减，也能只在过响时动作。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "hz1": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 150,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db1": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q1": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 1,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "threshold1": {
+        "type": "number",
+        "title": "阈值",
+        "min": -84,
+        "max": 0,
+        "default": -30,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.28
+        }
+      },
+      "range1": {
+        "type": "number",
+        "title": "动态幅度",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "channel1": {
+        "type": "string",
+        "title": "声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "hz2": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 450,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db2": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q2": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 1.5,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "threshold2": {
+        "type": "number",
+        "title": "阈值",
+        "min": -84,
+        "max": 0,
+        "default": -30,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.28
+        }
+      },
+      "range2": {
+        "type": "number",
+        "title": "动态幅度",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "channel2": {
+        "type": "string",
+        "title": "声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "hz3": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 2800,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db3": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q3": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 2,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "threshold3": {
+        "type": "number",
+        "title": "阈值",
+        "min": -84,
+        "max": 0,
+        "default": -30,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.28
+        }
+      },
+      "range3": {
+        "type": "number",
+        "title": "动态幅度",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "channel3": {
+        "type": "string",
+        "title": "声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "hz4": {
+        "type": "number",
+        "title": "频率",
+        "min": 20,
+        "max": 20000,
+        "default": 6800,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "db4": {
+        "type": "number",
+        "title": "增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "q4": {
+        "type": "number",
+        "title": "带宽 Q",
+        "min": 0.15,
+        "max": 30,
+        "default": 2,
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "threshold4": {
+        "type": "number",
+        "title": "阈值",
+        "min": -84,
+        "max": 0,
+        "default": -30,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.28
+        }
+      },
+      "range4": {
+        "type": "number",
+        "title": "动态幅度",
+        "min": -18,
+        "max": 18,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "channel4": {
+        "type": "string",
+        "title": "声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "attack": {
+        "type": "number",
+        "title": "启动",
+        "min": 0.05,
+        "max": 200,
+        "default": 8,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "release": {
+        "type": "number",
+        "title": "恢复",
+        "min": 4,
+        "max": 2400,
+        "default": 110,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "ratio": {
+        "type": "number",
+        "title": "压缩比",
+        "min": 1,
+        "max": 40,
+        "default": 3,
+        "unit": ":1",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "knee": {
+        "type": "number",
+        "title": "拐点宽度",
+        "min": 0,
+        "max": 18,
+        "default": 6,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.06
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Difference",
+          "Key 1",
+          "Key 2",
+          "Key 3",
+          "Key 4"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Difference": "被去掉的",
+          "Key 1": "第 1 段检测",
+          "Key 2": "第 2 段检测",
+          "Key 3": "第 3 段检测",
+          "Key 4": "第 4 段检测"
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 190
+      },
+      {
+        "kind": "group",
+        "title": "第 1 段",
+        "collapsed": false,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz1"
+              },
+              {
+                "kind": "field",
+                "path": "/db1"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/threshold1"
+              },
+              {
+                "kind": "field",
+                "path": "/range1"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q1"
+          },
+          {
+            "kind": "field",
+            "path": "/channel1"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "第 2 段",
+        "collapsed": false,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz2"
+              },
+              {
+                "kind": "field",
+                "path": "/db2"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/threshold2"
+              },
+              {
+                "kind": "field",
+                "path": "/range2"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q2"
+          },
+          {
+            "kind": "field",
+            "path": "/channel2"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "第 3 段",
+        "collapsed": true,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz3"
+              },
+              {
+                "kind": "field",
+                "path": "/db3"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/threshold3"
+              },
+              {
+                "kind": "field",
+                "path": "/range3"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q3"
+          },
+          {
+            "kind": "field",
+            "path": "/channel3"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "第 4 段",
+        "collapsed": true,
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/hz4"
+              },
+              {
+                "kind": "field",
+                "path": "/db4"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/threshold4"
+              },
+              {
+                "kind": "field",
+                "path": "/range4"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/q4"
+          },
+          {
+            "kind": "field",
+            "path": "/channel4"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "速度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/attack"
+          },
+          {
+            "kind": "field",
+            "path": "/release"
+          },
+          {
+            "kind": "field",
+            "path": "/ratio"
+          },
+          {
+            "kind": "field",
+            "path": "/knee"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/listen"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

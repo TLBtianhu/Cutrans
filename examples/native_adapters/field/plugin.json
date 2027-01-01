@@ -1,0 +1,18 @@
+{
+  "abi": 46,
+  "name": "field.currents",
+  "title": "涡流画布",
+  "icon": "motion",
+  "description": "沿流线绘制噪声纹理，三个涡心每八秒绕行一周。",
+  "requires": ["ct.media"],
+  "projection": "ct.video",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "phase": {"title":"起始相位","type":"number","min":0,"max":1,"default":0,"unit":"圈","display":{"decimals":3,"sensitivity":0.001}},
+      "twist": {"title":"旋涡强度","type":"number","min":-4,"max":4,"default":1,"description":"负值让涡流反转。"},
+      "length": {"title":"每侧采样数","type":"integer","min":1,"max":96,"default":12,"description":"数值越大，纹理越长，计算也越慢。"},
+      "seed": {"title":"噪声种子","type":"integer","min":0,"max":4294967295,"default":7028}
+    }
+  }
+}

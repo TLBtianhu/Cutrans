@@ -1,0 +1,209 @@
+{
+  "abi": 46,
+  "name": "ct.fx.motion",
+  "title": "自动声像与颤音",
+  "description": "声音左右摆动、忽大忽小或旋转，可跟节拍。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "speed": {
+        "type": "number",
+        "title": "速度",
+        "min": 0.015,
+        "max": 12,
+        "default": 0.32,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.02
+        }
+      },
+      "sync": {
+        "type": "string",
+        "title": "节拍同步",
+        "enum": [
+          "Free",
+          "1/32",
+          "1/16T",
+          "1/16",
+          "1/8T",
+          "1/8",
+          "1/8 D",
+          "1/4",
+          "1/4 D",
+          "1/2",
+          "1 bar"
+        ],
+        "default": "Free",
+        "labels": {
+          "Free": "自由",
+          "1 bar": "一小节",
+          "1/16T": "1/16 三连音",
+          "1/8T": "1/8 三连音",
+          "1/8 D": "1/8 附点",
+          "1/4 D": "1/4 附点"
+        }
+      },
+      "depth": {
+        "type": "number",
+        "title": "深度",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "mode": {
+        "type": "string",
+        "title": "动什么",
+        "enum": [
+          "Pan",
+          "Tremolo",
+          "Rotate"
+        ],
+        "default": "Pan",
+        "labels": {
+          "Pan": "左右摆动",
+          "Tremolo": "音量颤动",
+          "Rotate": "旋转"
+        }
+      },
+      "wave": {
+        "type": "string",
+        "title": "波形",
+        "enum": [
+          "Sine",
+          "Triangle",
+          "Pulse"
+        ],
+        "default": "Sine",
+        "labels": {
+          "Sine": "正弦",
+          "Triangle": "三角",
+          "Pulse": "方波"
+        }
+      },
+      "phase": {
+        "type": "number",
+        "title": "起始相位",
+        "min": 0,
+        "max": 100,
+        "default": 0,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "bpm": {
+        "type": "number",
+        "title": "速度",
+        "min": 20,
+        "max": 400,
+        "default": 120,
+        "unit": "BPM",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.5
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "运动",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/mode"
+          },
+          {
+            "kind": "field",
+            "path": "/wave"
+          },
+          {
+            "kind": "field",
+            "path": "/speed",
+            "when": {
+              "path": "/sync",
+              "is": [
+                "Free"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/sync"
+          },
+          {
+            "kind": "field",
+            "path": "/bpm",
+            "when": {
+              "path": "/sync",
+              "is": [
+                "1/32",
+                "1/16T",
+                "1/16",
+                "1/8T",
+                "1/8",
+                "1/8 D",
+                "1/4",
+                "1/4 D",
+                "1/2",
+                "1 bar"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/depth"
+          },
+          {
+            "kind": "field",
+            "path": "/phase"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

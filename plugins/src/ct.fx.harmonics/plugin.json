@@ -1,0 +1,155 @@
+{
+  "abi": 46,
+  "name": "ct.fx.harmonics",
+  "title": "谐波激励",
+  "description": "补一层谐波，让声音更亮或低频更清楚。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "band": {
+        "type": "string",
+        "title": "来源频段",
+        "enum": [
+          "High",
+          "Low"
+        ],
+        "default": "High",
+        "labels": {
+          "High": "高频",
+          "Low": "低频"
+        }
+      },
+      "hz": {
+        "type": "number",
+        "title": "分界频率",
+        "min": 45,
+        "max": 16000,
+        "default": 4500,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "drive": {
+        "type": "number",
+        "title": "推入",
+        "min": -6,
+        "max": 30,
+        "default": 5,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        }
+      },
+      "amount": {
+        "type": "number",
+        "title": "强度",
+        "min": 0,
+        "max": 100,
+        "default": 18,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "even": {
+        "type": "number",
+        "title": "偶次谐波",
+        "min": 0,
+        "max": 100,
+        "default": 28,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "solo": {
+        "type": "string",
+        "title": "单听",
+        "enum": [
+          "Off",
+          "Harmonics"
+        ],
+        "default": "Off",
+        "labels": {
+          "Off": "关",
+          "Harmonics": "只听谐波"
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "激励",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/band"
+          },
+          {
+            "kind": "field",
+            "path": "/hz"
+          },
+          {
+            "kind": "field",
+            "path": "/drive"
+          },
+          {
+            "kind": "field",
+            "path": "/amount"
+          },
+          {
+            "kind": "field",
+            "path": "/even"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/solo"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

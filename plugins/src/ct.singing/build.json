@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "voice": "../../shared/singing/Singing.zig",
+    "hearing": "../../shared/listen/Listen.zig"
+  }
+}

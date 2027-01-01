@@ -1,0 +1,8 @@
+{
+  "abi": 46,
+  "name": "tide.desk",
+  "title": "一页渡口",
+  "services": ["gui"],
+  "uses": ["canvas"],
+  "requires": ["tide.paper"]
+}

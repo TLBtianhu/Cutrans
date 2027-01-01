@@ -1,0 +1,6 @@
+{
+  "abi": 46,
+  "name": "field.codebook",
+  "title": "观测码表格式",
+  "formats": {"field.byteCodes": {}}
+}

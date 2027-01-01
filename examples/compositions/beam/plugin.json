@@ -1,0 +1,95 @@
+{
+  "abi": 46,
+  "name": "gallery.beam",
+  "title": "展厅调光台",
+  "formats": {"gallery.spot": {"present": "value"}},
+  "projection": "gallery.spot",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "zones": {
+        "type": "array", "title": "展厅", "identity": true, "label": "name",
+        "default": [
+          {"$id": "north", "name": "北厅", "stands": [
+            {"$id": "front", "name": "近景", "lamps": [
+              {"$id": "key", "name": "主灯", "level": 20}, {"$id": "fill", "name": "补灯", "level": 46}
+            ]},
+            {"$id": "back", "name": "远景", "lamps": [
+              {"$id": "key", "name": "主灯", "level": 40}, {"$id": "fill", "name": "补灯", "level": 16}
+            ]}
+          ]},
+          {"$id": "south", "name": "南厅", "stands": [
+            {"$id": "front", "name": "近景", "lamps": [
+              {"$id": "key", "name": "主灯", "level": 80}, {"$id": "fill", "name": "补灯", "level": 35}
+            ]},
+            {"$id": "back", "name": "远景", "lamps": [
+              {"$id": "key", "name": "主灯", "level": 70}, {"$id": "fill", "name": "补灯", "level": 10}
+            ]}
+          ]}
+        ],
+        "items": {"type": "object", "fields": {
+          "name": {"type": "string", "title": "厅名", "default": "新展厅"},
+          "stands": {
+            "type": "array", "title": "灯架", "identity": true, "label": "name",
+            "items": {"type": "object", "fields": {
+              "name": {"type": "string", "title": "位置", "default": "新灯架"},
+              "lamps": {
+                "type": "array", "title": "灯具", "identity": true, "label": "name",
+                "items": {"type": "object", "fields": {
+                  "name": {"type": "string", "title": "灯名", "default": "新灯具"},
+                  "level": {"type": "integer", "title": "亮度", "min": 0, "max": 100, "default": 50, "unit": "%"},
+                  "lit": {"type": "boolean", "title": "点亮", "default": true}
+                }}
+              }
+            }}
+          }
+        }}
+      },
+      "cue": {
+        "type": "object", "title": "输出灯位",
+        "fields": {
+          "zone": {"type": "local", "title": "输出展厅", "target": "/zones", "default": "north"},
+          "stand": {"type": "local", "title": "输出灯架", "target": "/zones/{zone}/stands", "default": "front"},
+          "lamp": {"type": "local", "title": "输出灯具", "target": "/zones/{zone}/stands/{stand}/lamps", "default": "key"}
+        }
+      }
+    }
+  },
+  "editors": {
+    "meter": {
+      "target": "gallery.beam", "title": "灯位监看", "as": "image", "pointer": true,
+      "schema": {"type": "object", "fields": {
+        "locked": {"type": "boolean", "title": "固定监看灯位", "default": false},
+        "zone": {"type": "local", "title": "监看展厅", "target": "/zones"},
+        "stand": {"type": "local", "title": "监看灯架", "target": "/zones/{zone}/stands"},
+        "lamp": {"type": "local", "title": "监看灯具", "target": "/zones/{zone}/stands/{stand}/lamps"},
+        "ticks": {"type": "boolean", "title": "显示刻度", "default": true}
+      }}
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {"kind": "group", "title": "监看调光 · 沿用输出或在视图中指定灯位", "children": [
+        {"kind": "canvas", "editor": "gallery.beam/meter", "height": 88},
+        {"kind": "row", "children": [
+          {"kind": "field", "path": "/cue/zone", "control": "menu"},
+          {"kind": "field", "path": "/cue/stand", "control": "menu"},
+          {"kind": "field", "path": "/cue/lamp", "control": "menu"}
+        ]}
+      ]},
+      {"kind": "group", "title": "灯具设置", "children": [
+        {"kind": "row", "children": [
+          {"kind": "list", "path": "/zones"},
+          {"kind": "list", "path": "/zones/@/stands"},
+          {"kind": "list", "path": "/zones/@/stands/@/lamps"}
+        ]},
+        {"kind": "row", "children": [
+          {"kind": "field", "path": "/zones/@/stands/@/lamps/@/name", "control": "text"},
+          {"kind": "field", "path": "/zones/@/stands/@/lamps/@/lit", "control": "toggle"}
+        ]},
+        {"kind": "field", "path": "/zones/@/stands/@/lamps/@/level", "control": "slider"}
+      ]}
+    ]
+  }
+}

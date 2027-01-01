@@ -1,0 +1,53 @@
+{
+  "abi": 46,
+  "name": "field.echo",
+  "title": "回声测距台",
+  "description": "在 16 × 8 米的平面内移动声源和一对拾音器。每秒发一次测试脉冲，比较左右声道的直达声与墙面回声。",
+  "icon": "sound",
+  "requires": ["ct.media"],
+  "projection": "ct.av",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "sourceX":{"type":"number","title":"声源横坐标","unit":"m","min":0,"max":16,"default":4},
+      "sourceY":{"type":"number","title":"声源离墙","unit":"m","min":0.25,"max":8,"default":4},
+      "pairX":{"type":"number","title":"中心横坐标","unit":"m","min":1,"max":15,"default":11},
+      "pairY":{"type":"number","title":"中心离墙","unit":"m","min":0.25,"max":8,"default":6},
+      "reflection":{"type":"number","title":"墙面反射系数","min":0,"max":1,"default":0.65,"description":"反射脉冲的振幅比例。设为零可单独查看直达声。"}
+    }
+  },
+  "editors": {
+    "lab": {
+      "target": "field.echo",
+      "title": "声路与到达时间",
+      "as": "image", "pointer": true, "primary": true,
+      "schema": {
+        "type":"object",
+        "fields":{
+          "tool":{"type":"string","title":"移动","enum":["source","pair"],"labels":{"source":"声源","pair":"拾音对"},"default":"source"},
+          "grid":{"type":"boolean","title":"米格","default":true}
+        }
+      },
+      "tools": ["tool","grid"]
+    }
+  },
+  "ui": {
+    "kind":"column",
+    "children":[
+      {"kind":"canvas","editor":"field.echo/lab","height":260},
+      {"kind":"group","title":"拖动声源 · 绿线直达，橙线反射","children":[
+        {"kind":"row","children":[
+          {"kind":"field","path":"/sourceX","control":"number"},
+          {"kind":"field","path":"/sourceY","control":"number"}
+        ]}
+      ]},
+      {"kind":"group","title":"左右拾音器 · 间距 2 m","children":[
+        {"kind":"row","children":[
+          {"kind":"field","path":"/pairX","control":"number"},
+          {"kind":"field","path":"/pairY","control":"number"}
+        ]}
+      ]},
+      {"kind":"field","path":"/reflection","control":"slider"}
+    ]
+  }
+}

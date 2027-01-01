@@ -1,0 +1,13 @@
+{
+  "abi": 46, "name": "lab.impulse", "title": "脉冲响应", "icon": "sound",
+  "description": "48 kHz 测试信号的单边幅度谱。调整一处共振，另外两处固定。",
+  "formats": {"lab.decibels": {"present": "value"}},
+  "projection": "lab.decibels",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "frequency": {"type": "number", "title": "共振频率", "min": 20, "max": 20000, "default": 984.375, "unit": "Hz", "display": {"scale": "log", "decimals": 2}},
+      "level": {"type": "number", "title": "激励幅度", "min": -84, "max": 0, "default": -12, "unit": "dB", "display": {"decimals": 1}}
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "abi": 46,
+  "name": "pigment.tiles",
+  "title": "釉色试样",
+  "requires": ["pigment.atlas"],
+  "editors": {
+    "swatches": {
+      "target": "pigment.atlas", "title": "试样色卡", "as": "image", "pointer": true,
+      "schema": {"type": "object", "fields": {}},
+      "bindings": {"sector": {"type": "pigment.atlas/arc", "instance": "detail"}}
+    }
+  }
+}

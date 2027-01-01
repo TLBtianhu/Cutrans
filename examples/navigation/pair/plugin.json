@@ -1,0 +1,37 @@
+{
+  "abi": 46,
+  "name": "pair.ink",
+  "title": "双色校样",
+  "formats": { "pair.color": { "present": "value" } },
+  "projection": "pair.color",
+  "schema": {"type":"object", "fields":{
+    "ink":{"type":"integer","title":"印色 RGB","min":0,"max":16777215,"default":1985645}
+  }},
+  "viewTypes": {
+    "probe": {"type":"object","title":"取色针","fields":{
+      "x":{"type":"number","title":"水平位置","min":0,"max":1,"default":0.5},
+      "y":{"type":"number","title":"垂直位置","min":0,"max":1,"default":0.5}
+    }},
+    "sample": {"type":"object","title":"试色","fields":{
+      "rgb":{"type":"integer","title":"候选 RGB","min":0,"max":16777215,"default":16777215}
+    }}
+  },
+  "editors": {
+    "wash": {
+      "title":"渐变取色","as":"image","target":"pair.ink","primary":true,"pointer":true,
+      "schema":{"type":"object","fields":{}},
+      "bindings":{
+        "pin":{"type":"pair.ink/probe","instance":"needle"},
+        "paint":{"type":"pair.ink/sample","instance":"trial"}
+      }
+    },
+    "chips": {
+      "title":"色票取色","as":"image","target":"pair.ink","pointer":true,
+      "schema":{"type":"object","fields":{}},
+      "bindings":{
+        "pin":{"type":"pair.ink/probe","instance":"needle"},
+        "paint":{"type":"pair.ink/sample","instance":"trial"}
+      }
+    }
+  }
+}

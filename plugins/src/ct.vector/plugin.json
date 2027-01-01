@@ -1,0 +1,909 @@
+{
+  "abi": 46,
+  "name": "ct.vector",
+  "title": "矢量动效",
+  "description": "绘制矩形、椭圆与贝塞尔路径。画布 640 × 360，等比居中。",
+  "icon": "shape",
+  "requires": [
+    "ct.media",
+    "ct.curve"
+  ],
+  "link": [
+    "ct.curve"
+  ],
+  "projection": "ct.video",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "loop": {
+        "type": "number",
+        "min": 0,
+        "max": 86400,
+        "default": 4,
+        "title": "循环周期",
+        "description": "填 0 关闭循环。",
+        "unit": "s",
+        "display": {
+          "decimals": 3,
+          "sensitivity": 0.01
+        }
+      },
+      "parts": {
+        "type": "array",
+        "identity": true,
+        "label": "name",
+        "maxItems": 256,
+        "title": "部件 · 从下往上",
+        "default": [
+          {
+            "name": "远轨",
+            "kind": "ellipse",
+            "x": 320,
+            "y": 180,
+            "w": 462,
+            "h": 123,
+            "angle": -17,
+            "fill": "#00000000",
+            "stroke": "#EE7456",
+            "line": 3
+          },
+          {
+            "name": "靛蓝天幕",
+            "kind": "ellipse",
+            "x": 320,
+            "y": 180,
+            "w": 290,
+            "h": 290,
+            "fill": "#132644",
+            "stroke": "#0C1B34",
+            "line": 6
+          },
+          {
+            "name": "青金晨光",
+            "kind": "path",
+            "fill": "#1E4260",
+            "d": "M 179 174 C 183 75 287 8 380 53 C 242 34 196 149 195 208 Q 193 239 218 275 Q 177 235 179 174 Z M 255 305 C 348 331 438 262 460 196 C 450 294 342 353 255 305 Z"
+          },
+          {
+            "name": "星屑",
+            "kind": "path",
+            "fill": "#FFE7AC",
+            "d": "M 244 102 L 247 95 L 250 102 L 247 108 Z M 307 112 L 309 108 L 311 112 L 309 116 Z M 431 171 L 434 164 L 437 171 L 434 178 Z M 330 265 L 333 258 L 336 265 L 333 272 Z M 249 182 L 251 178 L 253 182 L 251 186 Z M 359 289 L 361 285 L 363 289 L 361 293 Z M 342 64 L 344 60 L 346 64 L 344 68 Z M 397 246 L 399 243 L 401 246 L 399 249 Z M 270 144 L 272 141 L 274 144 L 272 147 Z M 294 291 L 296 288 L 298 291 L 296 294 Z M 222 217 L 224 213 L 226 217 L 224 221 Z"
+          },
+          {
+            "name": "近轨",
+            "kind": "path",
+            "x": 320,
+            "y": 180,
+            "angle": -17,
+            "fill": "#00000000",
+            "stroke": "#F19A68",
+            "line": 3,
+            "d": "M -231 0 C -231 82 231 82 231 0"
+          },
+          {
+            "$id": "peach",
+            "name": "蜜桃星",
+            "kind": "ellipse",
+            "x": 208,
+            "y": 131,
+            "w": 43,
+            "h": 43,
+            "fill": "#F57759",
+            "stroke": "#10223C",
+            "line": 3,
+            "keys": [
+              {
+                "t": 0,
+                "ease": "smooth"
+              },
+              {
+                "t": 2,
+                "dy": -12,
+                "dx": 7,
+                "angle": -13,
+                "ease": "smooth"
+              },
+              {
+                "t": 4
+              }
+            ]
+          },
+          {
+            "name": "蜜桃星环",
+            "kind": "path",
+            "parent": "peach",
+            "angle": -18,
+            "fill": "#FFDB8B",
+            "d": "M -21 -4 C -56 1 -39 11 0 11 C 39 11 56 1 21 -4 L 21 -2 C 45 2 24 5 0 5 C -24 5 -45 2 -21 -2 Z M -15 -6 Q -11 -17 2 -16 Q -8 -14 -15 -6 Z"
+          },
+          {
+            "name": "北极星",
+            "kind": "path",
+            "x": 282,
+            "y": 74,
+            "fill": "#FFD275",
+            "d": "M 0 -23 Q 2 -2 15 0 Q 2 2 0 23 Q -2 2 -15 0 Q -2 -2 0 -23 Z",
+            "keys": [
+              {
+                "t": 0,
+                "sx": 0.65,
+                "sy": 0.65,
+                "ease": "smooth"
+              },
+              {
+                "t": 2,
+                "sx": 1.25,
+                "sy": 1.25,
+                "angle": 15,
+                "ease": "smooth"
+              },
+              {
+                "t": 4,
+                "sx": 0.65,
+                "sy": 0.65
+              }
+            ]
+          },
+          {
+            "name": "南十字",
+            "kind": "path",
+            "x": 415,
+            "y": 222,
+            "fill": "#7FE0D8",
+            "d": "M 0 -24 Q 3 -3 18 0 Q 3 3 0 24 Q -3 3 -18 0 Q -3 -3 0 -24 Z M 28 13 L 30 19 L 35 21 L 30 23 L 28 29 L 26 23 L 21 21 L 26 19 Z",
+            "keys": [
+              {
+                "t": 0,
+                "ease": "smooth"
+              },
+              {
+                "t": 2,
+                "sx": 0.54,
+                "sy": 0.54,
+                "angle": -22,
+                "ease": "smooth"
+              },
+              {
+                "t": 4
+              }
+            ]
+          },
+          {
+            "name": "离子尾迹",
+            "kind": "path",
+            "x": 198,
+            "y": 271,
+            "angle": -36,
+            "fill": "#5CD0CC",
+            "d": "M -91 -33 L 11 -36 L 11 -31 Z M -65 -45 L -23 -48 L -23 -44 Z M -40 29 L 39 26 L 39 30 Z M 9 42 L 56 40 L 56 43 Z",
+            "keys": [
+              {
+                "t": 0,
+                "ease": "smooth"
+              },
+              {
+                "t": 2,
+                "dx": -28,
+                "dy": 20,
+                "opacity": 0.48,
+                "ease": "smooth"
+              },
+              {
+                "t": 4
+              }
+            ]
+          },
+          {
+            "$id": "ship",
+            "name": "星港号",
+            "kind": "group",
+            "x": 338,
+            "y": 164,
+            "angle": -36,
+            "keys": [
+              {
+                "t": 0,
+                "dx": -8,
+                "dy": 6,
+                "angle": -2,
+                "ease": "smooth"
+              },
+              {
+                "t": 1,
+                "dx": 5,
+                "dy": -8,
+                "angle": -5,
+                "ease": "smooth"
+              },
+              {
+                "t": 2,
+                "dx": 16,
+                "dy": -6,
+                "angle": 3,
+                "ease": "smooth"
+              },
+              {
+                "t": 3,
+                "dx": 4,
+                "dy": 7,
+                "angle": 2,
+                "ease": "smooth"
+              },
+              {
+                "t": 4,
+                "dx": -8,
+                "dy": 6,
+                "angle": -2
+              }
+            ]
+          },
+          {
+            "$id": "flame",
+            "name": "珊瑚尾焰",
+            "kind": "path",
+            "parent": "ship",
+            "x": -75,
+            "fill": "#FC5C43",
+            "d": "M 5 -12 Q -14 -24 -58 -16 L -44 -11 Q -72 -10 -109 0 Q -72 10 -44 11 L -58 16 Q -14 24 5 12 Z",
+            "keys": [
+              {
+                "t": 0,
+                "sx": 0.77
+              },
+              {
+                "t": 0.5,
+                "sx": 1.16,
+                "sy": 0.9
+              },
+              {
+                "t": 1,
+                "sx": 0.91,
+                "sy": 1.19
+              },
+              {
+                "t": 1.5,
+                "sx": 1.23,
+                "sy": 0.94
+              },
+              {
+                "t": 2,
+                "sx": 0.8
+              },
+              {
+                "t": 2.5,
+                "sx": 1.18,
+                "sy": 0.82
+              },
+              {
+                "t": 3,
+                "sx": 0.9,
+                "sy": 1.14
+              },
+              {
+                "t": 3.5,
+                "sx": 1.11,
+                "sy": 0.93
+              },
+              {
+                "t": 4,
+                "sx": 0.77
+              }
+            ]
+          },
+          {
+            "name": "金焰",
+            "kind": "path",
+            "parent": "flame",
+            "fill": "#FFBD49",
+            "d": "M 5 -9 Q -12 -16 -37 -11 L -29 -7 L -84 0 L -29 7 L -37 11 Q -12 16 5 9 Z"
+          },
+          {
+            "name": "白炽焰芯",
+            "kind": "path",
+            "parent": "flame",
+            "fill": "#FFF9CA",
+            "d": "M 3 -6 Q -11 -9 -48 0 Q -11 9 3 6 Z"
+          },
+          {
+            "name": "双尾翼",
+            "kind": "path",
+            "parent": "ship",
+            "fill": "#EB493B",
+            "stroke": "#0A1A33",
+            "line": 4,
+            "d": "M -7 -26 Q -41 -72 -97 -60 Q -69 -44 -61 -15 Z M -7 26 Q -41 72 -97 60 Q -69 44 -61 15 Z"
+          },
+          {
+            "name": "喷管",
+            "kind": "path",
+            "parent": "ship",
+            "fill": "#6CBCC1",
+            "stroke": "#0A1A33",
+            "line": 4,
+            "d": "M -60 -16 L -81 -22 L -81 22 L -60 16 Z"
+          },
+          {
+            "name": "象牙机身",
+            "kind": "path",
+            "parent": "ship",
+            "fill": "#FFF1CC",
+            "stroke": "#0A1A33",
+            "line": 5,
+            "d": "M -67 -19 C -12 -44 57 -40 112 0 C 57 40 -12 44 -67 19 Z"
+          },
+          {
+            "name": "腹部阴影",
+            "kind": "path",
+            "parent": "ship",
+            "fill": "#EEBD84",
+            "d": "M -64 6 Q 22 36 104 0 C 57 37 -12 41 -64 17 Z"
+          },
+          {
+            "name": "红色整流罩",
+            "kind": "path",
+            "parent": "ship",
+            "fill": "#FD6149",
+            "stroke": "#0A1A33",
+            "line": 4,
+            "d": "M 62 -25 Q 86 -19 112 0 Q 86 19 62 25 Q 52 0 62 -25 Z"
+          },
+          {
+            "name": "环形舱带",
+            "kind": "path",
+            "parent": "ship",
+            "fill": "#F45A41",
+            "d": "M -56 -21 L -47 -24 L -47 24 L -56 21 Z M -41 -26 L -38 -27 L -38 27 L -41 26 Z"
+          },
+          {
+            "$id": "window",
+            "name": "舷窗",
+            "kind": "ellipse",
+            "parent": "ship",
+            "x": 18,
+            "y": -2,
+            "w": 40,
+            "h": 40,
+            "fill": "#157893",
+            "stroke": "#0D2340",
+            "line": 6
+          },
+          {
+            "name": "舷窗反光",
+            "kind": "path",
+            "parent": "window",
+            "fill": "#81E6E3",
+            "d": "M -15 4 C -19 -9 -6 -20 6 -15 Z M -11 10 L 11 -11 L 14 -7 L -7 13 Z"
+          },
+          {
+            "name": "平衡翼",
+            "kind": "path",
+            "parent": "ship",
+            "fill": "#FD644A",
+            "stroke": "#0A1A33",
+            "line": 3.5,
+            "d": "M -97 0 Q -14 -21 -14 0 Q -14 21 -97 0 Z"
+          },
+          {
+            "name": "机身高光",
+            "kind": "path",
+            "parent": "ship",
+            "fill": "#FFFEF1",
+            "d": "M -33 -23 Q -10 -31 17 -29 Q -11 -26 -32 -19 Z M 67 -19 Q 84 -14 97 -6 L 66 -14 Z M -79 -1 Q -53 -8 -27 -5 L -26 -3 Z M -85 -58 Q -62 -60 -43 -49 Q -65 -55 -80 -54 Z"
+          }
+        ],
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {
+              "type": "string",
+              "title": "部件名",
+              "description": "可留空，也可与其他部件同名。"
+            },
+            "parent": {
+              "type": "local",
+              "target": "/parts",
+              "title": "上级部件",
+              "description": "上级须排在本部件之前。"
+            },
+            "kind": {
+              "type": "string",
+              "title": "图形",
+              "enum": [
+                "rect",
+                "ellipse",
+                "path",
+                "group"
+              ],
+              "labels": {
+                "rect": "矩形",
+                "ellipse": "椭圆",
+                "path": "路径",
+                "group": "组"
+              },
+              "default": "rect"
+            },
+            "x": {
+              "type": "number",
+              "min": -32768,
+              "max": 32768,
+              "title": "中心 X",
+              "unit": "px",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.5
+              }
+            },
+            "y": {
+              "type": "number",
+              "min": -32768,
+              "max": 32768,
+              "title": "中心 Y",
+              "unit": "px",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.5
+              }
+            },
+            "w": {
+              "type": "number",
+              "min": 0,
+              "max": 32768,
+              "default": 64,
+              "title": "宽度",
+              "unit": "px",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.5
+              }
+            },
+            "h": {
+              "type": "number",
+              "min": 0,
+              "max": 32768,
+              "default": 64,
+              "title": "高度",
+              "unit": "px",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.5
+              }
+            },
+            "radius": {
+              "type": "number",
+              "min": 0,
+              "max": 16384,
+              "title": "矩形圆角",
+              "unit": "px",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.5
+              }
+            },
+            "d": {
+              "type": "string",
+              "title": "路径",
+              "default": "M 0 -32 L 32 32 L -32 32 Z",
+              "description": "SVG 写法，支持 M L Q C Z，坐标以部件中心为原点。"
+            },
+            "fill": {
+              "type": "string",
+              "title": "填色",
+              "description": "#RRGGBB 或 #RRGGBBAA",
+              "default": "#FF6860",
+              "display": {
+                "style": "color"
+              }
+            },
+            "stroke": {
+              "type": "string",
+              "title": "描边颜色",
+              "default": "#00000000",
+              "display": {
+                "style": "color"
+              }
+            },
+            "line": {
+              "type": "number",
+              "min": 0,
+              "max": 1024,
+              "default": 1,
+              "title": "描边宽度",
+              "unit": "px",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.5
+              }
+            },
+            "angle": {
+              "type": "number",
+              "min": -36000,
+              "max": 36000,
+              "title": "旋转",
+              "unit": "°",
+              "display": {
+                "decimals": 1,
+                "plus": true,
+                "sensitivity": 0.25
+              }
+            },
+            "sx": {
+              "type": "number",
+              "min": -100,
+              "max": 100,
+              "default": 1,
+              "title": "横向倍率",
+              "unit": "×",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "sy": {
+              "type": "number",
+              "min": -100,
+              "max": 100,
+              "default": 1,
+              "title": "纵向倍率",
+              "unit": "×",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "opacity": {
+              "type": "number",
+              "min": 0,
+              "max": 1,
+              "default": 1,
+              "title": "不透明度",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.005
+              }
+            },
+            "keys": {
+              "type": "array",
+              "identity": true,
+              "title": "关键帧 · 时间递增",
+              "maxItems": 1024,
+              "items": {
+                "type": "object",
+                "fields": {
+                  "t": {
+                    "type": "number",
+                    "min": 0,
+                    "max": 86400,
+                    "title": "时间",
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "dx": {
+                    "type": "number",
+                    "min": -32768,
+                    "max": 32768,
+                    "title": "横移",
+                    "unit": "px",
+                    "display": {
+                      "decimals": 1,
+                      "sensitivity": 0.5
+                    }
+                  },
+                  "dy": {
+                    "type": "number",
+                    "min": -32768,
+                    "max": 32768,
+                    "title": "纵移",
+                    "unit": "px",
+                    "display": {
+                      "decimals": 1,
+                      "sensitivity": 0.5
+                    }
+                  },
+                  "angle": {
+                    "type": "number",
+                    "min": -36000,
+                    "max": 36000,
+                    "title": "附加旋转",
+                    "unit": "°",
+                    "display": {
+                      "decimals": 1,
+                      "plus": true,
+                      "sensitivity": 0.25
+                    }
+                  },
+                  "sx": {
+                    "type": "number",
+                    "min": -100,
+                    "max": 100,
+                    "default": 1,
+                    "title": "横向倍率",
+                    "unit": "×",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "sy": {
+                    "type": "number",
+                    "min": -100,
+                    "max": 100,
+                    "default": 1,
+                    "title": "纵向倍率",
+                    "unit": "×",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "min": 0,
+                    "max": 1,
+                    "default": 1,
+                    "title": "不透明度倍率",
+                    "unit": "×",
+                    "display": {
+                      "decimals": 2,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "ease": {
+                    "type": "string",
+                    "enum": [
+                      "hold",
+                      "linear",
+                      "in",
+                      "out",
+                      "smooth"
+                    ],
+                    "labels": {
+                      "hold": "保持",
+                      "linear": "匀速",
+                      "in": "缓入",
+                      "out": "缓出",
+                      "smooth": "平滑"
+                    },
+                    "default": "smooth",
+                    "title": "插值方式"
+                  }
+                }
+              },
+              "summary": [
+                "t",
+                "dx",
+                "dy"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "actions": {
+    "key": {
+      "title": "在观察时间插入关键帧",
+      "description": "记录当前的插值姿态。已有同一时刻的关键帧时保留原值。",
+      "args": {
+        "type": "object",
+        "fields": {
+          "part": {
+            "type": "local",
+            "target": "/parts",
+            "required": true,
+            "title": "部件"
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 200
+      },
+      {
+        "kind": "field",
+        "path": "/loop"
+      },
+      {
+        "kind": "list",
+        "path": "/parts"
+      },
+      {
+        "kind": "group",
+        "title": "部件属性",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/parts/@/name"
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/parent"
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/kind",
+            "control": "menu"
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/fill",
+            "when": {
+              "path": "/parts/@/kind",
+              "is": [
+                "rect",
+                "ellipse",
+                "path"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/opacity",
+            "control": "slider"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "基础位置与尺寸",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/parts/@/x"
+              },
+              {
+                "kind": "field",
+                "path": "/parts/@/y"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/parts/@/w"
+              },
+              {
+                "kind": "field",
+                "path": "/parts/@/h"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/angle"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/parts/@/sx"
+              },
+              {
+                "kind": "field",
+                "path": "/parts/@/sy"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "轮廓与描边",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/parts/@/radius",
+            "when": {
+              "path": "/parts/@/kind",
+              "is": [
+                "rect"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/d",
+            "when": {
+              "path": "/parts/@/kind",
+              "is": [
+                "path"
+              ]
+            }
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/stroke"
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/line"
+          }
+        ],
+        "collapsed": true,
+        "when": {
+          "path": "/parts/@/kind",
+          "is": [
+            "rect",
+            "ellipse",
+            "path"
+          ]
+        }
+      },
+      {
+        "kind": "group",
+        "title": "关键帧偏移",
+        "children": [
+          {
+            "kind": "action",
+            "name": "key"
+          },
+          {
+            "kind": "list",
+            "path": "/parts/@/keys"
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/keys/@/t"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/parts/@/keys/@/dx"
+              },
+              {
+                "kind": "field",
+                "path": "/parts/@/keys/@/dy"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/keys/@/angle"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/parts/@/keys/@/sx"
+              },
+              {
+                "kind": "field",
+                "path": "/parts/@/keys/@/sy"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/keys/@/opacity",
+            "control": "slider"
+          },
+          {
+            "kind": "field",
+            "path": "/parts/@/keys/@/ease",
+            "control": "menu"
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

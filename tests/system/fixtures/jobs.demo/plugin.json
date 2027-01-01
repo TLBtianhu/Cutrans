@@ -1,0 +1,47 @@
+{
+  "abi": 46,
+  "name": "demo.jobs",
+  "title": "刻度校样",
+  "formats": {
+    "demo.proof": {"present":"value","request":{"type":"object","fields":{
+      "t":{"type":"number"},
+      "width":{"type":"integer","default":640,"min":1}
+    }}}
+  },
+  "projection": "demo.proof",
+  "schema": {
+    "type":"object",
+    "fields":{
+      "seed": {"type":"integer", "min":0,"max":100,"default":5},
+      "source": {"type":"ref","format":"demo.proof"},
+      "sample": {"type":"asset"},
+      "caption": {"type":"asset"},
+      "marks": {"type":"array","identity":true,"items":{"type":"object","fields":{"n":{"type":"integer"}}}},
+      "result": {"type":"number"}
+    }
+  },
+  "actions": {
+    "malformed": {"title":"非法结果","background":true,"args":{"type":"object","fields":{}}},
+    "append": {"title":"添加标记","background":true,"args":{"type":"object","fields":{}}},
+    "inspect": {
+      "title": "取首字节",
+      "background": true,
+      "args": {"type":"object","fields":{"sample":{"type":"asset","required":true}}}
+    },
+    "bake": {
+      "title": "制作校样",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {
+          "steps":{"type":"integer","default":20,"min":1,"max":200},
+          "mode":{"type":"string","enum":["ok","fail","ignore"],"default":"ok"}
+        }
+      }
+    },
+    "reset": {
+      "title": "清空",
+      "args":{"type":"object","fields":{}}
+    }
+  }
+}

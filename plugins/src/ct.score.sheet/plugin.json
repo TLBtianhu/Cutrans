@@ -1,0 +1,273 @@
+{
+  "abi": 46,
+  "name": "ct.score.sheet",
+  "title": "钢琴卷帘",
+  "description": "按拍记录速度和音符，换算发声起止时间，支持 MIDI 导入和导出。",
+  "icon": "keys",
+  "formats": {
+    "ct.score.sheet": {
+      "request":{"type":"object","fields":{"t":{"type":"number","default":0,"unit":"s"}}},
+      "present": "value"
+    }
+  },
+  "projection": "ct.score.sheet",
+  "player": {
+    "for": "ct.score.sheet",
+    "as": "image"
+  },
+  "schema": {
+    "type": "object",
+    "fields": {
+      "bpm": {
+        "type": "number",
+        "min": 3.57627889,
+        "max": 60000000,
+        "default": 120,
+        "title": "初始速度",
+        "unit": "BPM",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.5
+        }
+      },
+      "tempos": {
+        "type": "array",
+        "identity": true,
+        "maxItems": 4096,
+        "title": "速度变化",
+        "summary": [
+          "beat",
+          "bpm"
+        ],
+        "items": {
+          "type": "object",
+          "fields": {
+            "beat": {
+              "type": "number",
+              "min": 0,
+              "max": 1000000,
+              "default": 4,
+              "title": "起点",
+              "unit": "拍",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.0625
+              }
+            },
+            "bpm": {
+              "type": "number",
+              "min": 3.57627889,
+              "max": 60000000,
+              "default": 90,
+              "title": "新速度",
+              "unit": "BPM",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.5
+              }
+            }
+          }
+        }
+      },
+      "notes": {
+        "type": "array",
+        "identity": true,
+        "maxItems": 65536,
+        "title": "音符",
+        "summary": [
+          "beat",
+          "pitch",
+          "duration"
+        ],
+        "items": {
+          "type": "object",
+          "fields": {
+            "beat": {
+              "type": "number",
+              "min": 0,
+              "max": 1000000,
+              "title": "起点",
+              "unit": "拍",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.0625
+              }
+            },
+            "duration": {
+              "type": "number",
+              "min": 1e-05,
+              "max": 1000000,
+              "default": 1,
+              "title": "时值",
+              "unit": "拍",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.0625
+              }
+            },
+            "pitch": {
+              "type": "integer",
+              "min": 0,
+              "max": 127,
+              "default": 60,
+              "title": "音高 MIDI"
+            },
+            "velocity": {
+              "type": "integer",
+              "min": 1,
+              "max": 127,
+              "default": 96,
+              "title": "力度"
+            },
+            "channel": {
+              "type": "integer",
+              "min": 1,
+              "max": 16,
+              "default": 1,
+              "title": "通道"
+            }
+          }
+        }
+      },
+      "midi": {
+        "type": "asset",
+        "title": "MIDI 快照"
+      }
+    }
+  },
+  "actions": {
+    "importMidi": {
+      "title": "用 MIDI 替换谱面",
+      "args": {
+        "type": "object",
+        "fields": {
+          "file": {
+            "type": "asset",
+            "required": true,
+            "title": "MIDI 素材"
+          }
+        }
+      }
+    },
+    "exportMidi": {
+      "title": "生成 MIDI 素材",
+      "args": {
+        "type": "object",
+        "fields": {
+          "format": {
+            "type": "integer",
+            "min": 0,
+            "max": 1,
+            "default": 1,
+            "title": "格式（0 单轨 / 1 分通道）"
+          },
+          "ppq": {
+            "type": "integer",
+            "min": 1,
+            "max": 32767,
+            "default": 960,
+            "title": "每拍刻度"
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/bpm"
+      },
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 245
+      },
+      {
+        "kind": "group",
+        "title": "音符属性",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/notes"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/beat"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/duration"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/pitch"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/channel"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/notes/@/velocity",
+            "control": "slider"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "变速点",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/tempos"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tempos/@/beat"
+              },
+              {
+                "kind": "field",
+                "path": "/tempos/@/bpm"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "MIDI 文件",
+        "children": [
+          {
+            "kind": "action",
+            "name": "importMidi"
+          },
+          {
+            "kind": "action",
+            "name": "exportMidi"
+          },
+          {
+            "kind": "field",
+            "path": "/midi"
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

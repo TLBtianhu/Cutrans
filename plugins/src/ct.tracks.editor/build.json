@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "track_audio": "../../shared/tracks/Audio.zig",
+    "graphics": "../../shared/mixer/platform/Apple.zig"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "abi": 46,
+  "name": "vistas.day",
+  "title": "工坊班额",
+  "icon": "number",
+  "description": "每天开上午、下午两班，每班最多 12 人。多天可以共用一份班额。",
+  "formats": {"vistas.capacity": {"present": "value"}},
+  "projection": "vistas.capacity",
+  "schema": {"type": "object", "fields": {
+    "am": {"type":"integer","title":"上午班","min":0,"max":12,"unit":"人","default":6},
+    "pm": {"type":"integer","title":"下午班","min":0,"max":12,"unit":"人","default":3}
+  }}
+}

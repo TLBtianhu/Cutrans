@@ -1,0 +1,24 @@
+{
+  "abi": 46,
+  "name": "ct.fx.limiter.editor",
+  "title": "限幅器编辑器",
+  "description": "在限幅器中显示输入与输出。",
+  "icon": "effect",
+  "requires": [
+    "ct.fx.limiter"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.fx.limiter",
+      "slot": "processor",
+      "title": "输入与输出",
+      "as": "image",
+      "presentation": {"ruler": "none", "transport": false},
+      "pointer": false,
+      "schema": {
+        "type": "object",
+        "fields": {}
+      }
+    }
+  }
+}

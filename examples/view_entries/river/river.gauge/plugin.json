@@ -1,0 +1,17 @@
+{
+  "abi": 46, "name": "river.gauge", "title": "河道测站",
+  "formats": {
+    "river.distance": {
+      "present": "value",
+      "request": {"type":"object", "fields":{
+        "east":{"type":"number","title":"查询东坐标"},
+        "north":{"type":"number","title":"查询北坐标"}
+      }}
+    }
+  },
+  "projection": "river.distance",
+  "schema": {"type":"object", "fields":{
+    "east":{"type":"number","title":"测站东坐标","default":48,"unit":"m"},
+    "north":{"type":"number","title":"测站北坐标","default":20,"unit":"m"}
+  }}
+}

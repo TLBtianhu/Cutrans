@@ -1,0 +1,65 @@
+{
+  "abi": 46,
+  "name": "ct.tracks.editor",
+  "title": "分轨编排编辑器",
+  "description": "点选音轨，拖动时间条调整起点。独听只影响当前视图。",
+  "icon": "layers",
+  "requires": [
+    "ct.tracks",
+    "ct.timeline",
+    "ct.multitrack"
+  ],
+  "link": [
+    "ct.multitrack"
+  ],
+  "frameworks": [
+    "CoreFoundation",
+    "CoreGraphics",
+    "CoreText"
+  ],
+  "editors": {
+    "main": {
+      "focus": "track",
+      "target": "ct.tracks",
+      "title": "分轨编排",
+      "as": "av",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "track": {
+            "type": "local",
+            "title": "当前音轨",
+            "target": "/tracks"
+          },
+          "solo": {
+            "type": "boolean",
+            "title": "只听当前轨",
+            "description": "未选轨时静音，点轨道选择。"
+          },
+          "first": {
+            "type": "integer",
+            "title": "首行序号",
+            "default": 1,
+            "min": 1
+          }
+        }
+      },
+      "tools": [
+        "solo"
+      ],
+      "bindings": {
+        "range": {
+          "type": "ct.timeline/range",
+          "instance": "timeline"
+        }
+      },
+      "presentation": {
+        "monitor": true,
+        "transport": true,
+        "ruler": "self"
+      },
+      "slot": "main"
+    }
+  }
+}

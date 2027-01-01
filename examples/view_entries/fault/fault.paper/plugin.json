@@ -1,0 +1,26 @@
+{
+  "abi": 46,
+  "name": "fault.paper",
+  "title": "地层图纸",
+  "requires": ["fault.section"],
+  "viewTypes": {
+    "scale": {
+      "type": "object", "title": "横轴",
+      "fields": {"limit": {"type": "number", "title": "两端量程", "min": 10, "max": 40, "unit": "m", "default": 40}}
+    }
+  },
+  "editors": {
+    "section": {
+      "target": "fault.section",
+      "title": "断层剖面",
+      "as": "image",
+      "pointer": true,
+      "bindings": {"scale": {"type": "fault.paper/scale", "instance": "paper"}},
+      "presentation": {"ruler": "self"},
+      "schema": {
+        "type": "object",
+        "fields": {"grid": {"type": "boolean", "title": "等距网格", "default": true}}
+      }
+    }
+  }
+}

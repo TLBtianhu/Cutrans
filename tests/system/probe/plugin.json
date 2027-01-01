@@ -1,0 +1,20 @@
+{
+  "abi":46, "name":"test.probe", "title":"传递读数",
+  "requires":["demo.dial","demo.rows"],
+  "formats":{"test.measurement":{"present":"value","collections":{"parts":{"title":"部件","hierarchy":true}}}},
+  "projection":"test.measurement",
+  "publish":{"parts":{"path":"/parts","parent":"parent"}},
+  "schema":{"type":"object","fields":{
+    "source":{"type":"ref","format":["demo.level","test.measurement"],"required":true},
+    "scale":{"type":"number","default":1},
+    "table":{"type":"ref","format":"demo.total"},
+    "item":{"type":"member","source":"/table","collection":"rows"},
+    "other":{"type":"integer","min":0},
+    "parts":{"type":"array","identity":true,"items":{"type":"object","fields":{
+      "parent":{"type":"local","target":"/parts"}
+    }},"default":[{"$id":"left","parent":"top"},{"$id":"top","parent":""}]}
+  }},
+  "actions":{"capture":{"title":"读入系数","args":{"type":"object","fields":{
+    "meter":{"type":"ref","format":"demo.level","required":true}
+  }}}}
+}

@@ -1,0 +1,66 @@
+{
+  "abi": 46,
+  "name": "rack.refill",
+  "title": "整箱补货",
+  "icon": "number",
+  "description": "按货位和库存策略换算补货箱数。核对建议后才写入计划。",
+  "formats": {"rack.boxes": {"present": "value"}},
+  "projection": "rack.boxes",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "bins": {
+        "type": "array", "identity": true, "label": "name", "title": "货位",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string", "title": "货位名", "default": "新货位"},
+            "stock": {"type": "integer", "title": "现存", "unit": "件", "min": 0, "max": 1000000},
+            "pack": {"type": "integer", "title": "每箱", "unit": "件", "min": 1, "max": 10000, "default": 12},
+            "policy": {
+              "type": "string", "title": "备货策略", "enum": ["fixed", "cover"], "default": "fixed",
+              "labels": {"fixed": "指定件数", "cover": "按天备货"}
+            },
+            "target": {"type": "integer", "title": "目标库存", "unit": "件", "min": 0, "max": 1000000, "default": 72},
+            "daily": {"type": "integer", "title": "日均出库", "unit": "件", "min": 0, "max": 10000, "default": 15},
+            "days": {"type": "integer", "title": "备货天数", "unit": "天", "min": 1, "max": 100, "default": 5},
+            "boxes": {"type": "integer", "title": "计划补货", "unit": "箱", "min": 0, "max": 1000000},
+            "note": {"type": "string", "title": "备注"}
+          }
+        }
+      }
+    }
+  },
+  "actions": {
+    "adopt": {
+      "title": "按货位采纳建议",
+      "args": {"type": "object", "fields": {
+        "bin": {"type": "local", "title": "指定货位", "target": "/bins", "required": true}
+      }}
+    },
+    "first": {"title": "采纳首行建议", "args": {"type": "object", "fields": {}}}
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {"kind": "list", "path": "/bins"},
+      {"kind": "field", "path": "/bins/@/name"},
+      {"kind": "row", "children": [
+        {"kind": "field", "path": "/bins/@/stock"},
+        {"kind": "field", "path": "/bins/@/pack"}
+      ]},
+      {"kind": "field", "path": "/bins/@/policy", "control": "segments"},
+      {"kind": "field", "path": "/bins/@/target", "when": {"path": "/bins/@/policy", "is": ["fixed"]}},
+      {"kind": "row", "when": {"path": "/bins/@/policy", "is": ["cover"]}, "children": [
+        {"kind": "field", "path": "/bins/@/daily"},
+        {"kind": "field", "path": "/bins/@/days"}
+      ]},
+      {"kind": "field", "path": "/bins/@/boxes"},
+      {"kind": "field", "path": "/bins/@/note"},
+      {"kind": "row", "children": [
+        {"kind": "action", "name": "adopt"},
+        {"kind": "action", "name": "first"}
+      ]}
+    ]
+  }
+}

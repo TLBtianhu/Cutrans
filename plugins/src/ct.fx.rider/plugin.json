@@ -1,0 +1,176 @@
+{
+  "abi": 46,
+  "name": "ct.fx.rider",
+  "title": "自动音量",
+  "description": "慢慢推拉音量，让整段说话或演唱响度一致。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "target": {
+        "type": "number",
+        "title": "目标电平",
+        "min": -42,
+        "max": -6,
+        "default": -20,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12
+        }
+      },
+      "floor": {
+        "type": "number",
+        "title": "低于此不处理",
+        "min": -80,
+        "max": -24,
+        "default": -47,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.187
+        }
+      },
+      "boost": {
+        "type": "number",
+        "title": "最多提升",
+        "min": 0,
+        "max": 18,
+        "default": 6,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.06
+        }
+      },
+      "down": {
+        "type": "number",
+        "title": "最多压低",
+        "min": 0,
+        "max": 18,
+        "default": 8,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.06
+        }
+      },
+      "window": {
+        "type": "number",
+        "title": "检测窗口",
+        "min": 20,
+        "max": 800,
+        "default": 180,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.01
+        }
+      },
+      "down_ms": {
+        "type": "number",
+        "title": "压低速度",
+        "min": 4,
+        "max": 1000,
+        "default": 60,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "up_ms": {
+        "type": "number",
+        "title": "提升速度",
+        "min": 20,
+        "max": 3500,
+        "default": 380,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "目标",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/target"
+          },
+          {
+            "kind": "field",
+            "path": "/floor"
+          },
+          {
+            "kind": "field",
+            "path": "/boost"
+          },
+          {
+            "kind": "field",
+            "path": "/down"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "速度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/window"
+          },
+          {
+            "kind": "field",
+            "path": "/down_ms"
+          },
+          {
+            "kind": "field",
+            "path": "/up_ms"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

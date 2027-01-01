@@ -1,0 +1,89 @@
+{
+  "abi": 46,
+  "name": "ct.media",
+  "title": "媒体交换格式",
+  "formats": {
+    "ct.image": {
+      "present": "image",
+      "request": {
+        "type": "object",
+        "fields": {
+          "width":{"type":"integer","min":1,"default":640},
+          "height":{"type":"integer","min":1,"default":360},
+          "region": {
+            "type": "object",
+            "title": "画布采样区域，单位为像素",
+            "fields": {
+              "x": {"type":"integer","min":0,"title":"左边界"},
+              "y": {"type":"integer","min":0,"title":"上边界"},
+              "width": {"type":"integer","min":0,"title":"宽度，0 延至右边界"},
+              "height": {"type":"integer","min":0,"title":"高度，0 延至下边界"}
+            }
+          }
+        }
+      }
+    },
+    "ct.video": {
+      "present": "image",
+      "request": {
+        "type": "object",
+        "fields": {
+          "width":{"type":"integer","min":1,"default":640},
+          "height":{"type":"integer","min":1,"default":360},
+          "t":{"type":"number","default":0,"unit":"s"},
+          "region": {
+            "type": "object",
+            "title": "画布采样区域，单位为像素",
+            "fields": {
+              "x": {"type":"integer","min":0,"title":"左边界"},
+              "y": {"type":"integer","min":0,"title":"上边界"},
+              "width": {"type":"integer","min":0,"title":"宽度，0 延至右边界"},
+              "height": {"type":"integer","min":0,"title":"高度，0 延至下边界"}
+            }
+          }
+        }
+      }
+    },
+    "ct.audio": {
+      "request":{"type":"object","fields":{
+          "rate":{"type":"integer","min":1,"default":48000},
+          "frames":{"type":"integer","min":1,"default":2048},
+          "t":{"type":"number","default":0,"unit":"s"}
+        }},
+      "present": "audio"
+    },
+    "ct.av": {
+      "present": "av",
+      "request": {
+        "type": "object",
+        "fields": {
+          "width":{"type":"integer","min":1,"default":640},
+          "height":{"type":"integer","min":1,"default":360},
+          "rate":{"type":"integer","min":1,"default":48000},
+          "frames":{"type":"integer","min":1,"default":2048},
+          "t":{"type":"number","default":0,"unit":"s"},
+          "signal": {
+            "type": "string",
+            "title": "取样内容",
+            "enum": [
+              "both",
+              "audio",
+              "image"
+            ],
+            "default": "both"
+          },
+          "region": {
+            "type": "object",
+            "title": "画布采样区域，单位为像素",
+            "fields": {
+              "x": {"type":"integer","min":0,"title":"左边界"},
+              "y": {"type":"integer","min":0,"title":"上边界"},
+              "width": {"type":"integer","min":0,"title":"宽度，0 延至右边界"},
+              "height": {"type":"integer","min":0,"title":"高度，0 延至下边界"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

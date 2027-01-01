@@ -1,0 +1,107 @@
+diff --git a/src/desktop32/text_cut.zig b/src/desktop32/text_cut.zig
+--- a/src/desktop32/text_cut.zig
++++ b/src/desktop32/text_cut.zig
+@@ -173,10 +173,11 @@
+         self.* = .{};
+     }
+ 
+-    fn select(self: *TextCut, space: j.S, id: i64) !*Draft {
++    fn select(self: *TextCut, c: *ui.Context, space: j.S, id: i64) !*Draft {
+         if (self.active) |index| {
+             const previous = &self.drafts.items[index];
+             if (previous.id == id and j.eq(previous.space, space)) return previous;
++            previous.input.retireField(c);
+             previous.focused = false;
+             if (!previous.dirty and previous.submission.task == null) {
+                 previous.deinit();
+@@ -198,7 +199,7 @@
+         return &self.drafts.items[self.active.?];
+     }
+ 
+-    fn load(self: *TextCut, draft: *Draft, reply: j.V) !void {
++    fn load(self: *TextCut, c: *ui.Context, draft: *Draft, reply: j.V) !void {
+         const revision = try j.number(try j.field(reply, "revision"));
+         const source = try std.json.Stringify.valueAlloc(heap, try j.field(reply, "value"), .{ .whitespace = .indent_2 });
+         errdefer heap.free(source);
+@@ -210,7 +211,7 @@
+         draft.conflict = false;
+         draft.message_len = 0;
+         // A reload starts a fresh local text undo stack, independent of CUT undo.
+-        draft.input.last_id = 0;
++        draft.input.retireField(c);
+         draft.input.want_caret = 0;
+         draft.input.want_selection = null;
+         self.generation +%= 1;
+@@ -240,7 +241,7 @@
+     fn draw(self: *TextCut, c: *ui.Context, session: anytype, space: j.S, id: i64) !void {
+         const ink = theme.palette(c);
+         const a = c.alloc();
+-        const draft = try self.select(space, id);
++        const draft = try self.select(c, space, id);
+         const current = try draft.read(a, session);
+         const latest = if (current) |reply| try j.number(try j.field(reply, "revision")) else null;
+         // read may borrow the current revision. Keep it alive for a possible
+@@ -257,7 +258,7 @@
+         const pending = draft.submission.task != null;
+         if (current) |reply| {
+             if (!pending and (draft.revision == null or (!draft.dirty and !draft.focused and draft.revision != latest)))
+-                try self.load(draft, reply);
++                try self.load(c, draft, reply);
+         }
+ 
+         // A release after the active composition changes must not activate
+@@ -278,7 +279,7 @@
+         const submit_now = button(c, "提交修改", !pending and draft.dirty and current != null and draft.revision != null, true);
+         header.end();
+         // Update the buffer before textArea lends its slices to this frame.
+-        if (reload) try self.load(draft, current.?);
++        if (reload) try self.load(c, draft, current.?);
+         if (submit_now) {
+             try draft.submit(a, session);
+             c.animationFrame();
+@@ -407,6 +408,13 @@
+             lane.task = task;
+         }
+ 
++        fn counts(c: *ui.Context) [4]usize {
++            var snapshots: usize = 0;
++            var edits = c.edits.valueIterator();
++            while (edits.next()) |edit| snapshots += edit.undo.count;
++            return .{ c.edits.count(), snapshots, c.scroll.count(), c.scroll_max.count() };
++        }
++
+         fn typeIn(tester: *ui.Tester, source: j.S) void {
+             tester.click(100, 88);
+             tester.textOps(&.{ .{ .command = .select_all }, .{ .insert = source } });
+@@ -420,6 +428,31 @@
+     try tester.init(t.allocator, .init(&h, Harness.view), .{ .width = 460, .height = 320 });
+     defer tester.deinit();
+     tester.settle(3);
++    // Exercise both reload paths and a clean target switch. Each generation
++    // starts fresh, but undo and redo must still work while it is active.
++    const cycles = 12;
++    const before = Harness.counts(&tester.ctx);
++    const long_text: [30]u8 = @splat('\n');
++    for (0..cycles) |_| {
++        Harness.typeIn(&tester, &long_text);
++        const draft = &h.cut.drafts.items[h.cut.active.?];
++        try t.expect(tester.ctx.scroll.contains(draft.input.last_id));
++        try t.expect(tester.shortcut(.{ .key = 'z', .cmd = true }));
++        try t.expectEqualStrings(draft.original, draft.input.text());
++        try t.expect(tester.shortcut(.{ .key = 'z', .cmd = true, .shift = true }));
++        try t.expectEqualStrings(&long_text, draft.input.text());
++        try tester.clickText("放弃并重载");
++        tester.click(100, 88);
++        try t.expect(tester.shortcut(.{ .key = 'z', .cmd = true }));
++        try t.expectEqualStrings(draft.original, draft.input.text());
++        try tester.clickText("重新读取");
++        tester.click(100, 88);
++        h.id = if (h.id == 1) 2 else 1;
++        tester.settle(2);
++    }
++    const after = Harness.counts(&tester.ctx);
++    std.debug.print("CUT {d} reload/discard/switch cycles [edits, snapshots, scroll, scroll_max]: {any} -> {any}\n", .{ cycles, before, after });
++    try t.expectEqualSlices(usize, &before, &after);
+     try t.expect(tester.containsText("基于修订 10"));
+     Harness.typeIn(&tester, "{\n bad");
+     try tester.clickText("提交修改");

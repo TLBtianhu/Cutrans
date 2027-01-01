@@ -1,0 +1,15 @@
+{
+  "abi": 46,
+  "name": "ct.sound.audition",
+  "title": "效果器试听",
+  "description": "用一段四秒的鼓、和弦和人声试听任何效果器，不用先接到别处。",
+  "icon": "sound",
+  "requires": [
+    "ct.media",
+    "ct.processor"
+  ],
+  "player": {
+    "for": "ct.processor",
+    "as": "audio"
+  }
+}

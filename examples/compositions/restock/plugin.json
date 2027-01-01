@@ -1,0 +1,68 @@
+{
+  "abi": 46,
+  "name": "independent.restock",
+  "title": "补货单",
+  "description": "分仓登记物料。发出补货单时选定仓库和物料，按目标库存计算缺口。",
+  "formats": {"independent.order": {"present": "value"}},
+  "projection": "independent.order",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "depot": {"type": "local", "target": "/depots", "title": "收货仓"},
+      "sku": {"type": "local", "target": "/depots/{depot}/items", "title": "补货物料"},
+      "depots": {
+        "type": "array", "identity": true, "label": "name", "title": "仓库",
+        "items": {
+          "type": "object",
+          "fields": {
+            "name": {"type": "string", "title": "仓名", "default": "新仓库"},
+            "items": {
+              "type": "array", "identity": true, "label": "name", "title": "库存",
+              "items": {
+                "type": "object",
+                "fields": {
+                  "name": {"type": "string", "title": "品名", "default": "新物料"},
+                  "stock": {"type": "integer", "title": "现有", "min": 0, "max": 99999, "unit": "件"},
+                  "goal": {"type": "integer", "title": "目标", "min": 0, "max": 99999, "unit": "件", "default": 50}
+                }
+              }
+            }
+          }
+        },
+        "default": [
+          {"$id": "east", "name": "备料间", "items": [
+            {"$id": "s", "name": "信封", "stock": 10},
+            {"$id": "m", "name": "信封", "stock": 20}
+          ]},
+          {"$id": "west", "name": "备料间", "items": [
+            {"$id": "s", "name": "信封", "stock": 30},
+            {"$id": "m", "name": "信封", "stock": 40}
+          ]}
+        ]
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {"kind": "group", "title": "本次补货", "children": [
+        {"kind": "field", "path": "/depot", "control": "menu"},
+        {"kind": "field", "path": "/sku", "control": "menu"}
+      ]},
+      {"kind": "group", "title": "库存登记", "children": [
+        {"kind": "row", "children": [
+          {"kind": "list", "path": "/depots"},
+          {"kind": "list", "path": "/depots/@/items"}
+        ]},
+        {"kind": "row", "children": [
+          {"kind": "field", "path": "/depots/@/items/@/stock"},
+          {"kind": "field", "path": "/depots/@/items/@/goal"}
+        ]},
+        {"kind": "row", "children": [
+          {"kind": "field", "path": "/depots/@/name"},
+          {"kind": "field", "path": "/depots/@/items/@/name"}
+        ]}
+      ]}
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "appleOnlyFrameworks": true,
+  "modules": {
+    "clips": "../../shared/timing/Clips.zig"
+  }
+}

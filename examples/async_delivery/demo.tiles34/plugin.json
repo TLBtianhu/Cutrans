@@ -1,0 +1,14 @@
+{
+  "abi": 46, "name": "demo.tiles34", "title": "交叠色带",
+  "formats": {"demo.swatch34": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "demo.swatch34",
+  "schema": {"type":"object","fields":{
+    "hue":{"type":"integer","title":"色相","min":0,"max":255,"default":60},
+    "mode":{"type":"string","title":"交付方式","enum":["direct","worker","immediate","fail","reject"],"labels":{"direct":"同步绘制","worker":"后台绘制","immediate":"立即通知","fail":"模拟计算失败","reject":"模拟提交失败"},"default":"worker"},
+    "delay":{"type":"integer","title":"等待时间","unit":"ms","min":0,"max":5000,"default":0},
+    "volatile":{"type":"boolean","title":"逐次计算","default":false}
+  }}
+}

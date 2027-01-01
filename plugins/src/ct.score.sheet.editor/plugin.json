@@ -1,0 +1,106 @@
+{
+  "abi": 46,
+  "name": "ct.score.sheet.editor",
+  "title": "钢琴卷帘编辑器",
+  "description": "在卷帘上绘制音符，拖动调整位置、音高和时值。",
+  "icon": "keys",
+  "requires": [
+    "ct.score.sheet",
+    "ct.timeline"
+  ],
+  "editors": {
+    "main": {
+      "target": "ct.score.sheet",
+      "title": "钢琴卷帘",
+      "as": "image",
+      "pointer": true,
+      "schema": {
+        "type": "object",
+        "fields": {
+          "note": {
+            "type": "local",
+            "target": "/notes",
+            "title": "选中音符"
+          },
+          "lowPitch": {
+            "type": "integer",
+            "min": 0,
+            "max": 116,
+            "default": 48,
+            "title": "最低音高"
+          },
+          "rows": {
+            "type": "integer",
+            "min": 12,
+            "max": 128,
+            "default": 36,
+            "title": "键数"
+          },
+          "grid": {
+            "type": "integer",
+            "min": 1,
+            "max": 32,
+            "default": 4,
+            "title": "每拍分格"
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "move",
+              "resize",
+              "erase"
+            ],
+            "default": "move",
+            "title": "工具",
+            "labels": {
+              "move": "移动",
+              "resize": "改时值",
+              "erase": "擦除"
+            }
+          },
+          "channel": {
+            "type": "integer",
+            "min": 1,
+            "max": 16,
+            "default": 1,
+            "title": "新音符通道"
+          },
+          "length": {
+            "type": "number",
+            "min": 0.001,
+            "max": 256,
+            "default": 1,
+            "title": "新音符时值",
+            "unit": "拍",
+            "display": {
+              "decimals": 3,
+              "sensitivity": 0.0625
+            }
+          },
+          "velocity": {
+            "type": "integer",
+            "min": 1,
+            "max": 127,
+            "default": 96,
+            "title": "新音符力度"
+          }
+        }
+      },
+      "tools": [
+        "tool",
+        "length",
+        "grid"
+      ],
+      "bindings": {
+        "range": {
+          "type": "ct.timeline/range",
+          "instance": "timeline"
+        }
+      },
+      "presentation": {
+        "ruler": "self"
+      },
+      "slot": "main"
+    }
+  }
+}

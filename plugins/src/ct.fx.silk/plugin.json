@@ -1,0 +1,265 @@
+{
+  "abi": 46,
+  "name": "ct.fx.silk",
+  "title": "动态去刺",
+  "description": "自动找出突然冒尖的频率并压低。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "contrast": {
+        "type": "number",
+        "title": "冒尖多少",
+        "min": 0,
+        "max": 24,
+        "default": 3.1,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.08
+        }
+      },
+      "range": {
+        "type": "number",
+        "title": "最多压低",
+        "min": 0,
+        "max": 18,
+        "default": 4.5,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.06
+        }
+      },
+      "hp": {
+        "type": "number",
+        "title": "最低频率",
+        "min": 80,
+        "max": 12000,
+        "default": 3300,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "lp": {
+        "type": "number",
+        "title": "最高频率",
+        "min": 200,
+        "max": 21000,
+        "default": 11400,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "reach": {
+        "type": "number",
+        "title": "参考范围",
+        "min": 1,
+        "max": 12,
+        "default": 2.2,
+        "unit": "半音",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.037
+        }
+      },
+      "attack": {
+        "type": "number",
+        "title": "启动",
+        "min": 0.05,
+        "max": 200,
+        "default": 6,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "release": {
+        "type": "number",
+        "title": "恢复",
+        "min": 4,
+        "max": 2400,
+        "default": 72,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "channel": {
+        "type": "string",
+        "title": "处理声道",
+        "enum": [
+          "Stereo",
+          "Mid",
+          "Side",
+          "Left",
+          "Right"
+        ],
+        "default": "Stereo",
+        "labels": {
+          "Stereo": "立体声",
+          "Mid": "中置",
+          "Side": "两侧",
+          "Left": "左",
+          "Right": "右"
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Removed"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Removed": "被去掉的"
+        }
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "output": {
+        "type": "number",
+        "title": "输出增益",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.16,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "floor": {
+        "type": "number",
+        "title": "低于此不处理",
+        "min": -96,
+        "max": -18,
+        "default": -68,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.26
+        }
+      },
+      "protect": {
+        "type": "number",
+        "title": "保留起音",
+        "min": 0,
+        "max": 100,
+        "default": 72,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "group",
+        "title": "去刺",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/contrast"
+          },
+          {
+            "kind": "field",
+            "path": "/range"
+          },
+          {
+            "kind": "field",
+            "path": "/reach"
+          },
+          {
+            "kind": "field",
+            "path": "/hp"
+          },
+          {
+            "kind": "field",
+            "path": "/lp"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "速度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/attack"
+          },
+          {
+            "kind": "field",
+            "path": "/release"
+          },
+          {
+            "kind": "field",
+            "path": "/protect"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/floor"
+          },
+          {
+            "kind": "field",
+            "path": "/channel"
+          },
+          {
+            "kind": "field",
+            "path": "/listen"
+          },
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/output"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,217 @@
+{
+  "abi": 46,
+  "name": "ct.fx.compressor",
+  "title": "压缩器",
+  "description": "把过响的部分压下来，让声音更稳。可接侧链。",
+  "icon": "effect",
+  "requires": [
+    "ct.processor",
+    "ct.sound"
+  ],
+  "link": [
+    "ct.sound"
+  ],
+  "projection": "ct.processor",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "threshold": {
+        "type": "number",
+        "title": "阈值",
+        "min": -72,
+        "max": 0,
+        "default": -18,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.24
+        }
+      },
+      "ratio": {
+        "type": "number",
+        "title": "压缩比",
+        "min": 1,
+        "max": 40,
+        "default": 3,
+        "unit": ":1",
+        "display": {
+          "scale": "log",
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "attack": {
+        "type": "number",
+        "title": "启动",
+        "min": 0.05,
+        "max": 200,
+        "default": 18,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "release": {
+        "type": "number",
+        "title": "恢复",
+        "min": 4,
+        "max": 2400,
+        "default": 125,
+        "unit": "ms",
+        "display": {
+          "scale": "log",
+          "decimals": 1,
+          "sensitivity": 0.02
+        }
+      },
+      "knee": {
+        "type": "number",
+        "title": "拐点宽度",
+        "min": 0,
+        "max": 18,
+        "default": 6,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.06
+        }
+      },
+      "rms": {
+        "type": "number",
+        "title": "检测窗口",
+        "min": 0,
+        "max": 60,
+        "default": 8,
+        "unit": "ms",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.2
+        }
+      },
+      "key_hp": {
+        "type": "number",
+        "title": "检测低切",
+        "min": 15,
+        "max": 8000,
+        "default": 80,
+        "unit": "Hz",
+        "display": {
+          "scale": "log",
+          "decimals": 0,
+          "sensitivity": 0.02
+        }
+      },
+      "makeup": {
+        "type": "number",
+        "title": "补偿增益",
+        "min": -12,
+        "max": 24,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.12,
+          "plus": true
+        },
+        "neutral": 0
+      },
+      "mix": {
+        "type": "number",
+        "title": "干湿比例",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%",
+        "display": {
+          "decimals": 0,
+          "sensitivity": 0.333
+        }
+      },
+      "listen": {
+        "type": "string",
+        "title": "监听",
+        "enum": [
+          "Output",
+          "Key",
+          "Difference"
+        ],
+        "default": "Output",
+        "labels": {
+          "Output": "处理后",
+          "Key": "检测信号",
+          "Difference": "被去掉的"
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "canvas",
+        "slot": "processor",
+        "height": 150
+      },
+      {
+        "kind": "group",
+        "title": "压缩",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/threshold"
+          },
+          {
+            "kind": "field",
+            "path": "/ratio"
+          },
+          {
+            "kind": "field",
+            "path": "/knee"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "速度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/attack"
+          },
+          {
+            "kind": "field",
+            "path": "/release"
+          },
+          {
+            "kind": "field",
+            "path": "/rms"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "输出",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/makeup"
+          },
+          {
+            "kind": "field",
+            "path": "/mix"
+          },
+          {
+            "kind": "field",
+            "path": "/key_hp"
+          },
+          {
+            "kind": "field",
+            "path": "/listen"
+          }
+        ]
+      }
+    ]
+  }
+}

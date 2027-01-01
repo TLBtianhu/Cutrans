@@ -1,0 +1,7 @@
+{
+  "abi": 46,
+  "name": "ct.pan",
+  "title": "空间声像",
+  "description": "计算默认扬声器坐标、等功率立体声和三维自定布局的声道权重。",
+  "icon": "mixer"
+}

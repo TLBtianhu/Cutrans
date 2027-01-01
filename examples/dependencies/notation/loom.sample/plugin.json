@@ -1,0 +1,20 @@
+{
+  "abi": 46, "name": "loom.sample", "title": "织物打样", "icon": "brush",
+  "description": "用经纬线配色和八综纹板制作循环织纹。无纹板时织平纹。",
+  "requires": ["loom.notation"],
+  "formats": {"loom.swatch": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "loom.swatch",
+  "schema": {
+    "type": "object", "fields": {
+      "card": {"type": "resource", "title": "纹板", "format": "loom.card8",
+               "description": "无纹板时织平纹。"},
+      "repeat": {"type": "integer", "title": "横向循环", "min": 1, "max": 16, "default": 4, "unit": "组"},
+      "reverse": {"type": "boolean", "title": "看反面"},
+      "warp": {"type": "string", "title": "经线", "default": "#FFC983", "display": {"style": "color"}},
+      "weft": {"type": "string", "title": "纬线", "default": "#216775", "display": {"style": "color"}}
+    }
+  }
+}

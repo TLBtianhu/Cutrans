@@ -1,0 +1,12 @@
+{
+  "abi":46, "name":"field.sampler", "title":"换瓶采样器",
+  "description":"按实际泵送进度回看等体积记录。启动流量线性上升，换瓶停泵，冲洗液丢弃。",
+  "requires":["field.meter"], "projection":"field.conductivity",
+  "schema":{"type":"object","fields":{
+    "source":{"type":"ref","locate":"custom","format":"field.conductivity","required":true,"title":"等体积记录"},
+    "offset":{"type":"number","title":"记录起点","unit":"s","min":0,"max":86400,"default":2},
+    "ramp":{"type":"number","title":"启动至满流量","unit":"s","min":0.01,"max":3600,"default":4},
+    "hold":{"type":"number","title":"换瓶停泵","unit":"s","min":0.01,"max":3600,"default":3},
+    "flush":{"type":"number","title":"丢弃量折合满流时间","unit":"s","min":0.01,"max":3600,"default":1}
+  }}
+}

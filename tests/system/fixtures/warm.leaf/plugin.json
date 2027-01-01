@@ -1,0 +1,3 @@
+{"abi":46,"name":"warm.leaf","title":"底数","projection":"warm.value","formats":{"warm.value":{"present":"value"}},
+ "schema":{"type":"object","fields":{"n":{"type":"number"},"note":{"type":"string"},
+  "rows":{"type":"array","identity":true,"label":"name","items":{"type":"object","fields":{"name":{"type":"string"},"k":{"type":"number"}}}}}}}

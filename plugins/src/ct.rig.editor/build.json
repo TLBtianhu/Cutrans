@@ -1,0 +1,6 @@
+{
+  "modules": {
+    "visibility": "../../shared/picture/visibility.zig",
+    "demand": "../../shared/rig/demand.zig"
+  }
+}

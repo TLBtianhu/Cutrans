@@ -1,0 +1,34 @@
+{
+  "abi": 46,
+  "name": "blind.auto",
+  "title": "镜头帧数预算",
+  "description": "按成片时长和整数帧率计算镜头帧数，交付时可在首尾各预留一段素材。",
+  "formats": {
+    "blind.frameBudget": {"present": "value"}
+  },
+  "projection": "blind.frameBudget",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "duration": {
+        "type": "number", "title": "成片时长", "unit": "秒",
+        "min": 0.01, "max": 86400, "default": 5, "neutral": 5,
+        "display": {"decimals": 2, "sensitivity": 0.05}
+      },
+      "fps": {
+        "type": "integer", "title": "帧率", "unit": "fps",
+        "min": 1, "max": 240, "default": 24
+      },
+      "handleFrames": {
+        "type": "integer", "title": "每端预留", "unit": "帧",
+        "min": 0, "max": 2400, "default": 12, "neutral": 0
+      },
+      "includeHandles": {
+        "type": "boolean", "title": "首尾预留", "default": true
+      },
+      "shot": {
+        "type": "string", "title": "镜头号", "default": "A01"
+      }
+    }
+  }
+}

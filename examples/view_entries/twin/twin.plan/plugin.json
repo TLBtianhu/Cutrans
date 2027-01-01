@@ -1,0 +1,21 @@
+{
+  "abi": 46,
+  "name": "twin.plan",
+  "title": "拱桥平面",
+  "requires": ["twin.bridge", "twin.range"],
+  "editors": {
+    "span": {
+      "target": "twin.bridge", "title": "平面 · 左右调跨度",
+      "as": "image", "pointer": true,
+      "presentation": {"ruler": "none"},
+      "bindings": {"extent": {"type": "twin.range/extent", "instance": "bridge"}},
+      "schema": {
+        "type": "object",
+        "fields": {
+          "guides": {"type": "boolean", "title": "辅助线", "default": false},
+          "pan": {"type": "boolean", "title": "平移取景", "default": false}
+        }
+      }
+    }
+  }
+}

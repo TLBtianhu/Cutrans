@@ -1,0 +1,32 @@
+{
+  "abi": 46,
+  "name": "tideline.pin",
+  "title": "坐标标记",
+  "icon": "shape",
+  "formats": {"tideline.grid": {"present": "image", "request": {"type": "object", "fields": {
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "tideline.grid",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "x": {"type":"number","title":"横坐标","min":0,"max":1,"default":0.38,"display":{"decimals":5}},
+      "y": {"type":"number","title":"纵坐标","min":0,"max":1,"default":0.63,"display":{"decimals":5}}
+    }
+  },
+  "editors": {
+    "mark": {
+      "title": "落点", "target": "tideline.pin", "as": "image", "pointer": true,
+      "primary": true, "schema": {"type":"object","fields":{}}
+    }
+  },
+  "ui": {
+    "kind":"column",
+    "children":[
+      {"kind":"canvas","editor":"tideline.pin/mark","height":196},
+      {"kind":"field","path":"/x","control":"number"},
+      {"kind":"field","path":"/y","control":"number"}
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "abi": 46,
+  "name": "twin.bridge",
+  "title": "抛物线拱桥",
+  "icon": "shape",
+  "formats": {"twin.profile": {"present": "value"}},
+  "projection": "twin.profile",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "span": {"type": "number", "title": "跨度", "unit": "m", "min": 2, "max": 48, "default": 24},
+      "rise": {"type": "number", "title": "拱高", "unit": "m", "min": 0, "max": 12, "default": 6}
+    }
+  }
+}

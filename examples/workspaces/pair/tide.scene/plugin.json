@@ -1,0 +1,26 @@
+{
+  "abi": 46, "name": "tide.scene", "title": "潮汐海报",
+  "formats": {"tide.poster": {"present": "image", "request": {"type": "object", "fields": {
+    "t": {"type":"number","default":0,"unit":"s"},
+    "width": {"type":"integer","default":640,"min":1},
+    "height": {"type":"integer","default":360,"min":1}
+  }}}},
+  "projection": "tide.poster",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "daySun": {"type": "number", "title": "日间太阳", "min": 0, "max": 1, "default": 0.31},
+      "dayBoat": {"type": "number", "title": "日间帆船", "min": 0, "max": 1, "default": 0.69},
+      "lateSun": {"type": "number", "title": "黄昏太阳", "min": 0, "max": 1, "default": 0.72},
+      "lateBoat": {"type": "number", "title": "黄昏帆船", "min": 0, "max": 1, "default": 0.27}
+    }
+  },
+  "editors": {
+    "arrange": {
+      "target": "tide.scene", "title": "取景", "as": "image", "pointer": true,
+      "schema": {"type": "object", "fields": {
+        "selected": {"type": "string", "title": "选中", "enum": ["none", "sun", "boat"], "default": "none"}
+      }}
+    }
+  }
+}

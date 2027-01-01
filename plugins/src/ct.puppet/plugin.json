@@ -1,0 +1,247 @@
+{
+  "abi": 46,
+  "name": "ct.puppet",
+  "title": "图层木偶",
+  "requires": [
+    "ct.layers"
+  ],
+  "link": [
+    "ct.layers"
+  ],
+  "description": "从分层图像中选择图层，用钉点和关键帧控制形变。",
+  "icon": "figure",
+  "formats": {
+    "ct.puppet": {
+      "request":{"type":"object","fields":{
+          "width":{"type":"integer","min":1,"default":640},
+          "height":{"type":"integer","min":1,"default":360},
+          "t":{"type":"number","default":0,"unit":"s"}
+        }},
+      "collections": {
+        "pins": {
+          "title": "钉点"
+        }
+      }
+    }
+  },
+  "projection": "ct.puppet",
+  "publish": {
+    "pins": {
+      "path": "/pins"
+    }
+  },
+  "schema": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "ref",
+        "format": "ct.layers",
+        "locate": "custom",
+        "title": "分层图像"
+      },
+      "cells": {
+        "type": "integer",
+        "min": 8,
+        "max": 128,
+        "default": 48,
+        "title": "长边分格"
+      },
+      "pins": {
+        "type": "array",
+        "identity": true,
+        "title": "钉点",
+        "summary": [
+          "x",
+          "y"
+        ],
+        "maxItems": 128,
+        "items": {
+          "type": "object",
+          "fields": {
+            "layer": {
+              "type": "member",
+              "source": "/source",
+              "collection": "layers",
+              "required": true,
+              "title": "图层"
+            },
+            "x": {
+              "type": "number",
+              "min": -4,
+              "max": 4,
+              "default": 0.5,
+              "title": "原位 X / 宽",
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              }
+            },
+            "y": {
+              "type": "number",
+              "min": -4,
+              "max": 4,
+              "default": 0.5,
+              "title": "原位 Y / 高",
+              "display": {
+                "decimals": 2,
+                "plus": true,
+                "sensitivity": 0.005
+              }
+            },
+            "radius": {
+              "type": "number",
+              "min": 0.001,
+              "max": 4,
+              "default": 0.35,
+              "title": "半径 / 短边",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.005
+              }
+            },
+            "keys": {
+              "type": "array",
+              "identity": true,
+              "title": "关键帧（按时间插值）",
+              "summary": [
+                "t",
+                "x",
+                "y"
+              ],
+              "items": {
+                "type": "object",
+                "fields": {
+                  "t": {
+                    "type": "number",
+                    "min": 0,
+                    "title": "时间",
+                    "unit": "s",
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.01
+                    }
+                  },
+                  "x": {
+                    "type": "number",
+                    "min": -4,
+                    "max": 4,
+                    "default": 0.5,
+                    "title": "目标 X / 宽",
+                    "display": {
+                      "decimals": 2,
+                      "plus": true,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "y": {
+                    "type": "number",
+                    "min": -4,
+                    "max": 4,
+                    "default": 0.5,
+                    "title": "目标 Y / 高",
+                    "display": {
+                      "decimals": 2,
+                      "plus": true,
+                      "sensitivity": 0.005
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "player": {
+    "for": "ct.puppet",
+    "as": "image"
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/source"
+      },
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 212
+      },
+      {
+        "kind": "group",
+        "title": "钉点原位",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/pins"
+          },
+          {
+            "kind": "field",
+            "path": "/pins/@/layer"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/pins/@/x"
+              },
+              {
+                "kind": "field",
+                "path": "/pins/@/y"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/pins/@/radius",
+            "control": "slider"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "姿态关键帧",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/pins/@/keys"
+          },
+          {
+            "kind": "field",
+            "path": "/pins/@/keys/@/t"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/pins/@/keys/@/x"
+              },
+              {
+                "kind": "field",
+                "path": "/pins/@/keys/@/y"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "网格精度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/cells",
+            "control": "slider"
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}

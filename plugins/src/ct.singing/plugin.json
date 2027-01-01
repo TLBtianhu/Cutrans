@@ -1,0 +1,842 @@
+{
+  "abi": 46,
+  "name": "ct.singing",
+  "title": "歌声",
+  "description": "写音符和歌词，用 UTAU 声库唱出来。支持单独音和连续音声库，日语假名、罗马音，或声库自己的录音名。",
+  "icon": "voice",
+  "requires": [
+    "ct.media",
+    "ct.singing.voice",
+    "ct.listen",
+    "ct.score.sheet"
+  ],
+  "projection": "ct.audio",
+  "schema": {
+    "type": "object",
+    "fields": {
+      "singer": {
+        "type": "resource",
+        "format": "ct.singing.bank",
+        "title": "歌手",
+        "description": "选择已安装的歌手。选「无」时使用下方的私人声库。"
+      },
+      "bank": {
+        "type": "asset",
+        "title": "私人声库",
+        "description": "导入 ZIP 后在此环境中使用。不选择已安装的歌手时使用这份声库。"
+      },
+      "bpm": {
+        "type": "number",
+        "title": "初始速度",
+        "min": 20,
+        "max": 400,
+        "default": 120,
+        "unit": "BPM",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.5
+        }
+      },
+      "tempos": {
+        "type": "array",
+        "identity": true,
+        "maxItems": 4096,
+        "title": "速度变化",
+        "summary": [
+          "beat",
+          "bpm"
+        ],
+        "items": {
+          "type": "object",
+          "fields": {
+            "beat": {
+              "type": "number",
+              "title": "起点",
+              "min": 0,
+              "max": 1000000,
+              "default": 4,
+              "unit": "拍",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.0625
+              }
+            },
+            "bpm": {
+              "type": "number",
+              "title": "新速度",
+              "min": 20,
+              "max": 400,
+              "default": 90,
+              "unit": "BPM",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.5
+              }
+            }
+          }
+        }
+      },
+      "notes": {
+        "type": "array",
+        "identity": true,
+        "maxItems": 65536,
+        "title": "音符",
+        "label": "lyric",
+        "summary": [
+          "lyric",
+          "beat",
+          "pitch"
+        ],
+        "items": {
+          "type": "object",
+          "fields": {
+            "lyric": {
+              "type": "string",
+              "title": "歌词",
+              "default": "あ",
+              "description": "填 R、休或留空表示休止。若要按新歌词自动选录音，请清空「指定录音」。"
+            },
+            "beat": {
+              "type": "number",
+              "title": "起点",
+              "min": 0,
+              "max": 1000000,
+              "default": 0,
+              "unit": "拍",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.0625
+              }
+            },
+            "duration": {
+              "type": "number",
+              "title": "时值",
+              "min": 0.01,
+              "max": 10000,
+              "default": 1,
+              "unit": "拍",
+              "display": {
+                "decimals": 3,
+                "sensitivity": 0.0625
+              }
+            },
+            "pitch": {
+              "type": "number",
+              "title": "音高 MIDI",
+              "min": 24,
+              "max": 95,
+              "default": 60,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.1
+              }
+            },
+            "level": {
+              "type": "number",
+              "title": "力度",
+              "min": 0,
+              "max": 2,
+              "default": 1,
+              "unit": "×",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "link": {
+              "type": "string",
+              "title": "连接",
+              "enum": [
+                "auto",
+                "legato",
+                "detached",
+                "tie"
+              ],
+              "labels": {
+                "auto": "自动",
+                "legato": "连唱",
+                "detached": "断开",
+                "tie": "接着唱"
+              },
+              "default": "auto",
+              "description": "接着唱：不重新发音，前一个音的元音延续到这个音。"
+            },
+            "color": {
+              "type": "string",
+              "title": "音色",
+              "enum": [
+                "plain",
+                "soft",
+                "air",
+                "edge",
+                "strong",
+                "smooth",
+                "bright"
+              ],
+              "labels": {
+                "plain": "原声",
+                "soft": "柔和",
+                "air": "气声",
+                "edge": "棱角",
+                "strong": "强声",
+                "smooth": "流畅",
+                "bright": "明亮"
+              },
+              "default": "plain",
+              "description": "声库带有对应录音时才有区别。"
+            },
+            "slide": {
+              "type": "number",
+              "title": "滑入",
+              "min": 0,
+              "max": 900,
+              "default": 35,
+              "unit": "ms",
+              "display": {
+                "decimals": 0,
+                "sensitivity": 1
+              }
+            },
+            "attack": {
+              "type": "number",
+              "title": "起音偏移",
+              "min": -1200,
+              "max": 1200,
+              "default": 0,
+              "unit": "音分",
+              "display": {
+                "decimals": 0,
+                "sensitivity": 2
+              }
+            },
+            "tail": {
+              "type": "number",
+              "title": "收尾偏移",
+              "min": -1200,
+              "max": 1200,
+              "default": 0,
+              "unit": "音分",
+              "display": {
+                "decimals": 0,
+                "sensitivity": 2
+              }
+            },
+            "vibrato": {
+              "type": "number",
+              "title": "颤音深度",
+              "min": 0,
+              "max": 600,
+              "default": 0,
+              "unit": "音分",
+              "display": {
+                "decimals": 0,
+                "sensitivity": 1
+              }
+            },
+            "vibratoRate": {
+              "type": "number",
+              "title": "颤音速度",
+              "min": 0.5,
+              "max": 15,
+              "default": 5.45,
+              "unit": "Hz",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.02
+              }
+            },
+            "vibratoStart": {
+              "type": "number",
+              "title": "颤音起点",
+              "min": 0,
+              "max": 1,
+              "default": 0.57,
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.005
+              },
+              "description": "0 是音头，1 是音尾。"
+            },
+            "consonant": {
+              "type": "number",
+              "title": "辅音速度",
+              "min": 0.35,
+              "max": 3,
+              "default": 1,
+              "unit": "×",
+              "display": {
+                "decimals": 2,
+                "sensitivity": 0.01
+              }
+            },
+            "lead": {
+              "type": "number",
+              "title": "辅音提前",
+              "min": 0,
+              "max": 195,
+              "default": 0,
+              "unit": "ms",
+              "display": {
+                "decimals": 0,
+                "sensitivity": 1
+              },
+              "description": "填 0 使用声库标定。"
+            },
+            "formant": {
+              "type": "number",
+              "title": "共振峰",
+              "min": -12,
+              "max": 12,
+              "default": 0,
+              "unit": "半音",
+              "display": {
+                "decimals": 1,
+                "sensitivity": 0.05
+              }
+            },
+            "alias": {
+              "type": "string",
+              "title": "指定录音",
+              "description": "填声库里的录音名。换歌手会保留这个名称，当前声库缺少这条录音时，这个音不发声。清空后按歌词自动匹配。"
+            },
+            "style": {
+              "type": "string",
+              "title": "拼接方式",
+              "enum": [
+                "auto",
+                "cv",
+                "vcv"
+              ],
+              "labels": {
+                "auto": "自动",
+                "cv": "单独音",
+                "vcv": "连续音"
+              },
+              "default": "auto"
+            },
+            "bend": {
+              "type": "array",
+              "title": "弯音点",
+              "maxItems": 256,
+              "items": {
+                "type": "object",
+                "fields": {
+                  "at": {
+                    "type": "number",
+                    "title": "发声时间比例",
+                    "description": "0 是起音，1 是实际音尾。跨变速点时按秒数计算。",
+                    "min": 0,
+                    "max": 1,
+                    "default": 0.5,
+                    "display": {
+                      "decimals": 3,
+                      "sensitivity": 0.005
+                    }
+                  },
+                  "cents": {
+                    "type": "number",
+                    "title": "偏移",
+                    "min": -2400,
+                    "max": 2400,
+                    "default": 0,
+                    "unit": "音分",
+                    "display": {
+                      "decimals": 0,
+                      "sensitivity": 2
+                    }
+                  }
+                }
+              },
+              "identity": true,
+              "summary": [
+                "at",
+                "cents"
+              ]
+            }
+          }
+        }
+      },
+      "gain": {
+        "type": "number",
+        "title": "音量",
+        "min": -48,
+        "max": 12,
+        "default": 0,
+        "unit": "dB",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.1
+        }
+      },
+      "transpose": {
+        "type": "number",
+        "title": "移调",
+        "min": -24,
+        "max": 24,
+        "default": 0,
+        "unit": "半音",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.05
+        }
+      },
+      "formant": {
+        "type": "number",
+        "title": "共振峰",
+        "min": -7,
+        "max": 7,
+        "default": 0,
+        "unit": "半音",
+        "display": {
+          "decimals": 1,
+          "sensitivity": 0.05
+        }
+      },
+      "vibrato": {
+        "type": "number",
+        "title": "颤音总量",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "unit": "×",
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "speed": {
+        "type": "number",
+        "title": "辅音速度",
+        "min": 0.45,
+        "max": 2,
+        "default": 1,
+        "unit": "×",
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "articulation": {
+        "type": "number",
+        "title": "咬字",
+        "min": 0.05,
+        "max": 2,
+        "default": 1,
+        "unit": "×",
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.01
+        }
+      },
+      "trim": {
+        "type": "number",
+        "title": "连音前缀收短",
+        "min": 0,
+        "max": 1,
+        "default": 0.72,
+        "display": {
+          "decimals": 2,
+          "sensitivity": 0.01
+        },
+        "description": "连续音声库里，把前一个元音的重复部分收短。"
+      }
+    }
+  },
+  "actions": {
+    "importBank": {
+      "title": "导入声库",
+      "description": "选择 UTAU 声库的 ZIP。请先确认声库的使用条款。",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {
+          "file": {
+            "type": "asset",
+            "title": "声库 ZIP",
+            "required": true
+          }
+        }
+      }
+    },
+    "lyrics": {
+      "title": "批量填词",
+      "description": "在这里选起止音，卷帘选音不限定范围。按起拍顺序填，跳过被覆盖的音。指定末音后须填满整段。只有歌词改变的音会清空指定录音。",
+      "args": {
+        "type": "object",
+        "fields": {
+          "note": {
+            "type": "local",
+            "target": "/notes",
+            "title": "起始音符",
+            "description": "留空从全曲第一个可填音开始。要从中间填，请在这里选择。"
+          },
+          "end": {
+            "type": "local",
+            "target": "/notes",
+            "title": "填到此音（含）",
+            "description": "留空按输入数量填。起止选同一音可单独改它，即使该音被覆盖。"
+          },
+          "skipRests": {
+            "type": "boolean",
+            "title": "跳过原有休止",
+            "default": false,
+            "description": "原歌词为 R、休或空串的音不占一格。"
+          },
+          "lines": {
+            "type": "boolean",
+            "title": "逐行原样填入",
+            "description": "一行一音。单独一行 _ 保留原音，空行清空该音。最后一个换行只结束本行。",
+            "default": false
+          },
+          "text": {
+            "type": "string",
+            "title": "歌词",
+            "description": "默认拆成发音。っ 表示休止，ー 延长这次输入的前一个元音。",
+            "display": {
+              "lines": 5
+            }
+          }
+        }
+      }
+    },
+    "fromScore": {
+      "title": "从乐谱取音符",
+      "description": "替换现有音符和速度。歌词先填「あ」。支持 20 至 400 BPM，MIDI 24 至 95，时值 0.01 至 10000 拍。",
+      "args": {
+        "type": "object",
+        "fields": {
+          "source": {
+            "type": "ref",
+            "format": "ct.score.sheet",
+            "title": "乐谱",
+            "required": true
+          },
+          "channel": {
+            "type": "integer",
+            "title": "通道",
+            "min": 0,
+            "max": 16,
+            "default": 0,
+            "description": "填 0 取全部通道。同时响起的音只唱最后写的一个。"
+          }
+        }
+      }
+    },
+    "follow": {
+      "title": "跟着人声调音高",
+      "description": "量出一段清唱的音高，写成每个音的弯音。节奏要先对齐。",
+      "background": true,
+      "args": {
+        "type": "object",
+        "fields": {
+          "source": {
+            "type": "ref",
+            "format": "ct.audio",
+            "title": "清唱",
+            "required": true
+          },
+          "amount": {
+            "type": "number",
+            "title": "跟随程度",
+            "min": 0,
+            "max": 1,
+            "default": 1,
+            "display": {
+              "decimals": 2,
+              "sensitivity": 0.01
+            }
+          },
+          "shift": {
+            "type": "number",
+            "title": "先移高",
+            "min": -24,
+            "max": 24,
+            "default": 0,
+            "unit": "半音",
+            "display": {
+              "decimals": 0,
+              "sensitivity": 0.05
+            },
+            "description": "清唱比谱子低八度时填 12。"
+          }
+        }
+      }
+    }
+  },
+  "ui": {
+    "kind": "column",
+    "children": [
+      {
+        "kind": "field",
+        "path": "/singer"
+      },
+      {
+        "kind": "row",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/bank"
+          },
+          {
+            "kind": "action",
+            "name": "importBank"
+          }
+        ]
+      },
+      {
+        "kind": "canvas",
+        "slot": "main",
+        "height": 240
+      },
+      {
+        "kind": "row",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/notes/@/lyric"
+          },
+          {
+            "kind": "field",
+            "path": "/notes/@/alias"
+          }
+        ]
+      },
+      {
+        "kind": "row",
+        "children": [
+          {
+            "kind": "action",
+            "name": "lyrics"
+          },
+          {
+            "kind": "action",
+            "name": "fromScore"
+          }
+        ]
+      },
+      {
+        "kind": "action",
+        "name": "follow"
+      },
+      {
+        "kind": "group",
+        "title": "选中的音符",
+        "children": [
+          {
+            "kind": "list",
+            "path": "/notes"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/beat"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/duration"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/pitch"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/level"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/notes/@/link",
+            "control": "segments"
+          },
+          {
+            "kind": "field",
+            "path": "/notes/@/color"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "音高和颤音",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/slide",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/attack",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/tail",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/vibrato",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/vibratoRate",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/vibratoStart",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "list",
+            "path": "/notes/@/bend"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/bend/@/at"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/bend/@/cents"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "咬字和录音",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/notes/@/consonant",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/lead",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/notes/@/formant",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/notes/@/style",
+            "control": "segments"
+          }
+        ],
+        "collapsed": true
+      },
+      {
+        "kind": "group",
+        "title": "整体",
+        "children": [
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/gain",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/transpose",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/formant",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/vibrato",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/speed",
+                "control": "knob"
+              },
+              {
+                "kind": "field",
+                "path": "/articulation",
+                "control": "knob"
+              }
+            ]
+          },
+          {
+            "kind": "field",
+            "path": "/trim",
+            "control": "slider"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "速度",
+        "children": [
+          {
+            "kind": "field",
+            "path": "/bpm"
+          },
+          {
+            "kind": "list",
+            "path": "/tempos"
+          },
+          {
+            "kind": "row",
+            "children": [
+              {
+                "kind": "field",
+                "path": "/tempos/@/beat"
+              },
+              {
+                "kind": "field",
+                "path": "/tempos/@/bpm"
+              }
+            ]
+          }
+        ],
+        "collapsed": true
+      }
+    ]
+  }
+}
